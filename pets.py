@@ -17,6 +17,16 @@ TARGETS = {
 NEED_ILLNESS = {"food": "indigestion", "water": "indigestion", "clean": "irritation", "move": "strain"}
 ILLNESS_NAME = {"indigestion": "empacho", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido"}
 
+ADULT_DAYS = 7
+AGES = {"cria": 0, "joven": 3, "adulto": ADULT_DAYS}
+AGE_NAME = {"cria": "Cría", "joven": "Joven", "adulto": "Adulto"}
+SEX_NAME = {"f": "hembra", "m": "macho"}
+SPECIES_TEXT = {
+    "cat": "Independiente y limpio. Necesita comer, beber, limpiar y moverse una vez cada 24 horas.",
+    "dog": "Cariñoso y activo. Come y bebe una vez al día, pero necesita limpieza y ejercicio dos veces cada 24 horas.",
+    "rabbit": "Tranquilo y delicado. Necesita comer, beber, limpiar y moverse una vez cada 24 horas.",
+}
+
 WINDOW = timedelta(hours=24)
 LATE = timedelta(hours=24)
 VERY_LATE = timedelta(hours=48)
@@ -71,8 +81,13 @@ def shelter_cost(pet: db.Pet, now: datetime) -> int:
     return SHELTER_BASE + SHELTER_PER_DAY * ((now - pet.state_since).days if pet.state == "shelter" else 0)
 
 
+def stage_of(age_days: int) -> str:
+    return "adulto" if age_days >= ADULT_DAYS else "joven" if age_days >= AGES["joven"] else "cria"
+
+
 def view(s: Session, pet: db.Pet, now: datetime) -> dict:
     tick(s, pet, now)
+    age = (now - pet.born_at).days
     since = now - WINDOW
     acts = s.scalars(select(db.Act).where(db.Act.pet_id == pet.id, db.Act.at > since)).all()
     needs = {}
@@ -87,7 +102,8 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "id": pet.id, "name": pet.name, "species": pet.species, "species_name": SPECIES[pet.species], "state": pet.state,
         "illness": pet.illness, "illness_name": ILLNESS_NAME.get(pet.illness or ""), "needs": needs,
         "treat_cost": TREAT_COST, "clinic_cost": clinic_cost(pet, now), "shelter_cost": shelter_cost(pet, now),
-        "days_in_state": (now - pet.state_since).days, "age_days": (now - pet.born_at).days,
+        "days_in_state": (now - pet.state_since).days, "age_days": age,
+        "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
     }
 
 

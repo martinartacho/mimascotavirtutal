@@ -19,6 +19,7 @@
   .dots.ok { color:#2e7d32; } .dots.low { color:#e0a100; } .dots.late { color:#d35400; } .dots.over { color:#c0392b; }
   .meta { font-size:.9rem; opacity:.8; margin:6px 0; }
   .banner { border-left:4px solid #c0392b; background:#fbeaea; padding:8px 10px; border-radius:8px; margin:8px 0; }
+  .banner.info { border-color:#2e7d5b; background:#e9f3ee; }
   .banner.shelter { border-color:#7d5a2e; background:#f3ebe0; }
   #msg { min-height:1.4em; font-weight:600; margin:8px 0; }
   .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
@@ -42,10 +43,21 @@
     <div id="pets"></div>
     <div class="card" id="adopt">
       <h2>Adoptar</h2>
-      <input id="petName" placeholder="Nombre" maxlength="20">
-      <select id="petSpecies"><option value="cat">🐱 Gato</option><option value="dog">🐶 Perro</option><option value="rabbit">🐰 Conejo</option></select>
-      <button id="adoptBtn">Adoptar</button>
+      <div class="meta" id="adoptWait" hidden></div>
+      <div id="adoptForm">
+        <div class="row" id="speciesBtns" style="justify-content:flex-start"></div>
+        <div id="speciesInfo" hidden>
+          <div class="banner info" id="speciesText"></div>
+          <div class="meta"><b>Cuidados cada 24 horas:</b> <span id="speciesNeeds"></span></div>
+          <label class="meta">Sexo</label><select id="petSex"></select>
+          <label class="meta">Edad</label><select id="petAge"></select>
+          <div class="meta" id="ageNote"></div>
+          <input id="petName" placeholder="Nombre" maxlength="20">
+          <button id="adoptBtn">Adoptar</button>
+        </div>
+      </div>
     </div>
+    <div class="meta" style="text-align:center"><a href="/normas">📜 Normas del juego</a></div>
     <div class="card" id="dev" hidden>
       <h2>🧪 Pruebas</h2>
       <div class="meta">Reloj adelantado: <b id="offset">0</b> h</div>
@@ -73,7 +85,7 @@ async function api(path, method = 'GET', body) {
 async function go(fn) { try { return await fn(); } catch (e) { if (e.auth) show(null); else say(e.message, true); } }
 
 function petHtml(p) {
-  const head = `<h2>${ICON[p.species]} ${esc(p.name)} <small>(${esc(p.species_name)}, ${p.age_days} d)</small></h2>`;
+  const head = `<h2>${ICON[p.species]} ${esc(p.name)} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
@@ -84,7 +96,9 @@ function petHtml(p) {
 function render(s) {
   $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
   $('pets').innerHTML = s.pets.map(petHtml).join('');
-  $('adopt').hidden = s.pets.filter(p => p.state !== 'lost').length >= 3;
+  $('adoptForm').hidden = !s.adoption.allowed;
+  $('adoptWait').hidden = s.adoption.allowed;
+  $('adoptWait').textContent = s.adoption.reason;
 }
 function show(s) {
   $('auth').hidden = !!s; $('game').hidden = !s;
@@ -119,11 +133,31 @@ $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', {
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
 $('devLogin').onclick = async () => { if (await go(() => api('/dev/login', 'POST'))) load(); };
 $('logout').onclick = async () => { await api('/logout', 'POST'); show(null); say(''); };
+let catalog = null, chosen = null;
+async function loadCatalog() {
+  catalog = await api('/adoption');
+  $('speciesBtns').innerHTML = catalog.species.map(s => `<button class="alt" data-species="${s.key}">${ICON[s.key]} ${esc(s.name)}</button>`).join('');
+  $('petSex').innerHTML = catalog.sexes.map(x => `<option value="${x.key}">${esc(x.name)}</option>`).join('');
+  $('petAge').innerHTML = catalog.ages.map(x => `<option value="${x.key}">${esc(x.name)}${x.adult_in ? ` (adulto en ${x.adult_in} días)` : ' (ya es adulto)'}</option>`).join('');
+  $('petAge').onchange = () => { const a = catalog.ages.find(x => x.key === $('petAge').value); $('ageNote').textContent = a.adult_in ? `Hasta que sea adulto (${a.adult_in} días) no podrás adoptar otra mascota.` : 'Al ser adulto, podrás adoptar otra mascota enseguida.'; };
+  $('petAge').onchange();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-species]');
+  if (!b || !catalog) return;
+  chosen = catalog.species.find(s => s.key === b.dataset.species);
+  document.querySelectorAll('[data-species]').forEach(x => x.classList.toggle('alt', x !== b));
+  $('speciesText').textContent = chosen.text;
+  $('speciesNeeds').textContent = Object.entries(chosen.targets).map(([n, v]) => `${NEED[n]} ×${v}`).join(' · ');
+  $('speciesInfo').hidden = false;
+});
 $('adoptBtn').onclick = async () => {
-  const r = await go(() => api('/pets', 'POST', { name: $('petName').value, species: $('petSpecies').value }));
-  if (r) { $('petName').value = ''; say('¡Adoptada!'); show(r); }
+  if (!chosen) return say('Elige primero una especie.', true);
+  const r = await go(() => api('/pets', 'POST', { name: $('petName').value, species: chosen.key, sex: $('petSex').value, age: $('petAge').value }));
+  if (r) { $('petName').value = ''; chosen = null; $('speciesInfo').hidden = true; say('¡Adoptada!'); show(r); }
 };
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
+loadCatalog();
 loadDev().then(load);
 setInterval(() => { if (!$('game').hidden) load(); }, 30000);
 </script>

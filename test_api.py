@@ -23,8 +23,8 @@ class Base(unittest.TestCase):
         r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
         self.assertEqual(r.status_code, 201)
 
-    def adopt(self, species="cat", name="Misi") -> dict:
-        r = self.client.post("/api/pets", json={"name": name, "species": species})
+    def adopt(self, species="cat", name="Misi", age="adulto", sex="f") -> dict:
+        r = self.client.post("/api/pets", json={"name": name, "species": species, "age": age, "sex": sex})
         self.assertEqual(r.status_code, 201)
         return r.json()["pets"][-1]
 
@@ -59,6 +59,28 @@ class AccountTest(Base):
         other = TestClient(create_app(self.engine, secret="z" * 32))
         other.post("/api/register", json={"email": "b@example.com", "password": PW, "alias": "bea"})
         self.assertEqual(other.post(f"/api/pets/{pid}/act/food").status_code, 404)
+
+    def test_a_young_pet_blocks_new_adoptions_until_it_is_adult(self):
+        cub = self.adopt(age="cria", name="Mini")
+        state = self.client.get("/api/state").json()
+        self.assertFalse(state["adoption"]["allowed"])
+        self.assertIn("Mini", state["adoption"]["reason"])
+        self.assertEqual((cub["stage"], cub["adult_in_days"], cub["sex_name"]), ("cria", 7, "hembra"))
+        self.assertEqual(self.client.post("/api/pets", json={"name": "Otra", "species": "dog", "age": "adulto"}).status_code, 409)
+        self.advance(24 * 7 + 1)
+        for need in ("food", "water", "clean", "move"):
+            self.act(cub["id"], need)
+        self.assertTrue(self.client.get("/api/state").json()["adoption"]["allowed"])
+        self.assertEqual(self.client.post("/api/pets", json={"name": "Otra", "species": "dog", "age": "joven", "sex": "m"}).status_code, 201)
+
+    def test_adoption_catalog_and_rules_page(self):
+        cat = self.client.get("/api/adoption").json()
+        self.assertEqual([s["key"] for s in cat["species"]], ["cat", "dog", "rabbit"])
+        self.assertEqual({a["key"]: a["adult_in"] for a in cat["ages"]}, {"cria": 7, "joven": 4, "adulto": 0})
+        page = self.client.get("/normas")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("5 ratos + 3 por cada día entero", page.text)
+        self.assertEqual(self.client.post("/api/pets", json={"name": "X", "species": "cat", "sex": "z"}).status_code, 422)
 
 
 class ExcessTest(Base):

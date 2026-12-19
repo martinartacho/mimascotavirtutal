@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, create_engine
+from sqlalchemy import text, Boolean, DateTime, ForeignKey, Index, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -26,6 +26,7 @@ class Pet(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(30))
     species: Mapped[str] = mapped_column(String(10))
+    sex: Mapped[str] = mapped_column(String(1), default="f", server_default="f")
     born_at: Mapped[datetime] = mapped_column(DateTime)
     state: Mapped[str] = mapped_column(String(10), default="ok")
     state_since: Mapped[datetime] = mapped_column(DateTime)
@@ -53,6 +54,9 @@ class Kv(Base):
 def make_engine(url: str):
     engine = create_engine(url, pool_pre_ping=True, pool_recycle=3600)
     Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'sex'")).first():
+            conn.execute(text("ALTER TABLE pets ADD COLUMN sex VARCHAR(1) NOT NULL DEFAULT 'f'"))
     return engine
 
 

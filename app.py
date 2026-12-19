@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -34,6 +34,28 @@ def check_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(probe, digest)
 
 
+def rules_html() -> str:
+    h = lambda td: int(td.total_seconds() // 3600)  # noqa: E731
+    p = pets
+    targets = "".join(f"<li><b>{p.SPECIES[k].capitalize()}</b>: " + ", ".join(f"{n} {v}" for n, v in t.items()) + "</li>" for k, t in p.TARGETS.items())
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Normas · Mascotas 2</title><style>body{{font-family:system-ui,sans-serif;background:#f4f1ea;color:#1f2a24;margin:0;padding:12px}}
+main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:16px}}h1{{font-size:1.3rem}}h2{{font-size:1.05rem;margin-top:18px}}a{{color:#2e7d5b}}</style></head><body><main>
+<a href="/">← Volver al juego</a><h1>📜 Normas del juego</h1>
+<p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
+<h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
+<li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
+<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas.</p>
+<h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
+<ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.TREAT_COST} ratos.</li><li>Va a la clínica.</li></ol>
+<h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>
+<li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
+<h2>Clínica</h2><p>No sale sola: hay que pagar <b>{p.CLINIC_BASE} ratos + {p.CLINIC_PER_DAY} por cada día entero</b> dentro. A los {p.CLINIC_TO_SHELTER.days} días pasa a la protectora.</p>
+<h2>Protectora</h2><p>Se recupera pagando <b>{p.SHELTER_BASE} ratos + {p.SHELTER_PER_DAY} por cada día entero</b>. A los {p.SHELTER_TO_LOST.days} días se pierde para siempre.</p>
+<h2>Ratos</h2><p>Empiezas con 30. Puedes llegar a −{p.OVERDRAFT} ratos para lo esencial (tratamiento, clínica, protectora).</p>
+</main></body></html>"""
+
+
 class Credentials(BaseModel):
     email: str
     password: str
@@ -43,6 +65,8 @@ class Credentials(BaseModel):
 class NewPet(BaseModel):
     name: str
     species: str
+    sex: str = "f"
+    age: str = "cria"
 
 
 class Advance(BaseModel):
@@ -64,7 +88,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         return timedelta(hours=float(row.value)) if row else timedelta(0)
 
     def now_(s: Session) -> datetime:
-        return datetime.now(timezone.utc).replace(tzinfo=None) + offset(s)
+        return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0) + offset(s)
 
     def me(request: Request, s: Session) -> db.User:
         user = s.get(db.User, request.session.get("uid") or 0)
@@ -85,12 +109,31 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         except pets.GameError as e:
             raise HTTPException(e.status, str(e))
 
+    def adoption_status(shown: list[dict]) -> dict:
+        alive = [p for p in shown if p["state"] != "lost"]
+        if len(alive) >= MAX_PETS:
+            return {"allowed": False, "reason": f"Ya tienes {MAX_PETS} mascotas."}
+        young = [p for p in alive if p["stage"] != "adulto"]
+        if young:
+            p = max(young, key=lambda x: x["adult_in_days"])
+            return {"allowed": False, "reason": f"Podrás adoptar otra cuando {p['name']} sea adulto (en {p['adult_in_days']} días)."}
+        return {"allowed": True, "reason": ""}
+
     def state(s: Session, user: db.User) -> dict:
         now = now_(s)
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
         s.commit()
-        return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown}
+        return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown)}
+
+    @app.get("/api/adoption")
+    def adoption_catalog():
+        return {
+            "species": [{"key": k, "name": v.capitalize(), "text": pets.SPECIES_TEXT[k], "targets": pets.TARGETS[k]} for k, v in pets.SPECIES.items()],
+            "sexes": [{"key": k, "name": v.capitalize()} for k, v in pets.SEX_NAME.items()],
+            "ages": [{"key": k, "name": pets.AGE_NAME[k], "days": d, "adult_in": max(0, pets.ADULT_DAYS - d)} for k, d in pets.AGES.items()],
+            "adult_days": pets.ADULT_DAYS,
+        }
 
     @app.post("/api/register", status_code=201)
     def register(body: Credentials, request: Request, s: Session = Depends(session)):
@@ -128,13 +171,14 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
     def adopt(body: NewPet, request: Request, s: Session = Depends(session)):
         user = me(request, s)
         name = body.name.strip()
-        if body.species not in pets.SPECIES or not 1 <= len(name) <= 20:
-            raise HTTPException(422, "elige especie y un nombre de 1 a 20 letras")
-        alive = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id, db.Pet.state != "lost")).all()
-        if len(alive) >= MAX_PETS:
-            raise HTTPException(409, f"puedes tener hasta {MAX_PETS} mascotas")
+        if body.species not in pets.SPECIES or body.sex not in pets.SEX_NAME or body.age not in pets.AGES or not 1 <= len(name) <= 20:
+            raise HTTPException(422, "elige especie, sexo, edad y un nombre de 1 a 20 letras")
+        current = state(s, user)["adoption"]
+        if not current["allowed"]:
+            raise HTTPException(409, current["reason"])
         now = now_(s)
-        s.add(db.Pet(user_id=user.id, name=name, species=body.species, born_at=now, state="ok", state_since=now, ladder_reset_at=now, baseline_at=now))
+        s.add(db.Pet(user_id=user.id, name=name, species=body.species, sex=body.sex, born_at=now - timedelta(days=pets.AGES[body.age]),
+                     state="ok", state_since=now, ladder_reset_at=now, baseline_at=now))
         s.commit()
         return state(s, user)
 
@@ -192,6 +236,10 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
             s.merge(db.Kv(key="clock_offset_h", value="0"))
             s.commit()
             return state(s, user)
+
+    @app.get("/normas")
+    def rules_page():
+        return HTMLResponse(rules_html())
 
     @app.get("/")
     def index():
