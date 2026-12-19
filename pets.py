@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
@@ -16,7 +17,7 @@ TARGETS = {
 }
 NEED_NAME = {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"}
 NEED_ILLNESS = {"food": "indigestion", "water": "bloating", "clean": "irritation", "move": "strain"}
-ILLNESS_NAME = {"indigestion": "empacho", "bloating": "hinchazón", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido", "poison": "intoxicación"}
+ILLNESS_NAME = {"virus": "virus", "epidemic": "epidemia", "indigestion": "empacho", "bloating": "hinchazón", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido", "poison": "intoxicación"}
 FULL_PHRASE = {
     "food": "¡Ya estoy llen{o}, no puedo más!",
     "water": "¡No me cabe ni una gota más!",
@@ -63,6 +64,11 @@ SETTINGS = {
     "clinic_per_day": ("Salir de la clínica: ratos más por cada día dentro", 3, 0, 100),
     "shelter_base": ("Recuperar de la protectora: precio base (ratos)", 15, 0, 300),
     "shelter_per_day": ("Recuperar de la protectora: ratos más por cada día", 3, 0, 100),
+    "price_chip": ("Súper (farmacia): xip, para toda la vida (ratos)", 6, 0, 200),
+    "price_vaccine": ("Súper (farmacia): vacuna, una por cada etapa de vida (ratos)", 4, 0, 200),
+    "price_license": ("Súper (farmacia): licencia, para toda la vida (ratos)", 10, 0, 200),
+    "outbreak_min_days": ("Virus y epidemias: mínimo de días entre un brote y el siguiente", 4, 1, 60),
+    "outbreak_max_days": ("Virus y epidemias: máximo de días entre un brote y el siguiente", 8, 1, 60),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
 }
 CFG = {k: v[1] for k, v in SETTINGS.items()}
@@ -120,8 +126,53 @@ def _last_care(s: Session, pet: db.Pet, need: str) -> datetime:
     return max(last, pet.baseline_at) if last else pet.baseline_at
 
 
+OUTBREAK_NAME = {"virus": "un virus", "epidemic": "una epidemia"}
+OUTBREAK_ILL_TO_CLINIC = timedelta(hours=48)
+OUTBREAK_BANNER = timedelta(hours=72)
+
+
+def ensure_outbreaks(s: Session, now: datetime) -> None:
+    """The world produces a virus or an epidemic every few days; created lazily, always one in the future."""
+    last = s.scalar(select(func.max(db.Outbreak.starts_at)))
+    lo, hi = sorted((CFG["outbreak_min_days"], CFG["outbreak_max_days"]))
+    while last is None or last <= now:
+        last = (last or now) + timedelta(hours=random.randint(lo * 24, hi * 24))
+        s.add(db.Outbreak(kind="epidemic" if random.random() < 1 / 3 else "virus", starts_at=last))
+        s.flush()
+
+
+def immune_at(pet: db.Pet, when: datetime) -> bool:
+    return pet.vaccine_at is not None and pet.vaccine_at <= when and pet.vaccine_stage == stage_of((when - pet.born_at).days)
+
+
+def apply_outbreaks(s: Session, pet: db.Pet, now: datetime) -> None:
+    ensure_outbreaks(s, now)
+    for o in s.scalars(select(db.Outbreak).where(db.Outbreak.id > pet.outbreak_seen, db.Outbreak.starts_at <= now).order_by(db.Outbreak.id)).all():
+        pet.outbreak_seen = o.id
+        if o.starts_at <= pet.born_at or pet.state != "ok":
+            continue
+        name = OUTBREAK_NAME[o.kind]
+        if immune_at(pet, o.starts_at):
+            log(s, pet, o.starts_at, "immune", f"Llegó {name}: se libró gracias a la vacuna.")
+        elif o.kind == "epidemic" or (pet.id * 7919 + o.id * 104729) % 100 < 50:
+            pet.state, pet.illness, pet.state_since = "ill", o.kind, o.starts_at
+            log(s, pet, o.starts_at, "ill", f"Llegó {name} y la contagió: {ILLNESS_NAME[o.kind]}.")
+        else:
+            log(s, pet, o.starts_at, "immune", f"Llegó {name}: esta vez no se contagió.")
+
+
+def current_outbreak(s: Session, now: datetime) -> dict | None:
+    ensure_outbreaks(s, now)
+    o = s.scalar(select(db.Outbreak).where(db.Outbreak.starts_at <= now, db.Outbreak.starts_at > now - OUTBREAK_BANNER).order_by(db.Outbreak.starts_at.desc()).limit(1))
+    return {"kind": o.kind, "name": OUTBREAK_NAME[o.kind]} if o else None
+
+
 def tick(s: Session, pet: db.Pet, now: datetime) -> None:
     """Consequences of neglect and of time spent in the clinic or the shelter, applied when the pet is looked at."""
+    apply_outbreaks(s, pet, now)
+    if pet.state == "ill" and pet.illness in ("virus", "epidemic") and now >= pet.state_since + OUTBREAK_ILL_TO_CLINIC:
+        pet.state, pet.state_since = "clinic", pet.state_since + OUTBREAK_ILL_TO_CLINIC
+        log(s, pet, pet.state_since, "clinic", "Ingresó en la clínica: 48 horas enferma sin tratamiento.")
     if pet.state in ("ok", "ill"):
         oldest = min(_last_care(s, pet, n) for n in NEEDS)
         idle = now - oldest
@@ -134,7 +185,7 @@ def tick(s: Session, pet: db.Pet, now: datetime) -> None:
     if pet.state == "clinic" and now >= pet.state_since + CLINIC_TO_SHELTER:
         pet.state, pet.state_since = "shelter", pet.state_since + CLINIC_TO_SHELTER
         log(s, pet, pet.state_since, "shelter", "Pasó a la protectora tras 7 días en la clínica.")
-    if pet.state == "shelter" and now >= pet.state_since + SHELTER_TO_LOST:
+    if pet.state == "shelter" and not pet.chip_at and now >= pet.state_since + SHELTER_TO_LOST:
         pet.state, pet.state_since = "lost", pet.state_since + SHELTER_TO_LOST
         log(s, pet, pet.state_since, "lost", "Se perdió para siempre tras 14 días en la protectora.")
 
@@ -161,6 +212,60 @@ def stage_of(age_days: int) -> str:
     return "adulto" if age_days >= ADULT_DAYS else "joven" if age_days >= AGES["joven"] else "cria"
 
 
+def vaccinated(pet: db.Pet, now: datetime) -> bool:
+    return immune_at(pet, now)
+
+
+def license_blocker(pet: db.Pet, now: datetime) -> str:
+    if pet.licensed_at:
+        return ""
+    if not pet.chip_at:
+        return "Primero necesita el xip."
+    if not vaccinated(pet, now):
+        return "Necesita la vacuna de su etapa actual."
+    return ""
+
+
+def clinic_view(s: Session, user_id: int, pet: db.Pet, now: datetime) -> dict:
+    import shop
+    have = lambda k: shop.qty(s, user_id, "med:" + k)  # noqa: E731
+    return {
+        "chip": {"done": bool(pet.chip_at), "price": CFG["price_chip"], "have": have("chip")},
+        "vaccine": {"done": vaccinated(pet, now), "price": CFG["price_vaccine"], "have": have("vaccine"), "stage": stage_of((now - pet.born_at).days)},
+        "license": {"done": bool(pet.licensed_at), "price": CFG["price_license"], "have": have("license"), "blocker": license_blocker(pet, now)},
+    }
+
+
+def clinic_service(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> None:
+    import shop
+    if kind not in ("chip", "vaccine", "license"):
+        raise GameError("servicio desconocido", 404)
+    tick(s, pet, now)
+    if pet.state not in ("ok", "ill"):
+        raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    if kind == "chip":
+        if pet.chip_at:
+            raise GameError(f"{pet.name} ya tiene el xip.")
+        shop.take(s, user.id, "med:chip")
+        pet.chip_at = now
+        log(s, pet, now, "clinic_svc", "Le pusieron el xip.")
+    elif kind == "vaccine":
+        if vaccinated(pet, now):
+            raise GameError(f"{pet.name} ya tiene la vacuna de esta etapa.")
+        shop.take(s, user.id, "med:vaccine")
+        pet.vaccine_stage, pet.vaccine_at = stage_of((now - pet.born_at).days), now
+        log(s, pet, now, "clinic_svc", f"Vacunada ({AGE_NAME[pet.vaccine_stage].lower()}).")
+    else:
+        if pet.licensed_at:
+            raise GameError(f"{pet.name} ya tiene licencia.")
+        blocker = license_blocker(pet, now)
+        if blocker:
+            raise GameError(blocker)
+        shop.take(s, user.id, "med:license")
+        pet.licensed_at = now
+        log(s, pet, now, "clinic_svc", "Licencia concedida.")
+
+
 def view(s: Session, pet: db.Pet, now: datetime) -> dict:
     tick(s, pet, now)
     age = (now - pet.born_at).days
@@ -182,6 +287,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "treat_cost": CFG["treat_cost"], "clinic_cost": clinic_cost(pet, now), "shelter_cost": shelter_cost(pet, now),
         "days_in_state": (now - pet.state_since).days, "age_days": age,
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
+        "clinic": clinic_view(s, pet.user_id, pet, now), "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
     }
 
 
@@ -293,6 +399,8 @@ def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> st
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     if item.startswith("acc:"):
         raise GameError("Eso es un accesorio: todavía no se puede poner.")
+    if item.startswith("med:"):
+        raise GameError("Eso se aplica en la 🏥 Clínica de la mascota.")
     if shop.fits(item, pet.species):
         raise GameError("Eso es para su cuidado normal: usa los botones de comer, beber o limpiar.")
     if shop.qty(s, user.id, item) < 1:

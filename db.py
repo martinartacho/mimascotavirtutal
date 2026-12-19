@@ -35,6 +35,18 @@ class Pet(Base):
     illness: Mapped[str | None] = mapped_column(String(20), nullable=True)
     ladder_reset_at: Mapped[datetime] = mapped_column(DateTime)
     baseline_at: Mapped[datetime] = mapped_column(DateTime)
+    chip_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    vaccine_stage: Mapped[str | None] = mapped_column(String(6), nullable=True)
+    vaccine_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    licensed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    outbreak_seen: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class Outbreak(Base):
+    __tablename__ = "outbreaks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    starts_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
 class Act(Base):
@@ -79,6 +91,9 @@ def make_engine(url: str):
             conn.execute(text("ALTER TABLE users ADD COLUMN last_pay_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'sex'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN sex VARCHAR(1) NOT NULL DEFAULT 'f'"))
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'chip_at'")).first():
+            for col in ("chip_at DATETIME NULL", "vaccine_stage VARCHAR(6) NULL", "vaccine_at DATETIME NULL", "licensed_at DATETIME NULL", "outbreak_seen INT NOT NULL DEFAULT 0"):
+                conn.execute(text("ALTER TABLE pets ADD COLUMN " + col))
     return engine
 
 
