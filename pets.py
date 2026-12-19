@@ -26,6 +26,73 @@ FULL_PHRASE = {
 }
 
 
+LOVE_KINDS = {"pet": ("caricias", "¡Ya estoy llen{o} de mimos!")}
+BALL = {"throws": 5, "speed": 150, "size": 1.2, "min_seconds": 2}
+BALL_FULL = "¡Estoy agotad{o} de jugar!"
+
+
+def affection_now(s: Session, pet: db.Pet, now: datetime) -> float:
+    if pet.affection_at is None:
+        pet.affection_at = now
+        return float(pet.affection)
+    company = s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0
+    per_day = CFG["affection_decay_company"] if company else CFG["affection_decay"]
+    return max(0.0, pet.affection - per_day * (now - pet.affection_at).total_seconds() / 86400)
+
+
+def love(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> dict:
+    import shop
+    if kind not in LOVE_KINDS:
+        raise GameError("eso no existe", 404)
+    tick(s, pet, now)
+    if pet.state not in ("ok", "ill"):
+        raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    current = affection_now(s, pet, now)
+    word, full = LOVE_KINDS[kind]
+    said = full.replace("{o}", "a" if pet.sex == "f" else "o")
+    if current >= 100:
+        log(s, pet, now, "love", f"Exceso de {word}: «{said}»")
+        return {"excess": True, "phrase": said}
+    gain = CFG["affection_pet"]
+    new = min(100, round(current) + gain)
+    pet.affection, pet.affection_at = new, now
+    log(s, pet, now, "love", f"{word.capitalize()}: cariño {round(current)} → {new}.")
+    return {"excess": False, "affection": new}
+
+
+def ball_start(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
+    import shop
+    tick(s, pet, now)
+    if pet.state not in ("ok", "ill"):
+        raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    if affection_now(s, pet, now) >= 100:
+        said = BALL_FULL.replace("{o}", "a" if pet.sex == "f" else "o")
+        log(s, pet, now, "love", f"Exceso de juego: «{said}»")
+        return {"excess": True, "phrase": said}
+    if shop.qty(s, user.id, "toy:ball") < 1:
+        raise GameError("No te quedan partidas de pelota: compra una en el Súper, pasillo 🧸 Juguetes.")
+    shop.take(s, user.id, "toy:ball")
+    s.merge(db.Kv(key=f"ball:{pet.id}", value=now.isoformat()))
+    return {"excess": False, **BALL}
+
+
+def ball_finish(s: Session, user: db.User, pet: db.Pet, hits: int, now: datetime) -> dict:
+    tick(s, pet, now)
+    row = s.get(db.Kv, f"ball:{pet.id}")
+    if row is None:
+        raise GameError("No hay ninguna partida empezada.")
+    started = datetime.fromisoformat(row.value)
+    s.delete(row)
+    hits = max(0, min(int(hits), BALL["throws"]))
+    if (now - started).total_seconds() < BALL["min_seconds"]:
+        return {"too_fast": True, "hits": 0, "gain": 0}
+    current = affection_now(s, pet, now)
+    new = min(100, round(current) + hits * CFG["affection_catch"])
+    pet.affection, pet.affection_at = new, now
+    log(s, pet, now, "love", f"Juego de la pelota: la recogió {hits} de {BALL['throws']} veces. Cariño {round(current)} → {new}.")
+    return {"too_fast": False, "hits": hits, "gain": new - round(current)}
+
+
 def phrase(pet: db.Pet, need: str) -> str:
     return FULL_PHRASE[need].replace("{o}", "a" if pet.sex == "f" else "o")
 
@@ -69,6 +136,12 @@ SETTINGS = {
     "price_license": ("Súper (farmacia): licencia, para toda la vida (ratos)", 10, 0, 200),
     "outbreak_min_days": ("Virus y epidemias: mínimo de días entre un brote y el siguiente", 4, 1, 60),
     "outbreak_max_days": ("Virus y epidemias: máximo de días entre un brote y el siguiente", 8, 1, 60),
+    "price_toy": ("Súper (juguetes): pelota de juego (ratos)", 2, 0, 100),
+    "ball_games": ("Pelota de juego: partidas que da cada pelota comprada", 5, 1, 50),
+    "affection_catch": ("Juego de la pelota: puntos de cariño por cada pelota que la mascota recoge", 5, 1, 50),
+    "affection_decay": ("Cariño: puntos que baja al día (de 100)", 10, 0, 100),
+    "affection_decay_company": ("Cariño: puntos que baja al día si tiene compañía de otra mascota", 6, 0, 100),
+    "affection_pet": ("Cariño: puntos que da una caricia", 15, 1, 100),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
 }
 CFG = {k: v[1] for k, v in SETTINGS.items()}
@@ -271,6 +344,8 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
     age = (now - pet.born_at).days
     since = now - WINDOW
     acts = s.scalars(select(db.Act).where(db.Act.pet_id == pet.id, db.Act.at > since)).all()
+    affection = affection_now(s, pet, now)
+    sad = affection < 1
     needs = {}
     for n in NEEDS:
         target = TARGETS[pet.species][n]
@@ -280,13 +355,15 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         colour = "over" if over else "ok" if done >= target else "late" if idle >= VERY_LATE else "low" if idle >= LATE else "mid"
         needs[n] = {"target": target, "done": min(done, target), "colour": colour}
         if n == "move":
-            needs[n]["reward"] = CFG["reward_move"] if not move_reward_taken(s, pet, now) else 0
+            needs[n]["reward"] = CFG["reward_move"] if not move_reward_taken(s, pet, now) and not sad else 0
     return {
         "id": pet.id, "name": pet.name, "species": pet.species, "species_name": SPECIES[pet.species], "state": pet.state,
         "illness": pet.illness, "illness_name": ILLNESS_NAME.get(pet.illness or ""), "needs": needs,
         "treat_cost": CFG["treat_cost"], "clinic_cost": clinic_cost(pet, now), "shelter_cost": shelter_cost(pet, now),
         "days_in_state": (now - pet.state_since).days, "age_days": age,
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
+        "affection": round(affection), "sad": sad, "toys": __import__("shop").qty(s, pet.user_id, "toy:ball"),
+        "company": s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0,
         "clinic": clinic_view(s, pet.user_id, pet, now), "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
     }
 
@@ -314,7 +391,7 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
         s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=False))
         log(s, pet, now, "care", f"Atención: {NEED_NAME[need]}.")
         earned = 0
-        if need == "move" and CFG["reward_move"] and not move_reward_taken(s, pet, now):
+        if need == "move" and CFG["reward_move"] and not move_reward_taken(s, pet, now) and affection_now(s, pet, now) >= 1:
             earned = CFG["reward_move"]
             user.ratos += earned
             log(s, pet, now, "reward", f"Paseo del día: +{earned} ratos.")
@@ -399,6 +476,8 @@ def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> st
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     if item.startswith("acc:"):
         raise GameError("Eso es un accesorio: todavía no se puede poner.")
+    if item.startswith("toy:"):
+        raise GameError("Eso es un juguete: se usa con el botón 🎾 Juego.")
     if item.startswith("med:"):
         raise GameError("Eso se aplica en la 🏥 Clínica de la mascota.")
     if shop.fits(item, pet.species):
