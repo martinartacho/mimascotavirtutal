@@ -17,6 +17,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     alias: Mapped[str] = mapped_column(String(30))
     ratos: Mapped[int] = mapped_column(Integer, default=30)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    last_pay_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
@@ -65,6 +67,9 @@ def make_engine(url: str):
     engine = create_engine(url, pool_pre_ping=True, pool_recycle=3600)
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'is_admin'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN last_pay_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'sex'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN sex VARCHAR(1) NOT NULL DEFAULT 'f'"))
     return engine

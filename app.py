@@ -47,12 +47,12 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
 <h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas.</p>
 <h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
-<ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.TREAT_COST} ratos.</li><li>Va a la clínica.</li></ol>
+<ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
 <h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>
 <li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
-<h2>Clínica</h2><p>No sale sola: hay que pagar <b>{p.CLINIC_BASE} ratos + {p.CLINIC_PER_DAY} por cada día entero</b> dentro. A los {p.CLINIC_TO_SHELTER.days} días pasa a la protectora.</p>
-<h2>Protectora</h2><p>Se recupera pagando <b>{p.SHELTER_BASE} ratos + {p.SHELTER_PER_DAY} por cada día entero</b>. A los {p.SHELTER_TO_LOST.days} días se pierde para siempre.</p>
-<h2>Ratos</h2><p>Empiezas con 30. Puedes llegar a −{p.OVERDRAFT} ratos para lo esencial (tratamiento, clínica, protectora).</p>
+<h2>Clínica</h2><p>No sale sola: hay que pagar <b>{p.CFG["clinic_base"]} ratos + {p.CFG["clinic_per_day"]} por cada día entero</b> dentro. A los {p.CLINIC_TO_SHELTER.days} días pasa a la protectora.</p>
+<h2>Protectora</h2><p>Se recupera pagando <b>{p.CFG["shelter_base"]} ratos + {p.CFG["shelter_per_day"]} por cada día entero</b>. A los {p.SHELTER_TO_LOST.days} días se pierde para siempre.</p>
+<h2>Ratos</h2><p>Empiezas con {p.CFG["start_ratos"]}. Cada 7 días puedes cobrar una paga de {p.CFG["pay_weekly"]} ratos. Puedes llegar a −{p.CFG["overdraft"]} ratos para lo esencial (tratamiento, clínica, protectora).</p>
 </main></body></html>"""
 
 
@@ -69,6 +69,11 @@ class NewPet(BaseModel):
     age: str = "cria"
 
 
+class SettingEdit(BaseModel):
+    key: str
+    value: int
+
+
 class Advance(BaseModel):
     hours: float
 
@@ -79,6 +84,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
     app = FastAPI(title="Mascotas 2")
     with Session_() as boot:
         pets.backfill_diary(boot)
+        pets.load_settings(boot)
     app.add_middleware(SessionMiddleware, secret_key=secret or os.environ.get("MASCOTAS2_SECRET") or secrets.token_hex(24), max_age=60 * 60 * 24 * 30)
 
     def session():
@@ -123,10 +129,38 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
 
     def state(s: Session, user: db.User) -> dict:
         now = now_(s)
+        if user.last_pay_at is None:
+            user.last_pay_at = now
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
         s.commit()
-        return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown)}
+        return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin)}
+
+    def admin_user(request: Request, s: Session) -> db.User:
+        user = me(request, s)
+        if not user.is_admin:
+            raise HTTPException(403, "solo para administradores")
+        return user
+
+    @app.post("/api/pay")
+    def claim(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        got = guarded(lambda: pets.claim_pay(user, now_(s)))
+        s.commit()
+        return {"got": got, **state(s, user)}
+
+    @app.get("/api/admin/settings")
+    def admin_settings(request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        return {"settings": pets.settings_list()}
+
+    @app.patch("/api/admin/settings")
+    def admin_setting(body: SettingEdit, request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        guarded(lambda: pets.save_setting(s, body.key, body.value))
+        s.commit()
+        return {"settings": pets.settings_list()}
 
     @app.get("/api/adoption")
     def adoption_catalog():
@@ -142,7 +176,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         email = body.email.strip().lower()
         if "@" not in email or len(body.password) < 8 or not 3 <= len(body.alias.strip()) <= 20:
             raise HTTPException(422, "correo válido, contraseña de 8 o más y alias de 3 a 20 letras")
-        user = db.User(email=email, password_hash=hash_password(body.password), alias=body.alias.strip(), created_at=now_(s))
+        user = db.User(email=email, password_hash=hash_password(body.password), alias=body.alias.strip(), created_at=now_(s), ratos=pets.CFG["start_ratos"], last_pay_at=now_(s))
         s.add(user)
         try:
             s.commit()
@@ -224,9 +258,11 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         def dev_login(request: Request, s: Session = Depends(session)):
             user = s.scalar(select(db.User).where(db.User.email == dev_email))
             if user is None:
-                user = db.User(email=dev_email, password_hash=hash_password(secrets.token_urlsafe(16)), alias="probador", created_at=now_(s))
+                user = db.User(email=dev_email, password_hash=hash_password(secrets.token_urlsafe(16)), alias="probador", created_at=now_(s), ratos=pets.CFG["start_ratos"], last_pay_at=now_(s), is_admin=True)
                 s.add(user)
                 s.commit()
+            user.is_admin = True
+            s.commit()
             request.session["uid"] = user.id
             return {"ok": True}
 
@@ -244,7 +280,8 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
             for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id)).all():
                 s.execute(db.Act.__table__.delete().where(db.Act.pet_id == p.id))
                 s.delete(p)
-            user.ratos = 30
+            user.ratos = pets.CFG["start_ratos"]
+            user.last_pay_at = now_(s)
             s.merge(db.Kv(key="clock_offset_h", value="0"))
             s.commit()
             return state(s, user)

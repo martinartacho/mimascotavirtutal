@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 import db
+import pets
 from app import create_app
 
 TEST_URL = "mysql+pymysql://root@127.0.0.1:3306/mascotas2_testing"
@@ -17,8 +18,9 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         with self.engine.begin() as c:
-            for table in ("acts", "pets", "users", "kv"):
+            for table in ("events", "acts", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
+        pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
         self.client = TestClient(create_app(self.engine, secret="x" * 32))
         r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
         self.assertEqual(r.status_code, 201)
@@ -212,6 +214,59 @@ class DiaryTest(Base):
         self.assertFalse(self.act(pid, "food").json()["excess"])
         self.assertFalse(self.act(pid, "food").json()["excess"])
         self.assertTrue(self.act(pid, "food").json()["excess"])
+
+
+class PayTest(Base):
+    def state(self):
+        return self.client.get("/api/state").json()
+
+    def test_the_weekly_pay_is_claimed_once_every_seven_days(self):
+        self.assertFalse(self.state()["pay"]["ready"])
+        self.assertEqual(self.client.post("/api/pay").status_code, 409)
+        self.advance(24 * 7 + 1)
+        self.assertTrue(self.state()["pay"]["ready"])
+        r = self.client.post("/api/pay")
+        self.assertEqual((r.status_code, r.json()["got"], r.json()["ratos"]), (200, 10, 40))
+        self.assertFalse(r.json()["pay"]["ready"])
+        self.assertEqual(self.client.post("/api/pay").status_code, 409)
+
+    def test_the_pay_saves_a_pet_in_the_clinic(self):
+        pid = self.adopt()["id"]
+        for _ in range(4):
+            self.act(pid, "food")
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = -15, last_pay_at = last_pay_at - INTERVAL 5 DAY"))
+        self.advance(49)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/discharge").status_code, 409)
+        self.assertEqual(self.client.post("/api/pay").status_code, 200)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/discharge").status_code, 200)
+
+
+class AdminSettingsTest(Base):
+    def make_admin(self):
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET is_admin = 1"))
+
+    def test_only_admins_edit_values(self):
+        self.assertEqual(self.client.get("/api/admin/settings").status_code, 403)
+        self.assertEqual(self.client.patch("/api/admin/settings", json={"key": "treat_cost", "value": 9}).status_code, 403)
+        self.assertFalse(self.client.get("/api/state").json()["admin"])
+
+    def test_a_changed_value_applies_everywhere_and_is_validated(self):
+        self.make_admin()
+        self.assertTrue(self.client.get("/api/state").json()["admin"])
+        pid = self.adopt()["id"]
+        r = self.client.patch("/api/admin/settings", json={"key": "treat_cost", "value": 7})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.pet(pid)["treat_cost"], 7)
+        self.assertEqual(self.client.patch("/api/admin/settings", json={"key": "treat_cost", "value": 9999}).status_code, 422)
+        self.assertEqual(self.client.patch("/api/admin/settings", json={"key": "nada", "value": 1}).status_code, 404)
+        self.client.patch("/api/admin/settings", json={"key": "pay_weekly", "value": 25})
+        self.advance(24 * 7 + 1)
+        self.assertEqual(self.client.post("/api/pay").json()["got"], 25)
+        self.assertIn("25 ratos", self.client.get("/normas").text)
+        with self.engine.begin() as c:
+            self.assertEqual(c.execute(text("SELECT value FROM kv WHERE `key` = 'cfg:treat_cost'")).scalar(), "7")
 
 
 class NeglectTest(Base):

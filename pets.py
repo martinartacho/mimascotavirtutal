@@ -46,10 +46,54 @@ NEGLECT_CLINIC = timedelta(hours=96)
 CLINIC_TO_SHELTER = timedelta(days=7)
 SHELTER_TO_LOST = timedelta(days=14)
 
-TREAT_COST = 3
-CLINIC_BASE, CLINIC_PER_DAY = 5, 3
-SHELTER_BASE, SHELTER_PER_DAY = 15, 3
-OVERDRAFT = 20
+SETTINGS = {
+    "start_ratos": ("Ratos con los que empieza cada jugador", 30, 0, 500),
+    "pay_weekly": ("Paga semanal (ratos)", 10, 0, 200),
+    "treat_cost": ("Tratamiento de una enfermedad (ratos)", 3, 0, 100),
+    "clinic_base": ("Salir de la clínica: precio base (ratos)", 5, 0, 200),
+    "clinic_per_day": ("Salir de la clínica: ratos más por cada día dentro", 3, 0, 100),
+    "shelter_base": ("Recuperar de la protectora: precio base (ratos)", 15, 0, 300),
+    "shelter_per_day": ("Recuperar de la protectora: ratos más por cada día", 3, 0, 100),
+    "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
+}
+CFG = {k: v[1] for k, v in SETTINGS.items()}
+PAY_PERIOD = timedelta(days=7)
+
+
+def load_settings(s: Session) -> None:
+    for row in s.scalars(select(db.Kv).where(db.Kv.key.like("cfg:%"))).all():
+        key = row.key[4:]
+        if key in SETTINGS and SETTINGS[key][2] <= int(row.value) <= SETTINGS[key][3]:
+            CFG[key] = int(row.value)
+
+
+def save_setting(s: Session, key: str, value: int) -> None:
+    if key not in SETTINGS:
+        raise GameError("ajuste desconocido", 404)
+    _, _, lo, hi = SETTINGS[key]
+    if not lo <= value <= hi:
+        raise GameError(f"el valor debe estar entre {lo} y {hi}", 422)
+    CFG[key] = value
+    s.merge(db.Kv(key=f"cfg:{key}", value=str(value)))
+
+
+def settings_list() -> list[dict]:
+    return [{"key": k, "label": v[0], "value": CFG[k], "default": v[1], "min": v[2], "max": v[3]} for k, v in SETTINGS.items()]
+
+
+def pay_status(user: db.User, now: datetime) -> dict:
+    due = (user.last_pay_at or now) + PAY_PERIOD
+    left = max(0.0, (due - now).total_seconds() / 3600)
+    return {"amount": CFG["pay_weekly"], "ready": left <= 0, "in_hours": round(left, 1)}
+
+
+def claim_pay(user: db.User, now: datetime) -> int:
+    status = pay_status(user, now)
+    if not status["ready"]:
+        raise GameError(f"Todavía no toca cobrar: faltan {status['in_hours']} horas.")
+    user.ratos += CFG["pay_weekly"]
+    user.last_pay_at = now
+    return CFG["pay_weekly"]
 
 
 class GameError(Exception):
@@ -87,17 +131,17 @@ def tick(s: Session, pet: db.Pet, now: datetime) -> None:
 
 
 def _spend(user: db.User, cost: int) -> None:
-    if user.ratos - cost < -OVERDRAFT:
+    if user.ratos - cost < -CFG["overdraft"]:
         raise GameError(f"No tienes ratos suficientes: cuesta {cost} y tienes {user.ratos}.")
     user.ratos -= cost
 
 
 def clinic_cost(pet: db.Pet, now: datetime) -> int:
-    return CLINIC_BASE + CLINIC_PER_DAY * ((now - pet.state_since).days if pet.state == "clinic" else 0)
+    return CFG["clinic_base"] + CFG["clinic_per_day"] * ((now - pet.state_since).days if pet.state == "clinic" else 0)
 
 
 def shelter_cost(pet: db.Pet, now: datetime) -> int:
-    return SHELTER_BASE + SHELTER_PER_DAY * ((now - pet.state_since).days if pet.state == "shelter" else 0)
+    return CFG["shelter_base"] + CFG["shelter_per_day"] * ((now - pet.state_since).days if pet.state == "shelter" else 0)
 
 
 def stage_of(age_days: int) -> str:
@@ -120,7 +164,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
     return {
         "id": pet.id, "name": pet.name, "species": pet.species, "species_name": SPECIES[pet.species], "state": pet.state,
         "illness": pet.illness, "illness_name": ILLNESS_NAME.get(pet.illness or ""), "needs": needs,
-        "treat_cost": TREAT_COST, "clinic_cost": clinic_cost(pet, now), "shelter_cost": shelter_cost(pet, now),
+        "treat_cost": CFG["treat_cost"], "clinic_cost": clinic_cost(pet, now), "shelter_cost": shelter_cost(pet, now),
         "days_in_state": (now - pet.state_since).days, "age_days": age,
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
     }
@@ -156,8 +200,8 @@ def treat(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     tick(s, pet, now)
     if pet.state != "ill":
         raise GameError(f"{pet.name} no está enfermo.")
-    _spend(user, TREAT_COST)
-    log(s, pet, now, "treat", f"Tratamiento aplicado: −{TREAT_COST} ratos. Se curó.")
+    _spend(user, CFG["treat_cost"])
+    log(s, pet, now, "treat", f"Tratamiento aplicado: −{CFG['treat_cost']} ratos. Se curó.")
     if pet.illness == "neglect":
         pet.baseline_at = now
     pet.state, pet.illness, pet.state_since = "ok", None, now
