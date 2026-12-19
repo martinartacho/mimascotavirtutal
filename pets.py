@@ -15,8 +15,18 @@ TARGETS = {
     "rabbit": {"food": 2, "water": 1, "clean": 1, "move": 1},
 }
 NEED_NAME = {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"}
-NEED_ILLNESS = {"food": "indigestion", "water": "indigestion", "clean": "irritation", "move": "strain"}
-ILLNESS_NAME = {"indigestion": "empacho", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido"}
+NEED_ILLNESS = {"food": "indigestion", "water": "bloating", "clean": "irritation", "move": "strain"}
+ILLNESS_NAME = {"indigestion": "empacho", "bloating": "hinchazón", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido"}
+FULL_PHRASE = {
+    "food": "¡Ya estoy llen{o}, no puedo más!",
+    "water": "¡No me cabe ni una gota más!",
+    "clean": "¡Ya estoy limpi{o}! Si sigues, me irritas la piel.",
+    "move": "¡Estoy agotad{o}, necesito parar!",
+}
+
+
+def phrase(pet: db.Pet, need: str) -> str:
+    return FULL_PHRASE[need].replace("{o}", "a" if pet.sex == "f" else "o")
 
 ADULT_DAYS = 7
 AGES = {"cria": 0, "joven": 3, "adulto": ADULT_DAYS}
@@ -132,14 +142,14 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
     s.flush()
     floor = max(since, pet.ladder_reset_at)
     stage = min(3, s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.excess.is_(True), db.Act.at >= floor)))
-    log(s, pet, now, "excess", f"Exceso de {NEED_NAME[need]} (nº {stage} en 24 h)" + (": «¡Ya estoy llena!»." if stage == 1 else "."))
+    log(s, pet, now, "excess", f"Exceso de {NEED_NAME[need]} (nº {stage} en 24 h)" + (f": «{phrase(pet, need)}»" if stage == 1 else "."))
     if stage == 2 and pet.state == "ok":
         pet.state, pet.illness, pet.state_since = "ill", NEED_ILLNESS[need], now
         log(s, pet, now, "ill", f"Enfermó por exceso: {ILLNESS_NAME[pet.illness]}.")
     elif stage >= 3:
         pet.state, pet.state_since = "clinic", now
         log(s, pet, now, "clinic", "Ingresó en la clínica por excesos repetidos.")
-    return {"excess": True, "stage": stage}
+    return {"excess": True, "stage": stage, "phrase": phrase(pet, need)}
 
 
 def treat(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:

@@ -99,7 +99,7 @@ class ExcessTest(Base):
         self.assertEqual(self.act(pid, "food").status_code, 409)
 
     def test_each_need_has_its_own_illness_and_dots_turn_red(self):
-        for need, kind in (("water", "indigestion"), ("clean", "irritation"), ("move", "strain")):
+        for need, kind in (("water", "bloating"), ("clean", "irritation"), ("move", "strain")):
             pid = self.adopt(name=f"P{need}")["id"]
             self.act(pid, need)
             self.act(pid, need)

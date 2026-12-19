@@ -30,8 +30,15 @@
 </style>
 </head>
 <body>
+<dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
-  <h1>🐾 Mascotas 2</h1>
+  <div class="row" style="margin-bottom:6px">
+    <h1 style="margin:4px 0">🐾 Mascotas 2</h1>
+    <div style="position:relative">
+      <button class="alt" id="menuBtn" aria-label="Menú" aria-expanded="false" style="font-size:1.4rem;padding:4px 12px">☰</button>
+      <div id="menu" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:6px;min-width:220px;z-index:5"></div>
+    </div>
+  </div>
   <div id="msg"></div>
 
   <div class="card" id="auth" hidden>
@@ -43,7 +50,7 @@
   </div>
 
   <div id="game" hidden>
-    <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos</div></div><button class="alt" id="logout">Salir</button></div>
+    <div class="card"><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos</div></div>
     <div id="pets"></div>
     <div class="card" id="adopt">
       <h2>Adoptar</h2>
@@ -61,7 +68,7 @@
         </div>
       </div>
     </div>
-    <div class="meta" style="text-align:center"><a href="/normas">📜 Normas del juego</a></div>
+
     <div class="card" id="dev" hidden>
       <h2>🧪 Pruebas</h2>
       <div class="meta">Reloj adelantado: <b id="offset">0</b> h</div>
@@ -88,26 +95,35 @@ async function api(path, method = 'GET', body) {
 }
 async function go(fn) { try { return await fn(); } catch (e) { if (e.auth) show(null); else say(e.message, true); } }
 
-const diaryOpen = new Set();
-const diaryHtml = p => `<div><button class="alt" data-diary="${p.id}">📖 Diario</button></div><div class="diary" id="diary-${p.id}" ${diaryOpen.has(p.id) ? '' : 'hidden'}></div>`;
-async function fillDiary(id) {
+async function openDiary(id, name) {
   const d = await go(() => api(`/pets/${id}/diary`));
-  const box = $('diary-' + id);
-  if (d && box) box.innerHTML = d.entries.length ? d.entries.map(e => `<div class="${e.kind}"><small>${esc(e.at.slice(5, 16))}</small> ${esc(e.text)}</div>`).join('') : '<div class="meta">Aún no hay nada escrito.</div>';
+  if (!d) return;
+  $('diaryTitle').textContent = `📖 Diario de ${name}`;
+  $('diaryBody').innerHTML = d.entries.length ? d.entries.map(e => `<div class="${e.kind}"><small>${esc(e.at.slice(5, 16))}</small> ${esc(e.text)}</div>`).join('') : '<div class="meta">Aún no hay nada escrito.</div>';
+  $('menu').hidden = true;
+  $('diaryDlg').showModal();
+}
+$('diaryClose').onclick = () => $('diaryDlg').close();
+let lastState = null;
+function renderMenu() {
+  const items = (lastState ? lastState.pets : []).map(p => `<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`);
+  items.push('<a href="/normas" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>');
+  if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
+  $('menu').innerHTML = items.join('');
 }
 function petHtml(p) {
   const head = `<h2>${ICON[p.species]} ${esc(p.name)} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
-  if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div>${diaryHtml(p)}</div>`;
-  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button>${diaryHtml(p)}</div>`;
-  if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button>${diaryHtml(p)}</div>`;
+  if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
+  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
+  if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
   const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${diaryHtml(p)}</div>`;
+  return `<div class="card">${head}${ill}<div class="needs">${needs}</div></div>`;
 }
 function render(s) {
   $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
+  lastState = s; renderMenu();
   $('pets').innerHTML = s.pets.map(petHtml).join('');
-  diaryOpen.forEach(id => fillDiary(id));
   $('adoptForm').hidden = !s.adoption.allowed;
   $('adoptWait').hidden = s.adoption.allowed;
   $('adoptWait').textContent = s.adoption.reason;
@@ -122,22 +138,20 @@ async function loadDev() {
   dev = !!d; $('devBox').hidden = !dev;
   if (d) $('offset').textContent = d.offset_h;
 }
-const MSG = { 1: p => `${p}: «¡Ya estoy llena!»`, 2: p => `🤒 Te has pasado: ${p} se ha puesto malo.`, 3: p => `🏥 Te has pasado otra vez: ${p} ha acabado en la clínica.` };
+const MSG = { 1: (p, r) => `${p}: «${r.phrase}»`, 2: (p, r, pet) => `🤒 Te has pasado: ${p} se ha puesto malo (${pet.illness_name}).`, 3: p => `🏥 Te has pasado otra vez: ${p} ha acabado en la clínica.` };
 document.addEventListener('click', async e => {
   const n = e.target.closest('[data-need]');
   if (n) {
     const r = await go(() => api(`/pets/${n.dataset.id}/act/${n.dataset.need}`, 'POST'));
     if (!r) return;
     const p = r.pets.find(x => x.id == n.dataset.id);
-    say(r.excess ? MSG[r.stage](p.name) : NEED[n.dataset.need] + ' ✔');
+    say(r.excess ? MSG[r.stage](p.name, r, p) : NEED[n.dataset.need] + ' ✔');
     return show(r);
   }
-  const dy = e.target.closest('[data-diary]');
-  if (dy) {
-    const id = Number(dy.dataset.diary);
-    if (diaryOpen.has(id)) { diaryOpen.delete(id); $('diary-' + id).hidden = true; } else { diaryOpen.add(id); $('diary-' + id).hidden = false; fillDiary(id); }
-    return;
-  }
+  const od = e.target.closest('[data-open-diary]');
+  if (od) return openDiary(od.dataset.openDiary, od.dataset.name);
+  if (e.target.closest('#logout')) { await api('/logout', 'POST'); lastState = null; renderMenu(); $('menu').hidden = true; show(null); say(''); return; }
+  if (!e.target.closest('#menu') && !e.target.closest('#menuBtn')) $('menu').hidden = true;
   const d = e.target.closest('[data-do]');
   if (d) {
     const r = await go(() => api(`/pets/${d.dataset.id}/${d.dataset.do}`, 'POST'));
@@ -150,7 +164,7 @@ document.addEventListener('click', async e => {
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
 $('devLogin').onclick = async () => { if (await go(() => api('/dev/login', 'POST'))) load(); };
-$('logout').onclick = async () => { await api('/logout', 'POST'); show(null); say(''); };
+$('menuBtn').onclick = () => { renderMenu(); $('menu').hidden = !$('menu').hidden; $('menuBtn').setAttribute('aria-expanded', String(!$('menu').hidden)); };
 let catalog = null, chosen = null;
 async function loadCatalog() {
   catalog = await api('/adoption');
