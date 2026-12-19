@@ -33,7 +33,7 @@ Cada jugador empieza con 30 ratos. Se puede quedar hasta −20 ratos para lo ese
 
 ## Súper y despensa
 - Comer, beber y limpiar gastan una ración de la **despensa** (también al pasarse). Mover no gasta nada y da 1 rato al día.
-- La despensa se llena en el **Súper** con un carrito: se eligen paquetes (7 raciones), se paga y pasan a la despensa. El agua es gratis, pero hay que ir a cargarla.
+- La despensa se llena en el **Súper** con un carrito: se elige cuántas raciones llevar (para 1, 2… 7 días o más), se paga por ración y pasan a la despensa. No hay paquetes; las ofertas del súper, si llegan, serán aparte. El agua es gratis, pero hay que ir a cargarla.
 - Sin raciones, se puede comprar una **ración de emergencia** (más cara que en el súper).
 - El Súper también vende comida de personas y limpieza del hogar. No son aptas: si se las das a una mascota (o comida de otra especie), enferma de **intoxicación** y hay que tratarla.
 - Los precios son valores editables por el administrador.

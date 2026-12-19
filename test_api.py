@@ -311,10 +311,11 @@ class ShopTest(Base):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["cost"], pets.CFG["price_food"] * 2 + pets.CFG["price_human"])
         self.assertEqual(self.ratos(), before - r.json()["cost"])
-        self.assertEqual(self.pantry(), {"food:cat": 14, "water": 7, "bad:chocolate": 3})
+        self.assertEqual(self.pantry(), {"food:cat": 2, "water": 1, "bad:chocolate": 1})
         self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {}}).status_code, 409)
         self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"zzz": 1}}).status_code, 404)
-        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 9}}).status_code, 409)
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 15}}).status_code, 409)
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 7}}).json()["cost"], 7 * pets.CFG["price_food"])
 
     def test_a_broke_owner_cannot_pay_and_only_essentials_use_the_overdraft(self):
         self.adopt()
@@ -324,7 +325,7 @@ class ShopTest(Base):
         self.assertEqual(self.ratos(), 1 - pets.CFG["price_food"])
         self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"pizza": 1}}).status_code, 409)
         with self.engine.begin() as c:
-            c.execute(text("UPDATE users SET ratos = -19"))
+            c.execute(text("UPDATE users SET ratos = -20"))
         self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 1}}).status_code, 409)
 
     def test_emergency_ration_costs_more_and_adds_one(self):
@@ -344,7 +345,7 @@ class ShopTest(Base):
         self.assertEqual(r.status_code, 200)
         pet = next(p for p in r.json()["pets"] if p["id"] == pid)
         self.assertEqual((pet["state"], pet["illness_name"]), ("ill", "intoxicación"))
-        self.assertEqual(self.pantry()["bad:chocolate"], 2)
+        self.assertNotIn("bad:chocolate", self.pantry())
         self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "food:dog"}).status_code, 409)
         self.assertEqual(self.client.post(f"/api/pets/{pid}/treat").status_code, 200)
         wrong = self.client.post(f"/api/pets/{pid}/give", json={"item": "food:dog"})

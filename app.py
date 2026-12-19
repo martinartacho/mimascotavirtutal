@@ -47,7 +47,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
 <h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
-<h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]} (7 raciones cada paquete).</li>
+<h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
 <li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
 <li>⚠️ El súper también vende cosas para personas y limpieza del hogar. No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li></ul>
 <p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez cada 24 horas por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
