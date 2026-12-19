@@ -1,3 +1,4 @@
+import secrets
 import unittest
 
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ import pets
 from app import create_app
 
 TEST_URL = "mysql+pymysql://root@127.0.0.1:3306/mascotas2_testing"
-PW = "clave-de-prueba-1"
+PW = secrets.token_urlsafe(16)
 
 
 class Base(unittest.TestCase):
@@ -48,7 +49,7 @@ class AccountTest(Base):
     def test_login_and_protection(self):
         other = TestClient(create_app(self.engine, secret="y" * 32))
         self.assertEqual(other.get("/api/state").status_code, 401)
-        self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": "mala-clave-1"}).status_code, 401)
+        self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": secrets.token_urlsafe(12)}).status_code, 401)
         self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": PW}).status_code, 200)
         self.assertEqual(other.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana2"}).status_code, 409)
 
