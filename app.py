@@ -11,13 +11,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 import db
 import pets
+import shop
 
 STATIC = Path(__file__).parent / "static"
 MAX_PETS = 3
@@ -37,7 +38,6 @@ def check_password(password: str, stored: str) -> bool:
 def rules_html() -> str:
     h = lambda td: int(td.total_seconds() // 3600)  # noqa: E731
     p = pets
-    prices = ", ".join(f"{p.NEED_NAME[n]} {p.CFG['price_' + n]}" for n in p.NEEDS) + " ratos"
     targets = "".join(f"<li><b>{p.SPECIES[k].capitalize()}</b>: " + ", ".join(f"{n} {v}" for n, v in t.items()) + "</li>" for k, t in p.TARGETS.items())
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Normas · Mascotas 2</title><style>body{{font-family:system-ui,sans-serif;background:#f4f1ea;color:#1f2a24;margin:0;padding:12px}}
@@ -46,7 +46,10 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
-<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Cada vez cuesta: {prices}. También se paga cuando te pasas.</p>
+<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
+<h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
+<li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
+<li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): por ahora solo se guardan en la despensa.</li></ul>
 <p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez cada 24 horas por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
 <h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
@@ -54,7 +57,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
 <h2>Clínica</h2><p>No sale sola: hay que pagar <b>{p.CFG["clinic_base"]} ratos + {p.CFG["clinic_per_day"]} por cada día entero</b> dentro. A los {p.CLINIC_TO_SHELTER.days} días pasa a la protectora.</p>
 <h2>Protectora</h2><p>Se recupera pagando <b>{p.CFG["shelter_base"]} ratos + {p.CFG["shelter_per_day"]} por cada día entero</b>. A los {p.SHELTER_TO_LOST.days} días se pierde para siempre.</p>
-<h2>Ratos</h2><p>Empiezas con {p.CFG["start_ratos"]}. Cada 7 días puedes cobrar una paga de {p.CFG["pay_weekly"]} ratos. Puedes llegar a −{p.CFG["overdraft"]} ratos para lo esencial (tratamiento, clínica, protectora).</p>
+<h2>Ratos</h2><p>Empiezas con {p.CFG["start_ratos"]}. Al adoptar tu primera mascota cobras una paga de {p.CFG["pay_weekly"]} ratos, y después otra cada 7 días. Puedes llegar a −{p.CFG["overdraft"]} ratos para lo esencial (tratamiento, clínica, protectora).</p>
 </main></body></html>"""
 
 
@@ -69,6 +72,19 @@ class NewPet(BaseModel):
     species: str
     sex: str = "f"
     age: str = "cria"
+
+
+class Cart(BaseModel):
+    items: dict[str, int]
+
+
+class Emergency(BaseModel):
+    pet_id: int
+    need: str
+
+
+class Give(BaseModel):
+    item: str
 
 
 class SettingEdit(BaseModel):
@@ -136,7 +152,9 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
         s.commit()
+        living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
+                "pantry": shop.pantry_status(s, user.id, living),
                 "pay": pets.pay_status(user, now), "admin": bool(user.is_admin)}
 
     def admin_user(request: Request, s: Session) -> db.User:
@@ -144,6 +162,35 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         if not user.is_admin:
             raise HTTPException(403, "solo para administradores")
         return user
+
+    @app.get("/api/shop")
+    def shop_view(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        owned = {p.species for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id, db.Pet.state != "lost")).all()}
+        stock = shop.get(s, user.id)
+        return {"ratos": user.ratos, "emergency_price": pets.CFG["emergency_price"], "aisles": shop.catalog(owned),
+                "pantry": [{"item": k, "label": shop.label(k), "icon": shop.STOCK_ICON.get(k, "📦"), "qty": v} for k, v in sorted(stock.items())]}
+
+    @app.post("/api/shop/checkout")
+    def shop_checkout(body: Cart, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        out = guarded(lambda: shop.checkout(s, user, body.items))
+        s.commit()
+        return out
+
+    @app.post("/api/shop/emergency")
+    def shop_emergency(body: Emergency, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, body.pet_id)
+        out = guarded(lambda: shop.emergency(s, user, body.need, pet.species))
+        s.commit()
+        return out
+
+    @app.post("/api/pets/{pet_id}/give")
+    def give_item(pet_id: int, body: Give, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        name = guarded(lambda: pets.give(s, user, pet, body.item, now_(s)))
+        s.commit()
+        return {"item": name, **state(s, user)}
 
     @app.post("/api/pay")
     def claim(request: Request, s: Session = Depends(session)):
@@ -220,8 +267,14 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         s.add(pet)
         s.flush()
         pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[body.species]} {pets.SEX_NAME[body.sex]}, {pets.AGE_NAME[body.age].lower()}.")
+        welcome = 0
+        if not s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == user.id, db.Pet.id != pet.id)):
+            welcome = pets.CFG["pay_weekly"]
+            user.ratos += welcome
+            user.last_pay_at = now
+            pets.log(s, pet, now, "pay", f"Primera paga por adoptar: +{welcome} ratos.")
         s.commit()
-        return state(s, user)
+        return {**state(s, user), "welcome_pay": welcome}
 
     @app.get("/api/pets/{pet_id}/diary")
     def get_diary(pet_id: int, request: Request, s: Session = Depends(session)):
@@ -279,6 +332,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         @app.post("/api/dev/reset")
         def dev_reset(request: Request, s: Session = Depends(session)):
             user = me(request, s)
+            s.execute(db.Pantry.__table__.delete().where(db.Pantry.user_id == user.id))
             for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id)).all():
                 s.execute(db.Act.__table__.delete().where(db.Act.pet_id == p.id))
                 s.delete(p)

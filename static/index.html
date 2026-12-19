@@ -30,6 +30,8 @@
 </style>
 </head>
 <body>
+<dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><b id="cartInfo"></b><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
+<dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
@@ -52,6 +54,7 @@
 
   <div id="game" hidden>
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
+    <div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="alt" id="shopBtn">🛒 Súper</button><button class="alt" id="pantryBtn">🥫 Despensa</button></div>
     <div id="pets"></div>
     <div class="card" id="adopt">
       <h2>Adoptar</h2>
@@ -111,10 +114,55 @@ function drawSettings(list) {
 async function openSettings() { const d = await go(() => api('/admin/settings')); if (d) { drawSettings(d.settings); $('settingsDlg').showModal(); } }
 $('settingsClose').onclick = () => $('settingsDlg').close();
 $('payBtn').onclick = async () => { const r = await go(() => api('/pay', 'POST')); if (r) { say(`💰 Has cobrado ${r.got} ratos.`); show(r); } };
+let shop = null; const cart = {};
+const cartTotal = () => shop ? shop.aisles.flatMap(a => a.products).reduce((n, p) => n + (cart[p.key] || 0) * p.price, 0) : 0;
+function drawShop() {
+  const lines = Object.values(cart).reduce((n, q) => n + q, 0);
+  $('shopBody').innerHTML = shop.aisles.map(a => `<div style="margin-top:10px"><b>${esc(a.title)}</b></div>` + a.products.map(p => {
+    const q = cart[p.key] || 0;
+    return `<div class="row" style="padding:4px 0"><span>${p.icon} ${p.sp} ${esc(p.name)} <small class="meta">${p.price ? p.price + ' 🪙' : 'gratis'}</small></span><span style="white-space:nowrap"><button class="alt" data-cart="${p.key}" data-d="-1" ${q ? '' : 'disabled'}>−</button> <b>${q}</b> <button class="alt" data-cart="${p.key}" data-d="1" ${q >= 14 ? 'disabled' : ''}>＋</button></span></div>`;
+  }).join('')).join('');
+  $('cartInfo').textContent = `🧺 ${lines} artículo${lines === 1 ? '' : 's'} = ${cartTotal()} ratos`;
+  $('payCart').disabled = !lines;
+}
+async function loadShop() { shop = await go(() => api('/shop')); return shop; }
+async function openShop() { $('menu').hidden = true; if (await loadShop()) { drawShop(); $('shopDlg').showModal(); } }
+async function openPantry() {
+  $('menu').hidden = true;
+  if (!await loadShop()) return;
+  const alive = (lastState ? lastState.pets : []).filter(p => !['clinic', 'shelter', 'lost'].includes(p.state));
+  $('pantryBody').innerHTML = shop.pantry.length ? shop.pantry.map(it => {
+    const harmful = alive.map(p => ({ p, bad: it.item.startsWith('bad:') || (/^(food|clean):/.test(it.item) && !it.item.endsWith(':' + p.species)) })).filter(x => x.bad);
+    return `<div style="padding:5px 0"><div>${it.icon} ${esc(it.label)} ×${it.qty}</div>${harmful.map(x => `<button class="alt" style="margin:3px 4px 0 0" data-give="${esc(it.item)}" data-pet="${x.p.id}" data-name="${esc(x.p.name)}">Dar a ${esc(x.p.name)}</button>`).join('')}</div>`;
+  }).join('') : '<div class="meta">Está vacía. Ve al Súper a llenarla.</div>';
+  $('pantryDlg').showModal();
+}
+$('shopBtn').onclick = openShop; $('pantryBtn').onclick = openPantry;
+$('shopClose').onclick = () => $('shopDlg').close(); $('pantryClose').onclick = () => $('pantryDlg').close();
+$('payCart').onclick = async () => {
+  const r = await go(() => api('/shop/checkout', 'POST', { items: { ...cart } }));
+  if (!r) return;
+  Object.keys(cart).forEach(k => delete cart[k]);
+  $('shopDlg').close(); say(`🛒 Compra pagada${r.cost ? ` (${r.cost} ratos)` : ''}: ya está en tu despensa.`); load();
+};
+$('shopBody').addEventListener('click', e => {
+  const c = e.target.closest('[data-cart]');
+  if (!c) return;
+  const q = Math.max(0, Math.min(14, (cart[c.dataset.cart] || 0) + Number(c.dataset.d)));
+  q ? cart[c.dataset.cart] = q : delete cart[c.dataset.cart];
+  drawShop();
+});
+$('pantryBody').addEventListener('click', async e => {
+  const g = e.target.closest('[data-give]');
+  if (!g || !confirm(`¿Seguro que quieres dárselo a ${g.dataset.name}? Si no es apto, se pondrá mala.`)) return;
+  const r = await go(() => api(`/pets/${g.dataset.pet}/give`, 'POST', { item: g.dataset.give }));
+  if (r) { $('pantryDlg').close(); say(`🤢 ${g.dataset.name} ha comido «${r.item}» y se ha puesto mala.`, true); show(r); }
+});
 let lastState = null;
 function renderMenu() {
   const items = (lastState ? lastState.pets : []).map(p => `<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`);
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
+  items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
   items.push('<a href="/normas" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
   $('menu').innerHTML = items.join('');
@@ -125,7 +173,7 @@ function petHtml(p) {
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
-  const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><small class="meta" style="margin:0">${n === 'move' ? (i.reward ? '+' + i.reward + ' 🪙 hoy' : 'ya cobrado hoy') : i.price ? i.price + ' 🪙' : 'gratis'}</small><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
+  const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   return `<div class="card">${head}${ill}<div class="needs">${needs}</div></div>`;
 }
 function render(s) {
@@ -133,6 +181,8 @@ function render(s) {
   $('payBtn').hidden = !s.pay.ready; $('payBtn').textContent = `💰 Cobrar ${s.pay.amount} ratos`;
   $('payInfo').textContent = s.pay.ready ? 'paga semanal lista' : `próxima paga en ${s.pay.in_hours >= 24 ? Math.floor(s.pay.in_hours / 24) + ' d ' + Math.round(s.pay.in_hours % 24) + ' h' : Math.round(s.pay.in_hours) + ' h'}`;
   lastState = s; renderMenu();
+  const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
+  $('pantryBtn').textContent = `🥫 Despensa ${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}`;
   $('pets').innerHTML = s.pets.map(petHtml).join('');
   $('adoptForm').hidden = !s.adoption.allowed;
   $('adoptWait').hidden = s.adoption.allowed;
@@ -152,12 +202,22 @@ const MSG = { 1: (p, r) => `${p}: «${r.phrase}»`, 2: (p, r, pet) => `🤒 Te h
 document.addEventListener('click', async e => {
   const n = e.target.closest('[data-need]');
   if (n) {
-    const r = await go(() => api(`/pets/${n.dataset.id}/act/${n.dataset.need}`, 'POST'));
+    let r = null;
+    try { r = await api(`/pets/${n.dataset.id}/act/${n.dataset.need}`, 'POST'); }
+    catch (err) {
+      if (err.auth) return show(null);
+      if (n.dataset.need !== 'water' && n.dataset.need !== 'move' && /despensa/.test(err.message) && confirm(`${err.message}\n\n¿Comprar ahora una ración de emergencia?`)) {
+        const em = await go(() => api('/shop/emergency', 'POST', { pet_id: Number(n.dataset.id), need: n.dataset.need }));
+        if (em) r = await go(() => api(`/pets/${n.dataset.id}/act/${n.dataset.need}`, 'POST'));
+      } else say(err.message, true);
+    }
     if (!r) return;
     const p = r.pets.find(x => x.id == n.dataset.id);
     say(r.excess ? MSG[r.stage](p.name, r, p) : NEED[n.dataset.need] + ' ✔');
     return show(r);
   }
+  if (e.target.closest('#menuShop')) return openShop();
+  if (e.target.closest('#menuPantry')) return openPantry();
   if (e.target.closest('#openSettings')) { $('menu').hidden = true; return openSettings(); }
   const sv = e.target.closest('[data-save-setting]');
   if (sv) {
@@ -204,7 +264,7 @@ document.addEventListener('click', e => {
 $('adoptBtn').onclick = async () => {
   if (!chosen) return say('Elige primero una especie.', true);
   const r = await go(() => api('/pets', 'POST', { name: $('petName').value, species: chosen.key, sex: $('petSex').value, age: $('petAge').value }));
-  if (r) { $('petName').value = ''; chosen = null; $('speciesInfo').hidden = true; say('¡Adoptada!'); show(r); }
+  if (r) { $('petName').value = ''; chosen = null; $('speciesInfo').hidden = true; say(r.welcome_pay ? `¡Adoptada! Has cobrado tu primera paga: +${r.welcome_pay} ratos.` : '¡Adoptada!'); show(r); }
 };
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
 loadCatalog();

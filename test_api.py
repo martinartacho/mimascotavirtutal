@@ -19,10 +19,10 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         with self.engine.begin() as c:
-            for table in ("events", "acts", "pets", "users", "kv"):
+            for table in ("events", "acts", "pantry", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
-        pets.CFG.update({"price_food": 0, "price_water": 0, "price_clean": 0, "price_move": 0, "pay_weekly": 10, "reward_move": 0, "penalty_move": 0})
+        pets.CFG.update({"pay_weekly": 10, "reward_move": 0, "penalty_move": 0})
         self.client = TestClient(create_app(self.engine, secret="x" * 32))
         r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
         self.assertEqual(r.status_code, 201)
@@ -30,7 +30,17 @@ class Base(unittest.TestCase):
     def adopt(self, species="cat", name="Misi", age="adulto", sex="f") -> dict:
         r = self.client.post("/api/pets", json={"name": name, "species": species, "age": age, "sex": sex})
         self.assertEqual(r.status_code, 201)
+        if r.json()["welcome_pay"]:
+            with self.engine.begin() as c:
+                c.execute(text("UPDATE users SET ratos = ratos - :w, last_pay_at = last_pay_at"), {"w": r.json()["welcome_pay"]})
+        self.stock_up()
         return r.json()["pets"][-1]
+
+    def stock_up(self, qty=99):
+        with self.engine.begin() as c:
+            uid = c.execute(text("SELECT id FROM users ORDER BY id LIMIT 1")).scalar()
+            for item in ("water", "food:cat", "food:dog", "food:rabbit", "clean:cat", "clean:dog", "clean:rabbit"):
+                c.execute(text("REPLACE INTO pantry (user_id, item, qty) VALUES (:u, :i, :q)"), {"u": uid, "i": item, "q": qty})
 
     def advance(self, hours: float) -> None:
         with self.engine.begin() as c:
@@ -244,6 +254,17 @@ class PayTest(Base):
         self.assertEqual(self.client.post(f"/api/pets/{pid}/discharge").status_code, 200)
 
 
+class WelcomePayTest(Base):
+    def test_the_first_adoption_pays_at_once_and_restarts_the_week(self):
+        before = self.client.get("/api/state").json()["ratos"]
+        r = self.client.post("/api/pets", json={"name": "Uno", "species": "cat", "sex": "f", "age": "adulto"})
+        self.assertEqual((r.status_code, r.json()["welcome_pay"], r.json()["ratos"]), (201, 10, before + 10))
+        self.assertFalse(r.json()["pay"]["ready"])
+        self.assertGreater(r.json()["pay"]["in_hours"], 160)
+        r2 = self.client.post("/api/pets", json={"name": "Dos", "species": "dog", "sex": "m", "age": "adulto"})
+        self.assertEqual((r2.json()["welcome_pay"], r2.json()["ratos"]), (0, before + 10))
+
+
 class AdminSettingsTest(Base):
     def make_admin(self):
         with self.engine.begin() as c:
@@ -271,33 +292,120 @@ class AdminSettingsTest(Base):
             self.assertEqual(c.execute(text("SELECT value FROM kv WHERE `key` = 'cfg:treat_cost'")).scalar(), "7")
 
 
-class PriceTest(Base):
-    def test_basic_products_cost_ratos_and_a_broke_owner_cannot_buy(self):
-        pets.CFG.update({"price_food": 2, "price_water": 0})
-        pid = self.adopt()["id"]
-        before = self.client.get("/api/state").json()["ratos"]
-        self.assertEqual(self.act(pid, "water").status_code, 200)
-        self.assertEqual(self.client.get("/api/state").json()["ratos"], before)
-        r = self.act(pid, "food")
-        self.assertEqual(self.client.get("/api/state").json()["ratos"], before - 2)
-        self.assertEqual(self.pet(pid)["needs"]["food"]["price"], 2)
-        self.assertEqual(self.pet(pid)["needs"]["water"]["price"], 0)
-        self.act(pid, "food")
-        self.assertEqual(self.client.get("/api/state").json()["ratos"], before - 4)
-        self.assertIn("−2 ratos", self.client.get(f"/api/pets/{pid}/diary").json()["entries"][0]["text"])
+class ShopTest(Base):
+    def ratos(self):
+        return self.client.get("/api/state").json()["ratos"]
+
+    def pantry(self):
+        return {p["item"]: p["qty"] for p in self.client.get("/api/shop").json()["pantry"]}
+
+    def empty(self):
         with self.engine.begin() as c:
-            c.execute(text("UPDATE users SET ratos = -19"))
-        self.advance(25)
-        refused = self.act(pid, "food")
-        self.assertEqual(refused.status_code, 409)
-        self.assertIn("No tienes ratos", refused.json()["detail"])
+            c.execute(text("DELETE FROM pantry"))
+
+    def test_basic_actions_consume_a_ration_and_need_stock(self):
+        pid = self.adopt()["id"]
+        self.empty()
+        r = self.act(pid, "food")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("ración de emergencia", r.json()["detail"])
+        self.assertIn("Súper", self.act(pid, "water").json()["detail"])
+        self.assertEqual(self.act(pid, "move").status_code, 200)
+        self.stock_up(3)
+        self.act(pid, "food")
+        self.assertEqual(self.pantry()["food:cat"], 2)
+        self.act(pid, "food")
+        self.assertEqual(self.pantry()["food:cat"], 1)
+
+    def test_checkout_pays_the_whole_cart_at_once(self):
+        pid = self.adopt()["id"]
+        self.empty()
+        before = self.ratos()
+        r = self.client.post("/api/shop/checkout", json={"items": {"food_cat": 2, "water": 1, "chocolate": 1}})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["cost"], pets.CFG["price_food"] * 2 + pets.CFG["price_human"])
+        self.assertEqual(self.ratos(), before - r.json()["cost"])
+        self.assertEqual(self.pantry(), {"food:cat": 2, "water": 1, "bad:chocolate": 1})
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {}}).status_code, 409)
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"zzz": 1}}).status_code, 404)
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 15}}).status_code, 409)
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 7}}).json()["cost"], 7 * pets.CFG["price_food"])
+
+    def test_a_broke_owner_cannot_pay_and_only_essentials_use_the_overdraft(self):
+        self.adopt()
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = 1"))
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 1}}).status_code, 200)
+        self.assertEqual(self.ratos(), 1 - pets.CFG["price_food"])
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"pizza": 1}}).status_code, 409)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = -20"))
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 1}}).status_code, 409)
+
+    def test_emergency_ration_costs_more_and_adds_one(self):
+        pid = self.adopt()["id"]
+        self.empty()
+        before = self.ratos()
+        r = self.client.post("/api/shop/emergency", json={"pet_id": pid, "need": "food"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((self.pantry()["food:cat"], self.ratos()), (1, before - pets.CFG["emergency_price"]))
+        self.assertEqual(self.client.post("/api/shop/emergency", json={"pet_id": pid, "need": "water"}).status_code, 409)
+        self.assertEqual(self.act(pid, "food").status_code, 200)
+
+    def test_giving_unsuitable_things_poisons_the_pet(self):
+        pid = self.adopt()["id"]
+        self.client.post("/api/shop/checkout", json={"items": {"chocolate": 1, "food_dog": 1}})
+        r = self.client.post(f"/api/pets/{pid}/give", json={"item": "bad:chocolate"})
+        self.assertEqual(r.status_code, 200)
+        pet = next(p for p in r.json()["pets"] if p["id"] == pid)
+        self.assertEqual((pet["state"], pet["illness_name"]), ("ill", "intoxicación"))
+        self.assertNotIn("bad:chocolate", self.pantry())
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "food:dog"}).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/treat").status_code, 200)
+        wrong = self.client.post(f"/api/pets/{pid}/give", json={"item": "food:dog"})
+        self.assertEqual(wrong.status_code, 200)
+
+    def test_proper_food_cannot_be_forced_through_give(self):
+        pid = self.adopt()["id"]
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "food:cat"}).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "water"}).status_code, 409)
+
+    def test_the_shop_is_listed_by_type_not_by_species(self):
+        self.adopt()
+        aisles = self.client.get("/api/shop").json()["aisles"]
+        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "acc"])
+        food = aisles[0]["products"]
+        self.assertTrue({"food_cat", "food_dog", "water", "chocolate"} <= {p["key"] for p in food})
+        self.assertEqual(set(food[0]), {"key", "icon", "sp", "name", "price"})
+        self.assertEqual({p["key"] for p in aisles[2]["products"]}, {"collar", "cage", "hat", "coat"})
+
+    def test_accessories_are_bought_but_never_given_as_food(self):
+        pid = self.adopt()["id"]
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"collar": 1}}).status_code, 200)
+        self.assertEqual(self.pantry()["acc:collar"], 1)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "acc:collar"}).status_code, 409)
+        self.assertEqual(self.pet(pid)["state"], "ok")
+
+    def test_the_pantry_indicator_counts_the_days_left(self):
+        self.client.post("/api/pets", json={"name": "Uno", "species": "dog", "sex": "m", "age": "adulto"})
+        self.empty()
+        self.assertEqual(self.client.get("/api/state").json()["pantry"], {"days": 0, "level": "empty"})
+        with self.engine.begin() as c:
+            uid = c.execute(text("SELECT id FROM users")).scalar()
+            for item, q in (("food:dog", 5), ("clean:dog", 8), ("water", 4)):
+                c.execute(text("REPLACE INTO pantry (user_id, item, qty) VALUES (:u, :i, :q)"), {"u": uid, "i": item, "q": q})
+        self.assertEqual(self.client.get("/api/state").json()["pantry"], {"days": 4, "level": "ok"})
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pantry SET qty = 2 WHERE item = 'water'"))
+        self.assertEqual(self.client.get("/api/state").json()["pantry"], {"days": 2, "level": "low"})
 
     def test_prices_are_admin_values_and_appear_in_the_rules(self):
         with self.engine.begin() as c:
             c.execute(text("UPDATE users SET is_admin = 1"))
         r = self.client.patch("/api/admin/settings", json={"key": "price_clean", "value": 4})
         self.assertEqual(r.status_code, 200)
-        self.assertIn("limpiar 4", self.client.get("/normas").text)
+        self.assertIn("higiene 4", self.client.get("/normas").text)
+        self.assertEqual(next(p["price"] for a in self.client.get("/api/shop").json()["aisles"] for p in a["products"] if p["key"] == "clean_cat"), 4)
 
 
 class WalkRewardTest(Base):
