@@ -1,0 +1,187 @@
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+import db
+from app import create_app
+
+TEST_URL = "mysql+pymysql://root@127.0.0.1:3306/mascotas2_testing"
+PW = "clave-de-prueba-1"
+
+
+class Base(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = db.make_engine(TEST_URL)
+
+    def setUp(self):
+        with self.engine.begin() as c:
+            for table in ("acts", "pets", "users", "kv"):
+                c.execute(text(f"DELETE FROM {table}"))
+        self.client = TestClient(create_app(self.engine, secret="x" * 32))
+        r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
+        self.assertEqual(r.status_code, 201)
+
+    def adopt(self, species="cat", name="Misi") -> dict:
+        r = self.client.post("/api/pets", json={"name": name, "species": species})
+        self.assertEqual(r.status_code, 201)
+        return r.json()["pets"][-1]
+
+    def advance(self, hours: float) -> None:
+        with self.engine.begin() as c:
+            row = c.execute(text("SELECT value FROM kv WHERE `key`='clock_offset_h'")).scalar()
+            new = float(row or 0) + hours
+            c.execute(text("REPLACE INTO kv (`key`, value) VALUES ('clock_offset_h', :v)"), {"v": str(new)})
+
+    def pet(self, pid: int) -> dict:
+        return next(p for p in self.client.get("/api/state").json()["pets"] if p["id"] == pid)
+
+    def act(self, pid: int, need: str):
+        return self.client.post(f"/api/pets/{pid}/act/{need}")
+
+
+class AccountTest(Base):
+    def test_login_and_protection(self):
+        other = TestClient(create_app(self.engine, secret="y" * 32))
+        self.assertEqual(other.get("/api/state").status_code, 401)
+        self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": "mala-clave-1"}).status_code, 401)
+        self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": PW}).status_code, 200)
+        self.assertEqual(other.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana2"}).status_code, 409)
+
+    def test_adopt_limits_and_privacy(self):
+        pid = self.adopt()["id"]
+        self.assertEqual(self.client.post("/api/pets", json={"name": "", "species": "cat"}).status_code, 422)
+        self.assertEqual(self.client.post("/api/pets", json={"name": "X", "species": "dragon"}).status_code, 422)
+        self.adopt(name="B")
+        self.adopt(name="C")
+        self.assertEqual(self.client.post("/api/pets", json={"name": "D", "species": "cat"}).status_code, 409)
+        other = TestClient(create_app(self.engine, secret="z" * 32))
+        other.post("/api/register", json={"email": "b@example.com", "password": PW, "alias": "bea"})
+        self.assertEqual(other.post(f"/api/pets/{pid}/act/food").status_code, 404)
+
+
+class ExcessTest(Base):
+    def test_ladder_full_then_ill_then_clinic(self):
+        pid = self.adopt()["id"]
+        self.assertFalse(self.act(pid, "food").json()["excess"])
+        first = self.act(pid, "food").json()
+        self.assertEqual((first["excess"], first["stage"]), (True, 1))
+        self.assertEqual(self.pet(pid)["state"], "ok")
+        second = self.act(pid, "food").json()
+        self.assertEqual(second["stage"], 2)
+        self.assertEqual((self.pet(pid)["state"], self.pet(pid)["illness"]), ("ill", "indigestion"))
+        third = self.act(pid, "food").json()
+        self.assertEqual(third["stage"], 3)
+        self.assertEqual(self.pet(pid)["state"], "clinic")
+        self.assertEqual(self.act(pid, "food").status_code, 409)
+
+    def test_each_need_has_its_own_illness_and_dots_turn_red(self):
+        for need, kind in (("water", "indigestion"), ("clean", "irritation"), ("move", "strain")):
+            pid = self.adopt(name=f"P{need}")["id"]
+            self.act(pid, need)
+            self.act(pid, need)
+            self.assertEqual(self.pet(pid)["needs"][need]["colour"], "over")
+            self.act(pid, need)
+            self.assertEqual(self.pet(pid)["illness"], kind, need)
+
+    def test_dogs_need_two_cleanings_before_it_is_an_excess(self):
+        pid = self.adopt("dog", "Rex")["id"]
+        self.assertFalse(self.act(pid, "clean").json()["excess"])
+        self.assertFalse(self.act(pid, "clean").json()["excess"])
+        self.assertTrue(self.act(pid, "clean").json()["excess"])
+
+    def test_excess_older_than_a_day_is_forgotten(self):
+        pid = self.adopt()["id"]
+        self.act(pid, "food")
+        self.act(pid, "food")
+        self.advance(25)
+        self.act(pid, "food")
+        self.assertEqual(self.act(pid, "food").json()["stage"], 1)
+
+    def test_treatment_costs_ratos_and_cures(self):
+        pid = self.adopt()["id"]
+        for _ in range(3):
+            self.act(pid, "water")
+        self.assertEqual(self.pet(pid)["state"], "ill")
+        r = self.client.post(f"/api/pets/{pid}/treat")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["ratos"], 27)
+        self.assertEqual(self.pet(pid)["state"], "ok")
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/treat").status_code, 409)
+
+
+class ClinicTest(Base):
+    def overdo(self, pid):
+        for _ in range(4):
+            self.act(pid, "food")
+
+    def test_clinic_exit_costs_more_each_day(self):
+        pid = self.adopt()["id"]
+        self.overdo(pid)
+        self.assertEqual(self.pet(pid)["state"], "clinic")
+        self.assertEqual(self.pet(pid)["clinic_cost"], 5)
+        self.advance(49)
+        self.assertEqual(self.pet(pid)["clinic_cost"], 11)
+        r = self.client.post(f"/api/pets/{pid}/discharge")
+        self.assertEqual((r.status_code, r.json()["ratos"]), (200, 19))
+        self.assertEqual(self.pet(pid)["state"], "ok")
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/discharge").status_code, 409)
+
+    def test_not_enough_ratos_to_leave_the_clinic(self):
+        pid = self.adopt()["id"]
+        self.overdo(pid)
+        self.advance(24 * 6)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = -10"))
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/discharge").status_code, 409)
+
+    def test_seven_days_in_the_clinic_send_it_to_the_shelter_and_it_can_be_reclaimed(self):
+        pid = self.adopt()["id"]
+        self.overdo(pid)
+        self.advance(24 * 7 + 1)
+        self.assertEqual(self.pet(pid)["state"], "shelter")
+        self.assertEqual(self.pet(pid)["shelter_cost"], 15)
+        r = self.client.post(f"/api/pets/{pid}/reclaim")
+        self.assertEqual((r.status_code, r.json()["ratos"]), (200, 15))
+        self.assertEqual(self.pet(pid)["state"], "ok")
+
+    def test_fourteen_days_in_the_shelter_lose_the_pet(self):
+        pid = self.adopt()["id"]
+        self.overdo(pid)
+        self.advance(24 * 7 + 24 * 14 + 2)
+        self.assertEqual(self.pet(pid)["state"], "lost")
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/reclaim").status_code, 409)
+
+
+class NeglectTest(Base):
+    def test_colours_and_the_slow_decline_of_a_neglected_pet(self):
+        pid = self.adopt()["id"]
+        self.assertEqual(self.pet(pid)["needs"]["food"]["colour"], "mid")
+        self.advance(25)
+        self.assertEqual(self.pet(pid)["needs"]["food"]["colour"], "low")
+        self.advance(24)
+        self.assertEqual(self.pet(pid)["needs"]["food"]["colour"], "late")
+        self.advance(24)
+        self.assertEqual((self.pet(pid)["state"], self.pet(pid)["illness"]), ("ill", "neglect"))
+        self.advance(24)
+        self.assertEqual(self.pet(pid)["state"], "clinic")
+
+    def test_caring_in_time_prevents_it(self):
+        pid = self.adopt()["id"]
+        self.advance(70)
+        for need in ("food", "water", "clean", "move"):
+            self.act(pid, need)
+        self.advance(70)
+        self.assertEqual(self.pet(pid)["state"], "ok")
+
+    def test_treating_a_neglected_pet_gives_it_a_fresh_start(self):
+        pid = self.adopt()["id"]
+        self.advance(73)
+        self.assertEqual(self.pet(pid)["state"], "ill")
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/treat").status_code, 200)
+        self.assertEqual(self.pet(pid)["state"], "ok")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mascotas 2</title>
+<style>
+  :root { --accent:#2e7d5b; --ink:#1f2a24; --bg:#f4f1ea; }
+  body { font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); margin:0; padding:12px; }
+  main { max-width:560px; margin:0 auto; }
+  .card { background:#fff; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 1px 4px #0001; }
+  h1 { font-size:1.3rem; margin:4px 0 12px; } h2 { font-size:1.1rem; margin:0 0 8px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:10px 12px; font-size:1rem; cursor:pointer; }
+  button.alt { background:#e9efe9; color:var(--ink); } button:disabled { opacity:.5; }
+  input, select { padding:9px; border:1px solid #ccc; border-radius:8px; font-size:1rem; width:100%; box-sizing:border-box; margin-bottom:8px; }
+  .needs { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .need { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .dots { letter-spacing:.1em; font-size:.9rem; color:#7a8a7a; }
+  .dots.ok { color:#2e7d32; } .dots.low { color:#e0a100; } .dots.late { color:#d35400; } .dots.over { color:#c0392b; }
+  .meta { font-size:.9rem; opacity:.8; margin:6px 0; }
+  .banner { border-left:4px solid #c0392b; background:#fbeaea; padding:8px 10px; border-radius:8px; margin:8px 0; }
+  .banner.shelter { border-color:#7d5a2e; background:#f3ebe0; }
+  #msg { min-height:1.4em; font-weight:600; margin:8px 0; }
+  .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🐾 Mascotas 2</h1>
+  <div id="msg"></div>
+
+  <div class="card" id="auth" hidden>
+    <div id="devBox" hidden style="margin-bottom:10px"><button id="devLogin">🧪 Entrar como prueba</button></div>
+    <input id="email" type="email" placeholder="Correo" autocomplete="email">
+    <input id="password" type="password" placeholder="Contraseña (mín. 8)" autocomplete="current-password">
+    <input id="alias" placeholder="Alias (solo para crear cuenta)" maxlength="20">
+    <div class="row"><button id="loginBtn">Entrar</button><button class="alt" id="registerBtn">Crear cuenta</button></div>
+  </div>
+
+  <div id="game" hidden>
+    <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos</div></div><button class="alt" id="logout">Salir</button></div>
+    <div id="pets"></div>
+    <div class="card" id="adopt">
+      <h2>Adoptar</h2>
+      <input id="petName" placeholder="Nombre" maxlength="20">
+      <select id="petSpecies"><option value="cat">🐱 Gato</option><option value="dog">🐶 Perro</option><option value="rabbit">🐰 Conejo</option></select>
+      <button id="adoptBtn">Adoptar</button>
+    </div>
+    <div class="card" id="dev" hidden>
+      <h2>🧪 Pruebas</h2>
+      <div class="meta">Reloj adelantado: <b id="offset">0</b> h</div>
+      <div class="row" style="flex-wrap:wrap;justify-content:flex-start">
+        <button class="alt" data-adv="1">+1 h</button><button class="alt" data-adv="12">+12 h</button><button class="alt" data-adv="24">+1 día</button>
+        <button class="alt" data-adv="72">+3 días</button><button class="alt" data-adv="168">+7 días</button><button class="alt" id="reset">Empezar de cero</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ICON = { cat: '🐱', dog: '🐶', rabbit: '🐰' };
+const NEED = { food: '🍽️ Comer', water: '💧 Beber', clean: '🧼 Limpiar', move: '🏃 Mover' };
+let dev = false;
+const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? '#c0392b' : 'var(--accent)'; };
+async function api(path, method = 'GET', body) {
+  const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { const e = new Error('login'); e.auth = true; throw e; }
+  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Error');
+  return d;
+}
+async function go(fn) { try { return await fn(); } catch (e) { if (e.auth) show(null); else say(e.message, true); } }
+
+function petHtml(p) {
+  const head = `<h2>${ICON[p.species]} ${esc(p.name)} <small>(${esc(p.species_name)}, ${p.age_days} d)</small></h2>`;
+  if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
+  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
+  if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
+  const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
+  const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
+  return `<div class="card">${head}${ill}<div class="needs">${needs}</div></div>`;
+}
+function render(s) {
+  $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
+  $('pets').innerHTML = s.pets.map(petHtml).join('');
+  $('adopt').hidden = s.pets.filter(p => p.state !== 'lost').length >= 3;
+}
+function show(s) {
+  $('auth').hidden = !!s; $('game').hidden = !s;
+  if (s) { render(s); $('dev').hidden = !dev; }
+}
+async function load() { const s = await go(() => api('/state')); if (s) show(s); }
+async function loadDev() {
+  const d = await api('/dev').catch(() => null);
+  dev = !!d; $('devBox').hidden = !dev;
+  if (d) $('offset').textContent = d.offset_h;
+}
+const MSG = { 1: p => `${p}: «¡Ya estoy llena!»`, 2: p => `🤒 Te has pasado: ${p} se ha puesto malo.`, 3: p => `🏥 Te has pasado otra vez: ${p} ha acabado en la clínica.` };
+document.addEventListener('click', async e => {
+  const n = e.target.closest('[data-need]');
+  if (n) {
+    const r = await go(() => api(`/pets/${n.dataset.id}/act/${n.dataset.need}`, 'POST'));
+    if (!r) return;
+    const p = r.pets.find(x => x.id == n.dataset.id);
+    say(r.excess ? MSG[r.stage](p.name) : NEED[n.dataset.need] + ' ✔');
+    return show(r);
+  }
+  const d = e.target.closest('[data-do]');
+  if (d) {
+    const r = await go(() => api(`/pets/${d.dataset.id}/${d.dataset.do}`, 'POST'));
+    if (r) { say('Hecho.'); show(r); }
+    return;
+  }
+  const a = e.target.closest('[data-adv]');
+  if (a) { const r = await go(() => api('/dev/advance', 'POST', { hours: Number(a.dataset.adv) })); if (r) { $('offset').textContent = r.offset_h; load(); } }
+});
+$('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
+$('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
+$('devLogin').onclick = async () => { if (await go(() => api('/dev/login', 'POST'))) load(); };
+$('logout').onclick = async () => { await api('/logout', 'POST'); show(null); say(''); };
+$('adoptBtn').onclick = async () => {
+  const r = await go(() => api('/pets', 'POST', { name: $('petName').value, species: $('petSpecies').value }));
+  if (r) { $('petName').value = ''; say('¡Adoptada!'); show(r); }
+};
+$('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
+loadDev().then(load);
+setInterval(() => { if (!$('game').hidden) load(); }, 30000);
+</script>
+</body>
+</html>

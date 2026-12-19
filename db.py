@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(String(190), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    alias: Mapped[str] = mapped_column(String(30))
+    ratos: Mapped[int] = mapped_column(Integer, default=30)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Pet(Base):
+    __tablename__ = "pets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(30))
+    species: Mapped[str] = mapped_column(String(10))
+    born_at: Mapped[datetime] = mapped_column(DateTime)
+    state: Mapped[str] = mapped_column(String(10), default="ok")
+    state_since: Mapped[datetime] = mapped_column(DateTime)
+    illness: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    ladder_reset_at: Mapped[datetime] = mapped_column(DateTime)
+    baseline_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class Act(Base):
+    __tablename__ = "acts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"))
+    need: Mapped[str] = mapped_column(String(10))
+    at: Mapped[datetime] = mapped_column(DateTime)
+    excess: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (Index("acts_pet_at", "pet_id", "at"),)
+
+
+class Kv(Base):
+    __tablename__ = "kv"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[str] = mapped_column(String(200))
+
+
+def make_engine(url: str):
+    engine = create_engine(url, pool_pre_ping=True, pool_recycle=3600)
+    Base.metadata.create_all(engine)
+    return engine
+
+
+def make_session_factory(engine):
+    return sessionmaker(engine, expire_on_commit=False)
