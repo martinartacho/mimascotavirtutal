@@ -19,7 +19,7 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         with self.engine.begin() as c:
-            for table in ("events", "acts", "pantry", "outbreaks", "pets", "users", "kv"):
+            for table in ("events", "acts", "pantry", "outbreaks", "invitations", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
             c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES ('virus', '2099-01-01 00:00:00')"))
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
@@ -633,6 +633,68 @@ class LoveTest(Base):
         before = self.client.get("/api/state").json()["ratos"]
         self.assertEqual(self.client.post(f"/api/pets/{pid}/act/move").status_code, 200)
         self.assertEqual(self.client.get("/api/state").json()["ratos"], before)
+
+
+class PlazaTest(Base):
+    def other_player(self):
+        b = TestClient(self.client.app)
+        self.assertEqual(b.post("/api/register", json={"email": "bea@example.com", "password": PW, "alias": "bea"}).status_code, 201)
+        return b
+
+    def chipped_pet(self, client, name, species="cat"):
+        pet = client.post("/api/pets", json={"name": name, "species": species, "age": "adulto", "sex": "f"}).json()["pets"][-1]
+        client.post("/api/shop/checkout", json={"items": {"chip": 1}})
+        self.assertEqual(client.post(f"/api/pets/{pet['id']}/clinic/chip").status_code, 200)
+        return pet["id"]
+
+    def test_only_chipped_pets_appear_and_need_chip_to_ask(self):
+        b = self.other_player()
+        mine = self.adopt(name="Misi")["id"]
+        theirs = b.post("/api/pets", json={"name": "Luna", "species": "dog", "age": "adulto", "sex": "m"}).json()["pets"][-1]["id"]
+        self.assertEqual(self.client.get(f"/api/pets/{mine}/plaza").json()["plaza"], [])
+        r = self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("xip", r.json()["detail"])
+        self.client.post("/api/shop/checkout", json={"items": {"chip": 1}})
+        self.client.post(f"/api/pets/{mine}/clinic/chip")
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs}).status_code, 404)
+        b.post("/api/shop/checkout", json={"items": {"chip": 1}})
+        self.assertEqual(b.post(f"/api/pets/{theirs}/clinic/chip").status_code, 200)
+        seen = self.client.get(f"/api/pets/{mine}/plaza").json()["plaza"]
+        self.assertEqual([(e["name"], e["owner"]) for e in seen], [("Luna", "bea")])
+
+    def test_friendship_request_accept_and_unfriend(self):
+        b = self.other_player()
+        mine = self.chipped_pet(self.client, "Misi")
+        theirs = self.chipped_pet(b, "Luna")
+        r = self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
+        self.assertEqual((r.status_code, r.json()["result"]), (200, "sent"))
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs}).status_code, 409)
+        self.assertEqual(b.get("/api/state").json()["plaza_pending"], 1)
+        inv = b.get(f"/api/pets/{theirs}/plaza").json()["received"][0]
+        self.assertEqual((inv["from"]["name"], inv["to_pet"]["name"]), ("Misi", "Luna"))
+        self.assertEqual(self.client.post(f"/api/plaza/invitations/{inv['id']}/accept").status_code, 404)
+        r = b.post(f"/api/plaza/invitations/{inv['id']}/accept")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["pets"][0]["friends"], 1)
+        self.assertEqual(self.client.get("/api/state").json()["pets"][-1]["friends"], 1)
+        names = [e["name"] for e in self.client.get(f"/api/pets/{mine}/plaza").json()["friends"]]
+        self.assertEqual(names, ["Luna"])
+        self.assertTrue(any("de Luna" in e["text"] for e in self.client.get(f"/api/pets/{mine}/diary").json()["entries"]))
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/plaza/unfriend", json={"to": theirs}).status_code, 200)
+        self.assertEqual(self.client.get("/api/state").json()["pets"][-1]["friends"], 0)
+
+    def test_declined_and_crossed_requests(self):
+        b = self.other_player()
+        mine = self.chipped_pet(self.client, "Misi")
+        theirs = self.chipped_pet(b, "Luna")
+        self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
+        inv = b.get(f"/api/pets/{theirs}/plaza").json()["received"][0]["id"]
+        self.assertEqual(b.post(f"/api/plaza/invitations/{inv}/decline").status_code, 200)
+        self.assertEqual(b.get("/api/state").json()["plaza_pending"], 0)
+        self.assertEqual(b.post(f"/api/pets/{theirs}/plaza/invite", json={"to": mine}).json()["result"], "sent")
+        r = self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
+        self.assertEqual(r.json()["result"], "accepted")
 
 
 if __name__ == "__main__":

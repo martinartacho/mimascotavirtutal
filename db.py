@@ -44,6 +44,15 @@ class Pet(Base):
     outbreak_seen: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
+class Invitation(Base):
+    __tablename__ = "invitations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
+    to_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Outbreak(Base):
     __tablename__ = "outbreaks"
     id: Mapped[int] = mapped_column(primary_key=True)

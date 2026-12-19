@@ -18,6 +18,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import db
 import pets
+import plaza
 import shop
 
 STATIC = Path(__file__).parent / "static"
@@ -59,6 +60,8 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <li>🤗 Las <b>caricias</b> son gratis y dan {p.CFG["affection_pet"]} puntos. 🎾 El <b>juego de la pelota</b> se juega con una pelota del Súper (pasillo 🧸 Juguetes) que da {p.CFG["ball_games"]} partidas: lanzas {p.BALL["throws"]} veces y, por cada una que la mascota recoge, ganas {p.CFG["affection_catch"]} puntos.</li>
 <li>Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.</li>
 <li>Con cariño a cero está <b>triste</b>: no da el rato del paseo.</li></ul>
+<h2>🏛️ Plaza y amistades</h2><ul><li>En la Plaza (menú ☰) aparecen las mascotas de otros jugadores que tienen <b>xip</b>, con el alias de su dueño. Sin xip, una mascota no hace vida social.</li>
+<li>La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los {int(plaza.INVITATION_TTL.total_seconds() // 3600)} horas.</li></ul>
 <h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
 <li>Se compran en el <b>Súper, pasillo 💊 Farmacia</b>, y se aplican desde el botón «Clínica» de la mascota.</li>
 <li><b>Xip</b> ({p.CFG["price_chip"]} ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los {p.SHELTER_TO_LOST.days} días.</li>
@@ -100,6 +103,10 @@ class Give(BaseModel):
 class SettingEdit(BaseModel):
     key: str
     value: int
+
+
+class PlazaTarget(BaseModel):
+    to: int
 
 
 class BallResult(BaseModel):
@@ -174,7 +181,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "outbreak": outbreak}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now))}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -308,6 +315,36 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         result = guarded(lambda: pets.love(s, user, pet, kind, now_(s)))
         s.commit()
         return {**result, **state(s, user)}
+
+    @app.get("/api/pets/{pet_id}/plaza")
+    def plaza_view(pet_id: int, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        data = guarded(lambda: plaza.plaza(s, user, pet, now_(s)))
+        s.commit()
+        return data
+
+    @app.post("/api/pets/{pet_id}/plaza/invite")
+    def plaza_invite(pet_id: int, body: PlazaTarget, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = guarded(lambda: plaza.invite(s, user, pet, body.to, now_(s)))
+        s.commit()
+        return {"result": result, **state(s, user)}
+
+    @app.post("/api/pets/{pet_id}/plaza/unfriend")
+    def plaza_unfriend(pet_id: int, body: PlazaTarget, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        guarded(lambda: plaza.unfriend(s, user, pet, body.to, now_(s)))
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/plaza/invitations/{inv_id}/{answer}")
+    def plaza_answer(inv_id: int, answer: str, request: Request, s: Session = Depends(session)):
+        if answer not in ("accept", "decline"):
+            raise HTTPException(404, "no existe")
+        user = me(request, s)
+        guarded(lambda: plaza.respond(s, user, inv_id, answer == "accept", now_(s)))
+        s.commit()
+        return state(s, user)
 
     @app.post("/api/pets/{pet_id}/ball/start")
     def ball_start(pet_id: int, request: Request, s: Session = Depends(session)):

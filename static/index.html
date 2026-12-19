@@ -29,6 +29,14 @@
   #petTabs { display:flex; gap:6px; justify-content:center; align-items:flex-end; background:#fff; border-radius:14px; padding:10px 6px; margin-bottom:12px; box-shadow:0 1px 4px #0001; overflow-x:auto; }
   .tab { background:transparent; color:var(--ink); border:2px solid transparent; border-radius:14px; padding:6px 10px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.85rem; font-weight:600; opacity:.75; }
   .tab .ic { font-size:2rem; line-height:1; } .tab.on { border-color:var(--accent); opacity:1; } .tab.on .ic { font-size:2.8rem; }
+  .chips { display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:8px; margin:8px 0; }
+  .chip { background:#e9efe9; color:var(--ink); border:3px solid transparent; padding:6px 8px; font-size:.9rem; border-radius:12px; text-align:center; min-width:0; }
+  .chip .nm { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .chip .sub { display:block; font-size:.75rem; opacity:.7; white-space:nowrap; } .chip .bdg { display:block; min-height:1.1em; font-size:.8rem; } .chip .ico { display:block; font-size:1.6rem; line-height:1.2; }
+  .chip.sel { outline:2px solid var(--accent); background:#fff; }
+  .chip.rel-friend { border-color:#2e7d5b; background:#e1f3e7; } .chip.rel-known { border-color:#5b8fd6; border-style:dashed; background:#eaf1fb; }
+  .legend { font-size:.85rem; opacity:.8; margin:4px 0; } .legend i { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin:0 3px 0 8px; border:3px solid; }
+  .plazaDetail { border-top:1px solid #eee; padding-top:10px; margin-top:6px; }
   .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
 </style>
 </head>
@@ -63,6 +71,7 @@
     <div id="outbreak" class="banner" hidden></div>
     <div id="petTabs"></div>
     <div id="pets"></div>
+    <div class="card" id="plazaCard" hidden><h2>🏛️ Plaza</h2><div id="plazaBody"></div></div>
     <dialog id="adoptDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px">
       <h2>Adoptar</h2>
       <div class="meta" id="adoptWait" hidden></div>
@@ -184,7 +193,7 @@ function petHtml(p) {
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
   const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está triste: no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px"><button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button><button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
+  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amiga' : 'amigas'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está triste: no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px"><button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button><button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
   const clinicBtn = `<button class="alt" data-clinic="${p.id}" style="margin-top:8px">🏥 Clínica ${p.chipped ? '🔖' : ''}${p.vaccinated ? '💉' : ''}${p.licensed ? '📄' : ''}</button>`;
   return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${bar}${clinicBtn}</div>`;
 }
@@ -204,6 +213,7 @@ function render(s) {
   const cur = live.find(p => p.id === selectedPet);
   $('pets').innerHTML = cur ? petHtml(cur) : `<div class="card"><h2>Aún no tienes mascota</h2><button id="firstAdopt">🐾 Adoptar una mascota</button></div>`;
   if ($('clinicDlg').open) drawClinic();
+  refreshPlaza();
   $('adoptForm').hidden = !s.adoption.allowed;
   $('adoptWait').hidden = s.adoption.allowed;
   $('adoptWait').textContent = s.adoption.reason;
@@ -230,6 +240,40 @@ function drawClinic() {
 }
 function openAdopt() { $('menu').hidden = true; $('adoptDlg').showModal(); }
 $('adoptClose').onclick = () => $('adoptDlg').close();
+let plazaData = null, plazaSel = null, plazaFor = null;
+const STAGE = { cria: 'cría', joven: 'joven', adulto: 'adulto' };
+async function refreshPlaza() {
+  const cur = lastState && lastState.pets.find(p => p.id === selectedPet);
+  $('plazaCard').hidden = !cur;
+  if (!cur) return;
+  if (!['ok', 'ill'].includes(cur.state)) { $('plazaBody').innerHTML = `<div class="meta">${esc(cur.name)} no puede ir a la plaza ahora mismo.</div>`; return; }
+  const d = await api(`/pets/${cur.id}/plaza`).catch(() => null);
+  if (!d || cur.id !== selectedPet) return;
+  if (plazaFor !== cur.id) { plazaSel = null; plazaFor = cur.id; }
+  plazaData = d; drawPlaza();
+}
+function plazaTile(e) {
+  const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
+  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}</span></button>`;
+}
+function drawPlaza() {
+  const d = plazaData; if (!d) return;
+  const all = [...d.friends, ...d.plaza];
+  const recv = d.received.map(r => `<div class="banner info"><b>${ICON[r.from.species]} ${esc(r.from.name)}</b> (de ${esc(r.from.owner)}) quiere ser amiga de ${esc(r.to_pet.name)}. <button data-inv="${r.id}" data-ans="accept">Aceptar</button> <button class="alt" data-inv="${r.id}" data-ans="decline">No</button></div>`).join('');
+  const o = all.find(x => x.id === plazaSel);
+  let detail = '';
+  if (o) {
+    const btn = !d.pet.social ? '' : o.relation === 'friends' ? `<button class="alt" data-punfriend="${o.id}">Quitar amistad</button>`
+      : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
+      : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
+    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${o.mood}</div><div class="meta">${STAGE[o.stage]} · ${o.sex === 'f' ? 'hembra' : 'macho'} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}</div>`;
+  }
+  $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
+    + recv
+    + `<div class="legend"><i style="border-color:#2e7d5b;background:#e1f3e7"></i>amiga<i style="border-color:#5b8fd6;border-style:dashed;background:#eaf1fb"></i>petición</div>`
+    + (all.length ? `<div class="chips">${all.map(plazaTile).join('')}</div>` : '<div class="meta">Ahora mismo no hay más mascotas con xip en la plaza.</div>')
+    + detail;
+}
 function playBall(pet, cfg) {
   const W = 300, H = 340, BX = W / 2, BY = H - 40, TY = 70, R = 30 * cfg.size, FLIGHT = 0.45, box = $('ballBox');
   box.innerHTML = '<div id="ballHud" class="meta" style="text-align:center"></div>';
@@ -287,6 +331,14 @@ function playBall(pet, cfg) {
 }
 $('ballClose').onclick = () => $('ballDlg').close();
 document.addEventListener('click', async e => {
+  const pz = e.target.closest('[data-pz]');
+  if (pz) { plazaSel = Number(pz.dataset.pz) === plazaSel ? null : Number(pz.dataset.pz); return drawPlaza(); }
+  const pi = e.target.closest('[data-pinvite]');
+  if (pi) { const r = await go(() => api(`/pets/${selectedPet}/plaza/invite`, 'POST', { to: Number(pi.dataset.pinvite) })); if (r) { say(r.result === 'accepted' ? '🎉 ¡Ya sois amigas!' : 'Petición enviada.'); show(r); } return; }
+  const pu = e.target.closest('[data-punfriend]');
+  if (pu) { if (!confirm('¿Quitar esta amistad?')) return; const r = await go(() => api(`/pets/${selectedPet}/plaza/unfriend`, 'POST', { to: Number(pu.dataset.punfriend) })); if (r) { show(r); } return; }
+  const pa = e.target.closest('[data-inv]');
+  if (pa) { const r = await go(() => api(`/plaza/invitations/${pa.dataset.inv}/${pa.dataset.ans}`, 'POST')); if (r) { say(pa.dataset.ans === 'accept' ? '🎉 ¡Ya sois amigas!' : 'Petición rechazada.'); show(r); } return; }
   const bl = e.target.closest('[data-ball]');
   if (bl) {
     const pet = lastState.pets.find(x => x.id === Number(bl.dataset.ball));
