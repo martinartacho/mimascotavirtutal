@@ -157,7 +157,7 @@ def treat(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     if pet.state != "ill":
         raise GameError(f"{pet.name} no está enfermo.")
     _spend(user, TREAT_COST)
-    log(s, pet, now, "treat", f"Tratamiento de {ILLNESS_NAME[pet.illness]}: −{TREAT_COST} ratos. Se curó.")
+    log(s, pet, now, "treat", f"Tratamiento aplicado: −{TREAT_COST} ratos. Se curó.")
     if pet.illness == "neglect":
         pet.baseline_at = now
     pet.state, pet.illness, pet.state_since = "ok", None, now
