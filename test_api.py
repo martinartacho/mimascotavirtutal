@@ -19,15 +19,19 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         with self.engine.begin() as c:
-            for table in ("events", "acts", "pantry", "pets", "users", "kv"):
+            for table in ("events", "acts", "pantry", "outbreaks", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
+            c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES ('virus', '2099-01-01 00:00:00')"))
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
         pets.CFG.update({"pay_weekly": 10, "reward_move": 0, "penalty_move": 0})
         self.client = TestClient(create_app(self.engine, secret="x" * 32))
         r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
         self.assertEqual(r.status_code, 201)
 
-    def adopt(self, species="cat", name="Misi", age="adulto", sex="f") -> dict:
+    def adopt(self, species="cat", name="Misi", age="adulto", sex="f", licensed=True) -> dict:
+        if licensed:
+            with self.engine.begin() as c:
+                c.execute(text("UPDATE pets SET licensed_at = NOW() WHERE licensed_at IS NULL"))
         r = self.client.post("/api/pets", json={"name": name, "species": species, "age": age, "sex": sex})
         self.assertEqual(r.status_code, 201)
         if r.json()["welcome_pay"]:
@@ -35,6 +39,10 @@ class Base(unittest.TestCase):
                 c.execute(text("UPDATE users SET ratos = ratos - :w, last_pay_at = last_pay_at"), {"w": r.json()["welcome_pay"]})
         self.stock_up()
         return r.json()["pets"][-1]
+
+    def license_all(self):
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET licensed_at = NOW() WHERE licensed_at IS NULL"))
 
     def stock_up(self, qty=99):
         with self.engine.begin() as c:
@@ -84,6 +92,7 @@ class AccountTest(Base):
         self.advance(24 * 7 + 1)
         for need in ("food", "water", "clean", "move"):
             self.act(cub["id"], need)
+        self.license_all()
         self.assertTrue(self.client.get("/api/state").json()["adoption"]["allowed"])
         self.assertEqual(self.client.post("/api/pets", json={"name": "Otra", "species": "dog", "age": "joven", "sex": "m"}).status_code, 201)
 
@@ -261,6 +270,7 @@ class WelcomePayTest(Base):
         self.assertEqual((r.status_code, r.json()["welcome_pay"], r.json()["ratos"]), (201, 10, before + 10))
         self.assertFalse(r.json()["pay"]["ready"])
         self.assertGreater(r.json()["pay"]["in_hours"], 160)
+        self.license_all()
         r2 = self.client.post("/api/pets", json={"name": "Dos", "species": "dog", "sex": "m", "age": "adulto"})
         self.assertEqual((r2.json()["welcome_pay"], r2.json()["ratos"]), (0, before + 10))
 
@@ -373,11 +383,11 @@ class ShopTest(Base):
     def test_the_shop_is_listed_by_type_not_by_species(self):
         self.adopt()
         aisles = self.client.get("/api/shop").json()["aisles"]
-        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "acc"])
+        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "pharmacy", "acc"])
         food = aisles[0]["products"]
         self.assertTrue({"food_cat", "food_dog", "water", "chocolate"} <= {p["key"] for p in food})
         self.assertEqual(set(food[0]), {"key", "icon", "sp", "name", "price"})
-        self.assertEqual({p["key"] for p in aisles[2]["products"]}, {"collar", "cage", "hat", "coat"})
+        self.assertEqual({p["key"] for p in aisles[3]["products"]}, {"collar", "cage", "hat", "coat"})
 
     def test_accessories_are_bought_but_never_given_as_food(self):
         pid = self.adopt()["id"]
@@ -463,6 +473,93 @@ class NeglectTest(Base):
         self.assertEqual(self.pet(pid)["state"], "ill")
         self.assertEqual(self.client.post(f"/api/pets/{pid}/treat").status_code, 200)
         self.assertEqual(self.pet(pid)["state"], "ok")
+
+
+
+class ClinicOutbreakTest(Base):
+    def first_outbreak(self, kind, hours_from_now=1):
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM outbreaks"))
+            c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES (:k, DATE_ADD(NOW(), INTERVAL :h HOUR)), ('virus', '2099-01-01')"), {"k": kind, "h": hours_from_now})
+
+    def svc(self, pid, kind, buy=True):
+        if buy:
+            with self.engine.connect() as c:
+                have = c.execute(text("SELECT COALESCE(SUM(qty), 0) FROM pantry WHERE item = :i"), {"i": "med:" + kind}).scalar()
+            if not have:
+                self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {kind: 1}}).status_code, 200)
+        return self.client.post(f"/api/pets/{pid}/clinic/{kind}")
+
+    def test_license_needs_chip_and_vaccine_and_gates_adoption(self):
+        pid = self.adopt(licensed=False)["id"]
+        st = self.client.get("/api/state").json()
+        self.assertFalse(st["adoption"]["allowed"])
+        self.assertIn("licencia", st["adoption"]["reason"])
+        self.assertEqual(self.svc(pid, "license").status_code, 409)
+        self.assertEqual(self.svc(pid, "chip").status_code, 200)
+        self.assertEqual(self.svc(pid, "license").status_code, 409)
+        self.assertEqual(self.svc(pid, "vaccine").status_code, 200)
+        self.assertEqual(self.svc(pid, "chip", buy=False).status_code, 409)
+        r = self.svc(pid, "license")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["adoption"]["allowed"])
+        self.assertEqual(r.json()["ratos"], 30 - 6 - 4 - 10)
+
+    def test_clinic_needs_the_product_from_the_pharmacy(self):
+        pid = self.adopt(licensed=False)["id"]
+        r = self.svc(pid, "chip", buy=False)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("despensa", r.json()["detail"])
+        shop = self.client.get("/api/shop").json()
+        pharmacy = next(a for a in shop["aisles"] if a["key"] == "pharmacy")
+        self.assertEqual({p["key"] for p in pharmacy["products"]}, {"chip", "vaccine", "license"})
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"chip": 1}}).status_code, 200)
+        self.assertEqual(self.client.get("/api/state").json()["pets"][0]["clinic"]["chip"]["have"], 1)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "med:chip"}).status_code, 409)
+        self.assertEqual(self.svc(pid, "chip", buy=False).status_code, 200)
+
+    def test_vaccine_expires_when_stage_changes(self):
+        pid = self.adopt(age="cria")["id"]
+        self.assertTrue(self.svc(pid, "vaccine").json()["pets"][0]["vaccinated"])
+        self.advance(24 * 3)
+        self.assertFalse(self.client.get("/api/state").json()["pets"][0]["vaccinated"])
+        self.assertEqual(self.svc(pid, "vaccine").status_code, 200)
+
+    def test_epidemic_makes_unvaccinated_ill_and_vaccinated_immune(self):
+        a = self.adopt(name="Sin", age="adulto")["id"]
+        b = self.adopt(name="Con", age="adulto")["id"]
+        self.assertEqual(self.svc(b, "vaccine").status_code, 200)
+        self.first_outbreak("epidemic")
+        self.advance(2)
+        pets_ = {p["name"]: p for p in self.client.get("/api/state").json()["pets"]}
+        self.assertEqual(pets_["Sin"]["state"], "ill")
+        self.assertEqual(pets_["Sin"]["illness"], "epidemic")
+        self.assertEqual(pets_["Con"]["state"], "ok")
+        self.assertIsNotNone(self.client.get("/api/state").json()["outbreak"])
+        self.assertEqual(self.client.post(f"/api/pets/{a}/treat").status_code, 200)
+
+    def test_untreated_epidemic_goes_to_clinic(self):
+        self.adopt(name="Sin", age="adulto")
+        self.first_outbreak("epidemic")
+        self.advance(2)
+        self.assertEqual(self.client.get("/api/state").json()["pets"][0]["state"], "ill")
+        self.advance(49)
+        self.assertEqual(self.client.get("/api/state").json()["pets"][0]["state"], "clinic")
+
+    def test_chip_keeps_pet_from_being_lost(self):
+        pid = self.adopt()["id"]
+        self.svc(pid, "chip")
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET state='shelter', state_since=DATE_SUB(NOW(), INTERVAL 20 DAY)"))
+        self.assertEqual(self.client.get("/api/state").json()["pets"][0]["state"], "shelter")
+
+    def test_outbreaks_are_generated_in_the_future(self):
+        with self.engine.begin() as c:
+            c.execute(text("DELETE FROM outbreaks"))
+        self.client.get("/api/state")
+        with self.engine.begin() as c:
+            n = c.execute(text("SELECT COUNT(*) FROM outbreaks WHERE starts_at > NOW()")).scalar()
+        self.assertGreaterEqual(n, 1)
 
 
 if __name__ == "__main__":

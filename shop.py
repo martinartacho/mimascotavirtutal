@@ -13,6 +13,7 @@ NEED_LABEL = {"food": "comida", "water": "agua", "clean": "limpieza"}
 AISLES = {
     "food": "🍽️ Alimentación",
     "clean": "🧼 Limpieza",
+    "pharmacy": "💊 Farmacia",
     "acc": "🎀 Accesorios",
 }
 
@@ -31,6 +32,9 @@ PRODUCTS: dict[str, dict] = {
     "clean_rabbit": {"icon": "🌾", "sp": "🐰", "name": "Lecho para conejos", "aisle": "clean", "price": "price_clean", "stock": "clean:rabbit", "fits": "rabbit", "essential": True},
     "bleach": {"icon": "🧴", "sp": "🏠", "name": "Lejía", "aisle": "clean", "price": "price_home", "stock": "bad:bleach", "fits": None, "essential": False},
     "floor": {"icon": "🧼", "sp": "🏠", "name": "Limpiador de suelos", "aisle": "clean", "price": "price_home", "stock": "bad:floor", "fits": None, "essential": False},
+    "chip": {"icon": "🔖", "sp": "🐾", "name": "Xip (microchip)", "aisle": "pharmacy", "price": "price_chip", "stock": "med:chip", "fits": None, "essential": False},
+    "vaccine": {"icon": "💉", "sp": "🐾", "name": "Vacuna", "aisle": "pharmacy", "price": "price_vaccine", "stock": "med:vaccine", "fits": None, "essential": False},
+    "license": {"icon": "📄", "sp": "🐾", "name": "Licencia", "aisle": "pharmacy", "price": "price_license", "stock": "med:license", "fits": None, "essential": False},
     "collar": {"icon": "🦮", "sp": "🐱🐶", "name": "Collar", "aisle": "acc", "price": "price_accessory", "stock": "acc:collar", "fits": None, "essential": False},
     "cage": {"icon": "🏠", "sp": "🐰", "name": "Jaula", "aisle": "acc", "price": "price_accessory", "stock": "acc:cage", "fits": None, "essential": False},
     "hat": {"icon": "🎩", "sp": "🐾", "name": "Sombrero", "aisle": "acc", "price": "price_accessory", "stock": "acc:hat", "fits": None, "essential": False},

@@ -33,6 +33,7 @@
 <dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><b id="cartInfo"></b><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
 <dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
+<dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
   <div class="row" style="margin-bottom:6px">
@@ -55,6 +56,7 @@
   <div id="game" hidden>
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="alt" id="shopBtn">🛒 Súper</button><button class="alt" id="pantryBtn">🥫 Despensa</button></div>
+    <div id="outbreak" class="banner" hidden></div>
     <div id="pets"></div>
     <div class="card" id="adopt">
       <h2>Adoptar</h2>
@@ -160,7 +162,8 @@ $('pantryBody').addEventListener('click', async e => {
 });
 let lastState = null;
 function renderMenu() {
-  const items = (lastState ? lastState.pets : []).map(p => `<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`);
+  const items = lastState ? [`<div style="padding:8px 12px;font-size:.85rem;color:#666;border-bottom:1px solid #eee;word-break:break-all">👤 ${esc(lastState.email)}</div>`] : [];
+  (lastState ? lastState.pets : []).forEach(p => items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`));
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
   items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
   items.push('<a href="/normas" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>');
@@ -170,11 +173,12 @@ function renderMenu() {
 function petHtml(p) {
   const head = `<h2>${ICON[p.species]} ${esc(p.name)} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
-  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
+  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
   const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  return `<div class="card">${head}${ill}<div class="needs">${needs}</div></div>`;
+  const clinicBtn = `<button class="alt" data-clinic="${p.id}" style="margin-top:8px">🏥 Clínica ${p.chipped ? '🔖' : ''}${p.vaccinated ? '💉' : ''}${p.licensed ? '📄' : ''}</button>`;
+  return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${clinicBtn}</div>`;
 }
 function render(s) {
   $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
@@ -183,7 +187,10 @@ function render(s) {
   lastState = s; renderMenu();
   const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
   $('pantryBtn').textContent = `🥫 Despensa ${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}`;
+  $('outbreak').hidden = !s.outbreak;
+  if (s.outbreak) $('outbreak').textContent = `🦠 Ha llegado ${s.outbreak.name}. Las mascotas sin vacuna pueden enfermar.`;
   $('pets').innerHTML = s.pets.map(petHtml).join('');
+  if ($('clinicDlg').open) drawClinic();
   $('adoptForm').hidden = !s.adoption.allowed;
   $('adoptWait').hidden = s.adoption.allowed;
   $('adoptWait').textContent = s.adoption.reason;
@@ -199,7 +206,20 @@ async function loadDev() {
   if (d) $('offset').textContent = d.offset_h;
 }
 const MSG = { 1: (p, r) => `${p}: «${r.phrase}»`, 2: (p, r, pet) => `🤒 Te has pasado: ${p} se ha puesto malo (${pet.illness_name}).`, 3: p => `🏥 Te has pasado otra vez: ${p} ha acabado en la clínica.` };
+let clinicPet = null;
+function drawClinic() {
+  const p = lastState.pets.find(x => x.id === clinicPet); if (!p) return;
+  const c = p.clinic, row = (key, icon, title, text, item) => `<div class="row" style="margin:8px 0;align-items:center"><div><b>${icon} ${title}</b><div class="meta">${text}</div></div>${item.done ? '<span>✅</span>' : item.have ? `<button data-svc="${key}" data-id="${p.id}">Aplicar (tienes ${item.have})</button>` : `<span class="meta">Se compra en el Súper, 💊 Farmacia (${item.price} ratos)</span>`}</div>`;
+  $('clinicTitle').textContent = `🏥 Clínica de ${p.name}`;
+  $('clinicBody').innerHTML = `<div class="meta">Lo que pagas en el 🛒 Súper (💊 Farmacia) llega aquí y se aplica desde aquí.</div>` + row('chip', '🔖', 'Xip', 'Una vez en la vida. Con xip nunca se pierde del todo.', c.chip)
+    + row('vaccine', '💉', 'Vacuna', `Vale para su etapa actual (${p.stage}). Protege de virus y epidemias.`, c.vaccine)
+    + row('license', '📄', 'Licencia', c.license.done ? 'Concedida.' : (c.license.blocker || 'Una vez en la vida. Hace falta para adoptar más mascotas.'), c.license);
+}
 document.addEventListener('click', async e => {
+  const cl = e.target.closest('[data-clinic]');
+  if (cl) { clinicPet = Number(cl.dataset.clinic); drawClinic(); $('clinicDlg').showModal(); return; }
+  const svc = e.target.closest('[data-svc]');
+  if (svc) { const r = await go(() => api(`/pets/${svc.dataset.id}/clinic/${svc.dataset.svc}`, 'POST')); if (r) { say('Hecho.'); show(r); } return; }
   const n = e.target.closest('[data-need]');
   if (n) {
     let r = null;
@@ -239,6 +259,7 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-adv]');
   if (a) { const r = await go(() => api('/dev/advance', 'POST', { hours: Number(a.dataset.adv) })); if (r) { $('offset').textContent = r.offset_h; load(); } }
 });
+$('clinicClose').onclick = () => $('clinicDlg').close();
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
 $('devLogin').onclick = async () => { if (await go(() => api('/dev/login', 'POST'))) load(); };

@@ -45,7 +45,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <a href="/">← Volver al juego</a><h1>📜 Normas del juego</h1>
 <p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
-<li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
+<li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li><li>Para adoptar otra, tus mascotas deben tener la licencia.</li></ul>
 <h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
 <h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
 <li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
@@ -55,6 +55,12 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
 <h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>
 <li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
+<h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
+<li>Se compran en el <b>Súper, pasillo 💊 Farmacia</b>, y se aplican desde el botón «Clínica» de la mascota.</li>
+<li><b>Xip</b> ({p.CFG["price_chip"]} ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los {p.SHELTER_TO_LOST.days} días.</li>
+<li><b>Vacuna</b> ({p.CFG["price_vaccine"]} ratos): vale para la etapa de vida actual (cría, joven, adulto). Al cambiar de etapa hay que vacunar otra vez.</li>
+<li><b>Licencia</b> ({p.CFG["price_license"]} ratos, una vez en la vida): exige xip y vacuna en vigor. Sin licencia en tus mascotas, no puedes adoptar más.</li></ul>
+<h2>🦠 Virus y epidemias</h2><p>Cada {p.CFG["outbreak_min_days"]} a {p.CFG["outbreak_max_days"]} días llega un brote al juego. Un <b>virus</b> contagia a la mitad de las mascotas sin vacuna; una <b>epidemia</b>, a todas. Las vacunadas son inmunes. Una mascota enferma de virus o epidemia que pasa {h(p.OUTBREAK_ILL_TO_CLINIC)} horas sin tratamiento ingresa en la clínica.</p>
 <h2>Clínica</h2><p>No sale sola: hay que pagar <b>{p.CFG["clinic_base"]} ratos + {p.CFG["clinic_per_day"]} por cada día entero</b> dentro. A los {p.CLINIC_TO_SHELTER.days} días pasa a la protectora.</p>
 <h2>Protectora</h2><p>Se recupera pagando <b>{p.CFG["shelter_base"]} ratos + {p.CFG["shelter_per_day"]} por cada día entero</b>. A los {p.SHELTER_TO_LOST.days} días se pierde para siempre.</p>
 <h2>Ratos</h2><p>Empiezas con {p.CFG["start_ratos"]}. Al adoptar tu primera mascota cobras una paga de {p.CFG["pay_weekly"]} ratos, y después otra cada 7 días. Puedes llegar a −{p.CFG["overdraft"]} ratos para lo esencial (tratamiento, clínica, protectora).</p>
@@ -139,6 +145,9 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         alive = [p for p in shown if p["state"] != "lost"]
         if len(alive) >= MAX_PETS:
             return {"allowed": False, "reason": f"Ya tienes {MAX_PETS} mascotas."}
+        unlicensed = [p for p in alive if p["state"] in ("ok", "ill", "clinic") and not p["licensed"]]
+        if alive and unlicensed:
+            return {"allowed": False, "reason": f"Para adoptar otra mascota, {unlicensed[0]['name']} necesita la licencia (en 🏥 Clínica)."}
         young = [p for p in alive if p["stage"] != "adulto"]
         if young:
             p = max(young, key=lambda x: x["adult_in_days"])
@@ -152,10 +161,12 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
         s.commit()
+        outbreak = pets.current_outbreak(s, now)
+        s.commit()
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "outbreak": outbreak}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -169,7 +180,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         owned = {p.species for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id, db.Pet.state != "lost")).all()}
         stock = shop.get(s, user.id)
         return {"ratos": user.ratos, "emergency_price": pets.CFG["emergency_price"], "aisles": shop.catalog(owned),
-                "pantry": [{"item": k, "label": shop.label(k), "icon": shop.STOCK_ICON.get(k, "📦"), "qty": v} for k, v in sorted(stock.items())]}
+                "pantry": [{"item": k, "label": shop.label(k), "icon": shop.STOCK_ICON.get(k, "📦"), "qty": v} for k, v in sorted(stock.items()) if not k.startswith("med:")]}
 
     @app.post("/api/shop/checkout")
     def shop_checkout(body: Cart, request: Request, s: Session = Depends(session)):
@@ -301,6 +312,13 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
 
     for action in ("treat", "discharge", "reclaim"):
         simple(action)
+
+    @app.post("/api/pets/{pet_id}/clinic/{kind}")
+    def clinic_service(pet_id: int, kind: str, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        guarded(lambda: pets.clinic_service(s, user, pet, kind, now_(s)))
+        s.commit()
+        return state(s, user)
 
     if os.environ.get("MASCOTAS2_DEV_TOOLS") == "1":
         dev_email = "dev@local.test"
