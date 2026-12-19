@@ -55,6 +55,10 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
 <h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>
 <li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
+<h2>💗 Cariño</h2><ul><li>Cada mascota tiene un cariño de 0 a 100. Baja unos {p.CFG["affection_decay"]} puntos al día ({p.CFG["affection_decay_company"]} si vive con otra mascota que le hace compañía).</li>
+<li>🤗 Las <b>caricias</b> son gratis y dan {p.CFG["affection_pet"]} puntos. 🎾 El <b>juego de la pelota</b> se juega con una pelota del Súper (pasillo 🧸 Juguetes) que da {p.CFG["ball_games"]} partidas: lanzas {p.BALL["throws"]} veces y, por cada una que la mascota recoge, ganas {p.CFG["affection_catch"]} puntos.</li>
+<li>Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.</li>
+<li>Con cariño a cero está <b>triste</b>: no da el rato del paseo.</li></ul>
 <h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
 <li>Se compran en el <b>Súper, pasillo 💊 Farmacia</b>, y se aplican desde el botón «Clínica» de la mascota.</li>
 <li><b>Xip</b> ({p.CFG["price_chip"]} ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los {p.SHELTER_TO_LOST.days} días.</li>
@@ -96,6 +100,10 @@ class Give(BaseModel):
 class SettingEdit(BaseModel):
     key: str
     value: int
+
+
+class BallResult(BaseModel):
+    hits: int
 
 
 class Advance(BaseModel):
@@ -274,7 +282,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
             raise HTTPException(409, current["reason"])
         now = now_(s)
         pet = db.Pet(user_id=user.id, name=name, species=body.species, sex=body.sex, born_at=now - timedelta(days=pets.AGES[body.age]),
-                     state="ok", state_since=now, ladder_reset_at=now, baseline_at=now)
+                     state="ok", state_since=now, ladder_reset_at=now, baseline_at=now, affection=60, affection_at=now)
         s.add(pet)
         s.flush()
         pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[body.species]} {pets.SEX_NAME[body.sex]}, {pets.AGE_NAME[body.age].lower()}.")
@@ -293,6 +301,27 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         entries = pets.diary(s, pet, now_(s))
         s.commit()
         return {"name": pet.name, "entries": entries}
+
+    @app.post("/api/pets/{pet_id}/love/{kind}")
+    def do_love(pet_id: int, kind: str, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = guarded(lambda: pets.love(s, user, pet, kind, now_(s)))
+        s.commit()
+        return {**result, **state(s, user)}
+
+    @app.post("/api/pets/{pet_id}/ball/start")
+    def ball_start(pet_id: int, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = guarded(lambda: pets.ball_start(s, user, pet, now_(s)))
+        s.commit()
+        return {**result, **state(s, user)}
+
+    @app.post("/api/pets/{pet_id}/ball/finish")
+    def ball_finish(pet_id: int, body: BallResult, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = guarded(lambda: pets.ball_finish(s, user, pet, body.hits, now_(s)))
+        s.commit()
+        return {**result, **state(s, user)}
 
     @app.post("/api/pets/{pet_id}/act/{need}")
     def do_act(pet_id: int, need: str, request: Request, s: Session = Depends(session)):

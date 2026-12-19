@@ -14,6 +14,7 @@ AISLES = {
     "food": "🍽️ Alimentación",
     "clean": "🧼 Limpieza",
     "pharmacy": "💊 Farmacia",
+    "toys": "🧸 Juguetes",
     "acc": "🎀 Accesorios",
 }
 
@@ -35,12 +36,14 @@ PRODUCTS: dict[str, dict] = {
     "chip": {"icon": "🔖", "sp": "🐾", "name": "Xip (microchip)", "aisle": "pharmacy", "price": "price_chip", "stock": "med:chip", "fits": None, "essential": False},
     "vaccine": {"icon": "💉", "sp": "🐾", "name": "Vacuna", "aisle": "pharmacy", "price": "price_vaccine", "stock": "med:vaccine", "fits": None, "essential": False},
     "license": {"icon": "📄", "sp": "🐾", "name": "Licencia", "aisle": "pharmacy", "price": "price_license", "stock": "med:license", "fits": None, "essential": False},
+    "ball": {"icon": "🎾", "sp": "🐾", "name": "Pelota de juego", "aisle": "toys", "price": "price_toy", "units": "ball_games", "stock": "toy:ball", "fits": None, "essential": False},
     "collar": {"icon": "🦮", "sp": "🐱🐶", "name": "Collar", "aisle": "acc", "price": "price_accessory", "stock": "acc:collar", "fits": None, "essential": False},
     "cage": {"icon": "🏠", "sp": "🐰", "name": "Jaula", "aisle": "acc", "price": "price_accessory", "stock": "acc:cage", "fits": None, "essential": False},
     "hat": {"icon": "🎩", "sp": "🐾", "name": "Sombrero", "aisle": "acc", "price": "price_accessory", "stock": "acc:hat", "fits": None, "essential": False},
     "coat": {"icon": "🧥", "sp": "🐶", "name": "Abrigo", "aisle": "acc", "price": "price_accessory", "stock": "acc:coat", "fits": None, "essential": False},
 }
 STOCK_LABEL = {p["stock"]: p["name"] for p in PRODUCTS.values()}
+STOCK_LABEL["toy:ball"] = "Pelota de juego (partidas)"
 STOCK_ICON = {p["stock"]: p["icon"] for p in PRODUCTS.values()}
 MAX_PER_PRODUCT = 14
 
@@ -97,7 +100,7 @@ def missing_text(need: str, species: str) -> str:
 def catalog(species_owned: set[str]) -> list[dict]:
     out = []
     for aisle, title in AISLES.items():
-        items = [{"key": key, "icon": p["icon"], "sp": p["sp"], "name": p["name"], "price": price(key)} for key, p in PRODUCTS.items() if p["aisle"] == aisle]
+        items = [{"key": key, "icon": p["icon"], "sp": p["sp"], "name": p["name"] + (f" ({pets.CFG[p['units']]} partidas)" if p.get("units") else ""), "price": price(key)} for key, p in PRODUCTS.items() if p["aisle"] == aisle]
         out.append({"key": aisle, "title": title, "products": items})
     return out
 
@@ -130,7 +133,7 @@ def checkout(s: Session, user: db.User, cart: dict[str, int]) -> dict:
     if total:
         pets.spend(user, total, essential)
     for key, n in lines.items():
-        add(s, user.id, PRODUCTS[key]["stock"], n)
+        add(s, user.id, PRODUCTS[key]["stock"], n * (pets.CFG[PRODUCTS[key]["units"]] if PRODUCTS[key].get("units") else 1))
     return {"cost": total, "lines": len(lines)}
 
 

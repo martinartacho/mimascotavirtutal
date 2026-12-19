@@ -383,11 +383,11 @@ class ShopTest(Base):
     def test_the_shop_is_listed_by_type_not_by_species(self):
         self.adopt()
         aisles = self.client.get("/api/shop").json()["aisles"]
-        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "pharmacy", "acc"])
+        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "pharmacy", "toys", "acc"])
         food = aisles[0]["products"]
         self.assertTrue({"food_cat", "food_dog", "water", "chocolate"} <= {p["key"] for p in food})
         self.assertEqual(set(food[0]), {"key", "icon", "sp", "name", "price"})
-        self.assertEqual({p["key"] for p in aisles[3]["products"]}, {"collar", "cage", "hat", "coat"})
+        self.assertEqual({p["key"] for p in aisles[4]["products"]}, {"collar", "cage", "hat", "coat"})
 
     def test_accessories_are_bought_but_never_given_as_food(self):
         pid = self.adopt()["id"]
@@ -560,6 +560,79 @@ class ClinicOutbreakTest(Base):
         with self.engine.begin() as c:
             n = c.execute(text("SELECT COUNT(*) FROM outbreaks WHERE starts_at > NOW()")).scalar()
         self.assertGreaterEqual(n, 1)
+
+
+class LoveTest(Base):
+    def love(self, pid, kind):
+        return self.client.post(f"/api/pets/{pid}/love/{kind}")
+
+    def test_caress_is_free_and_excess_only_complains(self):
+        pid = self.adopt()["id"]
+        self.assertEqual(self.client.get("/api/state").json()["pets"][0]["affection"], 60)
+        r = self.love(pid, "pet")
+        self.assertEqual((r.status_code, r.json()["pets"][0]["affection"]), (200, 75))
+        self.love(pid, "pet"); self.love(pid, "pet")
+        r = self.love(pid, "pet").json()
+        self.assertEqual(r["pets"][0]["affection"], 100)
+        r = self.love(pid, "pet").json()
+        self.assertTrue(r["excess"])
+        self.assertIn("mimos", r["phrase"])
+        self.assertEqual(r["pets"][0]["state"], "ok")
+
+    def test_ball_game_needs_a_ball_and_one_ball_gives_several_games(self):
+        pid = self.adopt()["id"]
+        r = self.client.post(f"/api/pets/{pid}/ball/start")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("partidas", r.json()["detail"])
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"ball": 1}}).status_code, 200)
+        r = self.client.post(f"/api/pets/{pid}/ball/start").json()
+        self.assertEqual((r["throws"], r["pets"][0]["toys"]), (5, pets.CFG["ball_games"] - 1))
+        self.advance(0.01)
+        r = self.client.post(f"/api/pets/{pid}/ball/finish", json={"hits": 3}).json()
+        self.assertEqual((r["hits"], r["gain"], r["pets"][0]["affection"]), (3, 3 * pets.CFG["affection_catch"], 60 + 15))
+
+    def test_ball_game_cannot_be_finished_twice_or_too_fast(self):
+        pid = self.adopt()["id"]
+        self.client.post("/api/shop/checkout", json={"items": {"ball": 1}})
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/ball/finish", json={"hits": 5}).status_code, 409)
+        self.client.post(f"/api/pets/{pid}/ball/start")
+        r = self.client.post(f"/api/pets/{pid}/ball/finish", json={"hits": 5}).json()
+        self.assertTrue(r["too_fast"])
+        self.assertEqual(r["pets"][0]["affection"], 60)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/ball/finish", json={"hits": 5}).status_code, 409)
+
+    def test_ball_game_when_full_only_complains_and_keeps_the_ball(self):
+        pid = self.adopt()["id"]
+        self.client.post("/api/shop/checkout", json={"items": {"ball": 1}})
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 100, affection_at = NOW()"))
+        r = self.client.post(f"/api/pets/{pid}/ball/start").json()
+        self.assertTrue(r["excess"])
+        self.assertEqual(r["pets"][0]["toys"], pets.CFG["ball_games"])
+
+    def test_affection_falls_with_time_slower_with_company(self):
+        a = self.adopt(name="A")["id"]
+        self.advance(24)
+        self.assertEqual(self.client.get("/api/state").json()["pets"][0]["affection"], 50)
+        self.love(a, "pet")
+        self.license_all()
+        self.adopt(name="B")
+        self.advance(24)
+        pets_ = {p["name"]: p for p in self.client.get("/api/state").json()["pets"]}
+        self.assertEqual(pets_["A"]["affection"], 65 - 6)
+        self.assertTrue(pets_["A"]["company"])
+
+    def test_sad_pet_gives_no_walk_reward(self):
+        pets.CFG["reward_move"] = 1
+        pid = self.adopt()["id"]
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 0"))
+        st = self.client.get("/api/state").json()["pets"][0]
+        self.assertTrue(st["sad"])
+        self.assertEqual(st["needs"]["move"]["reward"], 0)
+        before = self.client.get("/api/state").json()["ratos"]
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/move").status_code, 200)
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], before)
 
 
 if __name__ == "__main__":
