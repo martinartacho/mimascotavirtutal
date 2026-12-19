@@ -57,6 +57,13 @@ class Event(Base):
     __table_args__ = (Index("events_pet_at", "pet_id", "at"),)
 
 
+class Pantry(Base):
+    __tablename__ = "pantry"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    item: Mapped[str] = mapped_column(String(32), primary_key=True)
+    qty: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Kv(Base):
     __tablename__ = "kv"
     key: Mapped[str] = mapped_column(String(40), primary_key=True)

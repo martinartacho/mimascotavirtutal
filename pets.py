@@ -16,7 +16,7 @@ TARGETS = {
 }
 NEED_NAME = {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"}
 NEED_ILLNESS = {"food": "indigestion", "water": "bloating", "clean": "irritation", "move": "strain"}
-ILLNESS_NAME = {"indigestion": "empacho", "bloating": "hinchazón", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido"}
+ILLNESS_NAME = {"indigestion": "empacho", "bloating": "hinchazón", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido", "poison": "intoxicación"}
 FULL_PHRASE = {
     "food": "¡Ya estoy llen{o}, no puedo más!",
     "water": "¡No me cabe ni una gota más!",
@@ -49,10 +49,12 @@ SHELTER_TO_LOST = timedelta(days=14)
 SETTINGS = {
     "start_ratos": ("Ratos con los que empieza cada jugador", 30, 0, 500),
     "pay_weekly": ("Paga semanal (ratos)", 20, 0, 200),
-    "price_food": ("Producto básico: comida, por ración (ratos)", 1, 0, 50),
-    "price_water": ("Producto básico: agua, por ración (ratos)", 0, 0, 50),
-    "price_clean": ("Producto básico: limpieza, por vez (ratos)", 1, 0, 50),
-    "price_move": ("Producto básico: paseo o juego, por vez (ratos)", 0, 0, 50),
+    "price_food": ("Súper: pienso o heno (paquete de 7 raciones, ratos)", 4, 0, 100),
+    "price_clean": ("Súper: arena, bolsas o lecho (paquete de 7 raciones, ratos)", 3, 0, 100),
+    "price_water": ("Súper: agua (paquete de 7 raciones, ratos)", 0, 0, 100),
+    "price_human": ("Súper: comida de personas (paquete de 3, ratos)", 2, 0, 100),
+    "price_home": ("Súper: limpieza del hogar (paquete de 3, ratos)", 2, 0, 100),
+    "emergency_price": ("Ración de emergencia (más cara que en el súper, ratos)", 2, 0, 100),
     "reward_move": ("Paseo: ratos que gana el dueño (máximo una vez cada 24 h por mascota)", 1, 0, 20),
     "penalty_move": ("Paseo de más (exceso): ratos que se restan", 1, 0, 20),
     "treat_cost": ("Tratamiento de una enfermedad (ratos)", 3, 0, 100),
@@ -136,10 +138,14 @@ def tick(s: Session, pet: db.Pet, now: datetime) -> None:
         log(s, pet, pet.state_since, "lost", "Se perdió para siempre tras 14 días en la protectora.")
 
 
-def _spend(user: db.User, cost: int) -> None:
-    if user.ratos - cost < -CFG["overdraft"]:
+def spend(user: db.User, cost: int, essential: bool = True) -> None:
+    floor = -CFG["overdraft"] if essential else 0
+    if user.ratos - cost < floor:
         raise GameError(f"No tienes ratos suficientes: cuesta {cost} y tienes {user.ratos}.")
     user.ratos -= cost
+
+
+_spend = spend
 
 
 def clinic_cost(pet: db.Pet, now: datetime) -> int:
@@ -166,7 +172,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         over = any(a.need == n and a.excess for a in acts)
         idle = now - _last_care(s, pet, n)
         colour = "over" if over else "ok" if done >= target else "late" if idle >= VERY_LATE else "low" if idle >= LATE else "mid"
-        needs[n] = {"target": target, "done": min(done, target), "colour": colour, "price": CFG[f"price_{n}"]}
+        needs[n] = {"target": target, "done": min(done, target), "colour": colour}
         if n == "move":
             needs[n]["reward"] = CFG["reward_move"] if not move_reward_taken(s, pet, now) else 0
     return {
@@ -182,32 +188,31 @@ def move_reward_taken(s: Session, pet: db.Pet, now: datetime) -> bool:
     return bool(s.scalar(select(func.count()).select_from(db.Event).where(db.Event.pet_id == pet.id, db.Event.kind == "reward", db.Event.at > now - WINDOW)))
 
 
-def _pay_product(user: db.User, need: str) -> int:
-    cost = CFG[f"price_{need}"]
-    if cost:
-        _spend(user, cost)
-    return cost
-
-
 def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dict:
     if need not in NEEDS:
         raise GameError("necesidad desconocida", 404)
     tick(s, pet, now)
     if pet.state in ("clinic", "shelter", "lost"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    import shop
+    item = shop.stock_key(need, pet.species)
+    if item and shop.qty(s, user.id, item) < 1:
+        raise GameError(shop.missing_text(need, pet.species))
+    if item:
+        shop.take(s, user.id, item)
     since = now - WINDOW
     done = s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.need == need, db.Act.excess.is_(False), db.Act.at > since))
     if done < TARGETS[pet.species][need]:
-        cost = _pay_product(user, need)
+        cost = 0
         s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=False))
-        log(s, pet, now, "care", f"Atención: {NEED_NAME[need]}" + (f" (−{cost} ratos)." if cost else "."))
+        log(s, pet, now, "care", f"Atención: {NEED_NAME[need]}.")
         earned = 0
         if need == "move" and CFG["reward_move"] and not move_reward_taken(s, pet, now):
             earned = CFG["reward_move"]
             user.ratos += earned
             log(s, pet, now, "reward", f"Paseo del día: +{earned} ratos.")
         return {"excess": False, "stage": 0, "earned": earned}
-    cost = _pay_product(user, need)
+    cost = 0
     if need == "move" and CFG["penalty_move"]:
         _spend(user, CFG["penalty_move"])
         cost += CFG["penalty_move"]
@@ -277,3 +282,22 @@ def backfill_diary(s: Session) -> None:
         if pet.state in later:
             log(s, pet, pet.state_since, *later[pet.state])
     s.commit()
+
+
+def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> str:
+    """Give the pet something from the pantry that is not meant for it: it falls ill."""
+    import shop
+    tick(s, pet, now)
+    if pet.state in ("clinic", "shelter", "lost"):
+        raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    if shop.fits(item, pet.species):
+        raise GameError("Eso es para su cuidado normal: usa los botones de comer, beber o limpiar.")
+    if shop.qty(s, user.id, item) < 1:
+        raise GameError("No te queda de eso en la despensa.")
+    if pet.state == "ill":
+        raise GameError(f"{pet.name} ya está malo: cúralo primero.")
+    shop.take(s, user.id, item)
+    pet.state, pet.illness, pet.state_since = "ill", "poison", now
+    name = shop.label(item)
+    log(s, pet, now, "ill", f"Le diste «{name}» y enfermó: intoxicación.")
+    return name

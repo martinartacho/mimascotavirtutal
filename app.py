@@ -18,6 +18,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import db
 import pets
+import shop
 
 STATIC = Path(__file__).parent / "static"
 MAX_PETS = 3
@@ -37,7 +38,6 @@ def check_password(password: str, stored: str) -> bool:
 def rules_html() -> str:
     h = lambda td: int(td.total_seconds() // 3600)  # noqa: E731
     p = pets
-    prices = ", ".join(f"{p.NEED_NAME[n]} {p.CFG['price_' + n]}" for n in p.NEEDS) + " ratos"
     targets = "".join(f"<li><b>{p.SPECIES[k].capitalize()}</b>: " + ", ".join(f"{n} {v}" for n, v in t.items()) + "</li>" for k, t in p.TARGETS.items())
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Normas · Mascotas 2</title><style>body{{font-family:system-ui,sans-serif;background:#f4f1ea;color:#1f2a24;margin:0;padding:12px}}
@@ -46,7 +46,10 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
-<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Cada vez cuesta: {prices}. También se paga cuando te pasas.</p>
+<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
+<h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]} (7 raciones cada paquete).</li>
+<li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
+<li>⚠️ El súper también vende cosas para personas y limpieza del hogar. No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li></ul>
 <p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez cada 24 horas por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
 <h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
@@ -69,6 +72,19 @@ class NewPet(BaseModel):
     species: str
     sex: str = "f"
     age: str = "cria"
+
+
+class Cart(BaseModel):
+    items: dict[str, int]
+
+
+class Emergency(BaseModel):
+    pet_id: int
+    need: str
+
+
+class Give(BaseModel):
+    item: str
 
 
 class SettingEdit(BaseModel):
@@ -144,6 +160,35 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         if not user.is_admin:
             raise HTTPException(403, "solo para administradores")
         return user
+
+    @app.get("/api/shop")
+    def shop_view(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        owned = {p.species for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id, db.Pet.state != "lost")).all()}
+        stock = shop.get(s, user.id)
+        return {"ratos": user.ratos, "emergency_price": pets.CFG["emergency_price"], "aisles": shop.catalog(owned),
+                "pantry": [{"item": k, "label": shop.label(k), "icon": shop.STOCK_ICON.get(k, "📦"), "qty": v} for k, v in sorted(stock.items())]}
+
+    @app.post("/api/shop/checkout")
+    def shop_checkout(body: Cart, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        out = guarded(lambda: shop.checkout(s, user, body.items))
+        s.commit()
+        return out
+
+    @app.post("/api/shop/emergency")
+    def shop_emergency(body: Emergency, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, body.pet_id)
+        out = guarded(lambda: shop.emergency(s, user, body.need, pet.species))
+        s.commit()
+        return out
+
+    @app.post("/api/pets/{pet_id}/give")
+    def give_item(pet_id: int, body: Give, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        name = guarded(lambda: pets.give(s, user, pet, body.item, now_(s)))
+        s.commit()
+        return {"item": name, **state(s, user)}
 
     @app.post("/api/pay")
     def claim(request: Request, s: Session = Depends(session)):
@@ -268,6 +313,17 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
             request.session["uid"] = user.id
             return {"ok": True}
 
+        @app.post("/api/dev/stock")
+        def dev_stock(request: Request, s: Session = Depends(session)):
+            user = me(request, s)
+            species = {p.species for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id)).all()} or set(pets.SPECIES)
+            shop.add(s, user.id, "water", 7)
+            for sp in species:
+                shop.add(s, user.id, f"food:{sp}", 7)
+                shop.add(s, user.id, f"clean:{sp}", 7)
+            s.commit()
+            return {"ok": True}
+
         @app.post("/api/dev/advance")
         def dev_advance(body: Advance, s: Session = Depends(session)):
             row = s.get(db.Kv, "clock_offset_h") or db.Kv(key="clock_offset_h", value="0")
@@ -279,6 +335,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         @app.post("/api/dev/reset")
         def dev_reset(request: Request, s: Session = Depends(session)):
             user = me(request, s)
+            s.execute(db.Pantry.__table__.delete().where(db.Pantry.user_id == user.id))
             for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id)).all():
                 s.execute(db.Act.__table__.delete().where(db.Act.pet_id == p.id))
                 s.delete(p)

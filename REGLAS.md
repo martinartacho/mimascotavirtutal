@@ -30,3 +30,10 @@ Pasados **14 días** en la protectora se pierde para siempre.
 ## Ratos
 Cada jugador empieza con 30 ratos. Se puede quedar hasta −20 ratos para lo esencial (tratamiento, clínica, protectora).
 (La paga semanal, el súper y los retos se añadirán después, de uno en uno.)
+
+## Súper y despensa
+- Comer, beber y limpiar gastan una ración de la **despensa** (también al pasarse). Mover no gasta nada y da 1 rato al día.
+- La despensa se llena en el **Súper** con un carrito: se eligen paquetes (7 raciones), se paga y pasan a la despensa. El agua es gratis, pero hay que ir a cargarla.
+- Sin raciones, se puede comprar una **ración de emergencia** (más cara que en el súper).
+- El Súper también vende comida de personas y limpieza del hogar. No son aptas: si se las das a una mascota (o comida de otra especie), enferma de **intoxicación** y hay que tratarla.
+- Los precios son valores editables por el administrador.
