@@ -30,6 +30,9 @@ class Base(unittest.TestCase):
     def adopt(self, species="cat", name="Misi", age="adulto", sex="f") -> dict:
         r = self.client.post("/api/pets", json={"name": name, "species": species, "age": age, "sex": sex})
         self.assertEqual(r.status_code, 201)
+        if r.json()["welcome_pay"]:
+            with self.engine.begin() as c:
+                c.execute(text("UPDATE users SET ratos = ratos - :w, last_pay_at = last_pay_at"), {"w": r.json()["welcome_pay"]})
         self.stock_up()
         return r.json()["pets"][-1]
 
@@ -249,6 +252,17 @@ class PayTest(Base):
         self.assertEqual(self.client.post(f"/api/pets/{pid}/discharge").status_code, 409)
         self.assertEqual(self.client.post("/api/pay").status_code, 200)
         self.assertEqual(self.client.post(f"/api/pets/{pid}/discharge").status_code, 200)
+
+
+class WelcomePayTest(Base):
+    def test_the_first_adoption_pays_at_once_and_restarts_the_week(self):
+        before = self.client.get("/api/state").json()["ratos"]
+        r = self.client.post("/api/pets", json={"name": "Uno", "species": "cat", "sex": "f", "age": "adulto"})
+        self.assertEqual((r.status_code, r.json()["welcome_pay"], r.json()["ratos"]), (201, 10, before + 10))
+        self.assertFalse(r.json()["pay"]["ready"])
+        self.assertGreater(r.json()["pay"]["in_hours"], 160)
+        r2 = self.client.post("/api/pets", json={"name": "Dos", "species": "dog", "sex": "m", "age": "adulto"})
+        self.assertEqual((r2.json()["welcome_pay"], r2.json()["ratos"]), (0, before + 10))
 
 
 class AdminSettingsTest(Base):

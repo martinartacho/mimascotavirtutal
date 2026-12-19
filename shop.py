@@ -100,7 +100,7 @@ def catalog(species_owned: set[str]) -> list[dict]:
             elif p["fits"]:
                 made_for = f"{SPECIES_ICON[p['fits']]} {SPECIES_PLURAL[p['fits']]}"
             else:
-                made_for = "🧑 personas" if aisle == "people" else "🏠 limpieza del hogar"
+                made_for = "🧑" if aisle == "people" else "🏠 limpieza del hogar"
             per_day = pets.TARGETS[p["fits"]].get(aisle, 1) if p["fits"] in pets.TARGETS else 1 if p["fits"] == "all" else 0
             items.append({"key": key, "icon": p["icon"], "name": p["name"], "qty": p["qty"], "price": price(key), "made_for": made_for, "per_day": per_day,
                           "yours": p["fits"] in species_owned or p["fits"] == "all"})

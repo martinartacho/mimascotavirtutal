@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
@@ -57,7 +57,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
 <h2>Clínica</h2><p>No sale sola: hay que pagar <b>{p.CFG["clinic_base"]} ratos + {p.CFG["clinic_per_day"]} por cada día entero</b> dentro. A los {p.CLINIC_TO_SHELTER.days} días pasa a la protectora.</p>
 <h2>Protectora</h2><p>Se recupera pagando <b>{p.CFG["shelter_base"]} ratos + {p.CFG["shelter_per_day"]} por cada día entero</b>. A los {p.SHELTER_TO_LOST.days} días se pierde para siempre.</p>
-<h2>Ratos</h2><p>Empiezas con {p.CFG["start_ratos"]}. Cada 7 días puedes cobrar una paga de {p.CFG["pay_weekly"]} ratos. Puedes llegar a −{p.CFG["overdraft"]} ratos para lo esencial (tratamiento, clínica, protectora).</p>
+<h2>Ratos</h2><p>Empiezas con {p.CFG["start_ratos"]}. Al adoptar tu primera mascota cobras una paga de {p.CFG["pay_weekly"]} ratos, y después otra cada 7 días. Puedes llegar a −{p.CFG["overdraft"]} ratos para lo esencial (tratamiento, clínica, protectora).</p>
 </main></body></html>"""
 
 
@@ -265,8 +265,14 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         s.add(pet)
         s.flush()
         pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[body.species]} {pets.SEX_NAME[body.sex]}, {pets.AGE_NAME[body.age].lower()}.")
+        welcome = 0
+        if not s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == user.id, db.Pet.id != pet.id)):
+            welcome = pets.CFG["pay_weekly"]
+            user.ratos += welcome
+            user.last_pay_at = now
+            pets.log(s, pet, now, "pay", f"Primera paga por adoptar: +{welcome} ratos.")
         s.commit()
-        return state(s, user)
+        return {**state(s, user), "welcome_pay": welcome}
 
     @app.get("/api/pets/{pet_id}/diary")
     def get_diary(pet_id: int, request: Request, s: Session = Depends(session)):
