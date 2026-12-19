@@ -45,6 +45,16 @@ class Act(Base):
     __table_args__ = (Index("acts_pet_at", "pet_id", "at"),)
 
 
+class Event(Base):
+    __tablename__ = "events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"))
+    at: Mapped[datetime] = mapped_column(DateTime)
+    kind: Mapped[str] = mapped_column(String(12))
+    text: Mapped[str] = mapped_column(String(200))
+    __table_args__ = (Index("events_pet_at", "pet_id", "at"),)
+
+
 class Kv(Base):
     __tablename__ = "kv"
     key: Mapped[str] = mapped_column(String(40), primary_key=True)

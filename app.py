@@ -77,6 +77,8 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
     engine = engine or db.make_engine(os.environ.get("MASCOTAS2_DB_URL", "mysql+pymysql://root@127.0.0.1:3306/mascotas2"))
     Session_ = db.make_session_factory(engine)
     app = FastAPI(title="Mascotas 2")
+    with Session_() as boot:
+        pets.backfill_diary(boot)
     app.add_middleware(SessionMiddleware, secret_key=secret or os.environ.get("MASCOTAS2_SECRET") or secrets.token_hex(24), max_age=60 * 60 * 24 * 30)
 
     def session():
@@ -177,10 +179,20 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         if not current["allowed"]:
             raise HTTPException(409, current["reason"])
         now = now_(s)
-        s.add(db.Pet(user_id=user.id, name=name, species=body.species, sex=body.sex, born_at=now - timedelta(days=pets.AGES[body.age]),
-                     state="ok", state_since=now, ladder_reset_at=now, baseline_at=now))
+        pet = db.Pet(user_id=user.id, name=name, species=body.species, sex=body.sex, born_at=now - timedelta(days=pets.AGES[body.age]),
+                     state="ok", state_since=now, ladder_reset_at=now, baseline_at=now)
+        s.add(pet)
+        s.flush()
+        pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[body.species]} {pets.SEX_NAME[body.sex]}, {pets.AGE_NAME[body.age].lower()}.")
         s.commit()
         return state(s, user)
+
+    @app.get("/api/pets/{pet_id}/diary")
+    def get_diary(pet_id: int, request: Request, s: Session = Depends(session)):
+        _, pet = pet_of(request, s, pet_id)
+        entries = pets.diary(s, pet, now_(s))
+        s.commit()
+        return {"name": pet.name, "entries": entries}
 
     @app.post("/api/pets/{pet_id}/act/{need}")
     def do_act(pet_id: int, need: str, request: Request, s: Session = Depends(session)):

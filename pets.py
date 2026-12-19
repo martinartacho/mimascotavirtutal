@@ -12,8 +12,9 @@ SPECIES = {"cat": "gato", "dog": "perro", "rabbit": "conejo"}
 TARGETS = {
     "cat": {"food": 1, "water": 1, "clean": 1, "move": 1},
     "dog": {"food": 1, "water": 1, "clean": 2, "move": 2},
-    "rabbit": {"food": 1, "water": 1, "clean": 1, "move": 1},
+    "rabbit": {"food": 2, "water": 1, "clean": 1, "move": 1},
 }
+NEED_NAME = {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"}
 NEED_ILLNESS = {"food": "indigestion", "water": "indigestion", "clean": "irritation", "move": "strain"}
 ILLNESS_NAME = {"indigestion": "empacho", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido"}
 
@@ -24,7 +25,7 @@ SEX_NAME = {"f": "hembra", "m": "macho"}
 SPECIES_TEXT = {
     "cat": "Independiente y limpio. Necesita comer, beber, limpiar y moverse una vez cada 24 horas.",
     "dog": "Cariñoso y activo. Come y bebe una vez al día, pero necesita limpieza y ejercicio dos veces cada 24 horas.",
-    "rabbit": "Tranquilo y delicado. Necesita comer, beber, limpiar y moverse una vez cada 24 horas.",
+    "rabbit": "Tranquilo y delicado. Come dos veces al día (heno y pienso); beber, limpiar y moverse, una vez cada 24 horas.",
 }
 
 WINDOW = timedelta(hours=24)
@@ -47,6 +48,10 @@ class GameError(Exception):
         self.status = status
 
 
+def log(s: Session, pet: db.Pet, at: datetime, kind: str, text: str) -> None:
+    s.add(db.Event(pet_id=pet.id, at=at, kind=kind, text=text))
+
+
 def _last_care(s: Session, pet: db.Pet, need: str) -> datetime:
     last = s.scalar(select(db.Act.at).where(db.Act.pet_id == pet.id, db.Act.need == need, db.Act.excess.is_(False)).order_by(db.Act.at.desc()).limit(1))
     return max(last, pet.baseline_at) if last else pet.baseline_at
@@ -59,12 +64,16 @@ def tick(s: Session, pet: db.Pet, now: datetime) -> None:
         idle = now - oldest
         if idle >= NEGLECT_ILL and pet.state == "ok":
             pet.state, pet.illness, pet.state_since = "ill", "neglect", oldest + NEGLECT_ILL
+            log(s, pet, pet.state_since, "ill", "Enfermó por descuido: 72 horas sin atender alguna necesidad.")
         if idle >= NEGLECT_CLINIC:
             pet.state, pet.state_since = "clinic", oldest + NEGLECT_CLINIC
+            log(s, pet, pet.state_since, "clinic", "Ingresó en la clínica por descuido: 96 horas sin atender alguna necesidad.")
     if pet.state == "clinic" and now >= pet.state_since + CLINIC_TO_SHELTER:
         pet.state, pet.state_since = "shelter", pet.state_since + CLINIC_TO_SHELTER
+        log(s, pet, pet.state_since, "shelter", "Pasó a la protectora tras 7 días en la clínica.")
     if pet.state == "shelter" and now >= pet.state_since + SHELTER_TO_LOST:
         pet.state, pet.state_since = "lost", pet.state_since + SHELTER_TO_LOST
+        log(s, pet, pet.state_since, "lost", "Se perdió para siempre tras 14 días en la protectora.")
 
 
 def _spend(user: db.User, cost: int) -> None:
@@ -117,15 +126,19 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
     done = s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.need == need, db.Act.excess.is_(False), db.Act.at > since))
     if done < TARGETS[pet.species][need]:
         s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=False))
+        log(s, pet, now, "care", f"Atención: {NEED_NAME[need]}.")
         return {"excess": False, "stage": 0}
     s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=True))
     s.flush()
     floor = max(since, pet.ladder_reset_at)
     stage = min(3, s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.excess.is_(True), db.Act.at >= floor)))
+    log(s, pet, now, "excess", f"Exceso de {NEED_NAME[need]} (nº {stage} en 24 h)" + (": «¡Ya estoy llena!»." if stage == 1 else "."))
     if stage == 2 and pet.state == "ok":
         pet.state, pet.illness, pet.state_since = "ill", NEED_ILLNESS[need], now
+        log(s, pet, now, "ill", f"Enfermó por exceso: {ILLNESS_NAME[pet.illness]}.")
     elif stage >= 3:
         pet.state, pet.state_since = "clinic", now
+        log(s, pet, now, "clinic", "Ingresó en la clínica por excesos repetidos.")
     return {"excess": True, "stage": stage}
 
 
@@ -134,6 +147,7 @@ def treat(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     if pet.state != "ill":
         raise GameError(f"{pet.name} no está enfermo.")
     _spend(user, TREAT_COST)
+    log(s, pet, now, "treat", f"Tratamiento de {ILLNESS_NAME[pet.illness]}: −{TREAT_COST} ratos. Se curó.")
     if pet.illness == "neglect":
         pet.baseline_at = now
     pet.state, pet.illness, pet.state_since = "ok", None, now
@@ -143,7 +157,9 @@ def discharge(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     tick(s, pet, now)
     if pet.state != "clinic":
         raise GameError(f"{pet.name} no está en la clínica.")
-    _spend(user, clinic_cost(pet, now))
+    cost = clinic_cost(pet, now)
+    _spend(user, cost)
+    log(s, pet, now, "discharge", f"Salió de la clínica tras {(now - pet.state_since).days} días: −{cost} ratos.")
     pet.state, pet.illness, pet.state_since = "ok", None, now
     pet.ladder_reset_at = pet.baseline_at = now
 
@@ -152,6 +168,29 @@ def reclaim(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     tick(s, pet, now)
     if pet.state != "shelter":
         raise GameError(f"{pet.name} no está en la protectora.")
-    _spend(user, shelter_cost(pet, now))
+    cost = shelter_cost(pet, now)
+    _spend(user, cost)
+    log(s, pet, now, "reclaim", f"Recuperada de la protectora: −{cost} ratos.")
     pet.state, pet.illness, pet.state_since = "ok", None, now
     pet.ladder_reset_at = pet.baseline_at = now
+
+
+def diary(s: Session, pet: db.Pet, now: datetime) -> list[dict]:
+    tick(s, pet, now)
+    rows = s.scalars(select(db.Event).where(db.Event.pet_id == pet.id).order_by(db.Event.at.desc(), db.Event.id.desc()).limit(200)).all()
+    return [{"at": e.at.isoformat(sep=" "), "kind": e.kind, "text": e.text} for e in rows]
+
+
+def backfill_diary(s: Session) -> None:
+    """Pets created before the diary existed: rebuild what is known from their acts and current state."""
+    for pet in s.scalars(select(db.Pet)).all():
+        if s.scalar(select(func.count()).select_from(db.Event).where(db.Event.pet_id == pet.id)):
+            continue
+        log(s, pet, pet.born_at, "adopted", f"Adoptada: {SPECIES[pet.species]} {SEX_NAME[pet.sex]} (historial reconstruido).")
+        for a in s.scalars(select(db.Act).where(db.Act.pet_id == pet.id).order_by(db.Act.at)).all():
+            log(s, pet, a.at, "excess" if a.excess else "care", ("Exceso de " if a.excess else "Atención: ") + NEED_NAME[a.need] + ".")
+        later = {"ill": ("ill", "Enfermó: " + ILLNESS_NAME.get(pet.illness or "", "")), "clinic": ("clinic", "Ingresó en la clínica."),
+                 "shelter": ("shelter", "Pasó a la protectora."), "lost": ("lost", "Se perdió para siempre.")}
+        if pet.state in later:
+            log(s, pet, pet.state_since, *later[pet.state])
+    s.commit()

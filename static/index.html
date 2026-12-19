@@ -22,6 +22,10 @@
   .banner.info { border-color:#2e7d5b; background:#e9f3ee; }
   .banner.shelter { border-color:#7d5a2e; background:#f3ebe0; }
   #msg { min-height:1.4em; font-weight:600; margin:8px 0; }
+  .diary { font-size:.88rem; max-height:260px; overflow:auto; border-top:1px solid #e3e3e3; margin-top:10px; padding-top:6px; }
+  .diary div { padding:3px 0; border-bottom:1px dotted #eee; }
+  .diary small { opacity:.65; }
+  .diary .excess { color:#c0392b; } .diary .ill, .diary .clinic, .diary .lost { color:#b03a2e; font-weight:600; } .diary .treat, .diary .discharge, .diary .reclaim { color:#2e7d32; }
   .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
 </style>
 </head>
@@ -84,18 +88,26 @@ async function api(path, method = 'GET', body) {
 }
 async function go(fn) { try { return await fn(); } catch (e) { if (e.auth) show(null); else say(e.message, true); } }
 
+const diaryOpen = new Set();
+const diaryHtml = p => `<div><button class="alt" data-diary="${p.id}">📖 Diario</button></div><div class="diary" id="diary-${p.id}" ${diaryOpen.has(p.id) ? '' : 'hidden'}></div>`;
+async function fillDiary(id) {
+  const d = await go(() => api(`/pets/${id}/diary`));
+  const box = $('diary-' + id);
+  if (d && box) box.innerHTML = d.entries.length ? d.entries.map(e => `<div class="${e.kind}"><small>${esc(e.at.slice(5, 16))}</small> ${esc(e.text)}</div>`).join('') : '<div class="meta">Aún no hay nada escrito.</div>';
+}
 function petHtml(p) {
   const head = `<h2>${ICON[p.species]} ${esc(p.name)} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
-  if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
-  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
-  if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
+  if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div>${diaryHtml(p)}</div>`;
+  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button>${diaryHtml(p)}</div>`;
+  if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button>${diaryHtml(p)}</div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
   const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  return `<div class="card">${head}${ill}<div class="needs">${needs}</div></div>`;
+  return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${diaryHtml(p)}</div>`;
 }
 function render(s) {
   $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
   $('pets').innerHTML = s.pets.map(petHtml).join('');
+  diaryOpen.forEach(id => fillDiary(id));
   $('adoptForm').hidden = !s.adoption.allowed;
   $('adoptWait').hidden = s.adoption.allowed;
   $('adoptWait').textContent = s.adoption.reason;
@@ -119,6 +131,12 @@ document.addEventListener('click', async e => {
     const p = r.pets.find(x => x.id == n.dataset.id);
     say(r.excess ? MSG[r.stage](p.name) : NEED[n.dataset.need] + ' ✔');
     return show(r);
+  }
+  const dy = e.target.closest('[data-diary]');
+  if (dy) {
+    const id = Number(dy.dataset.diary);
+    if (diaryOpen.has(id)) { diaryOpen.delete(id); $('diary-' + id).hidden = true; } else { diaryOpen.add(id); $('diary-' + id).hidden = false; fillDiary(id); }
+    return;
   }
   const d = e.target.closest('[data-do]');
   if (d) {

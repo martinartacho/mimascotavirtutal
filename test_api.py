@@ -176,6 +176,44 @@ class ClinicTest(Base):
         self.assertEqual(self.client.post(f"/api/pets/{pid}/reclaim").status_code, 409)
 
 
+class DiaryTest(Base):
+    def entries(self, pid):
+        return self.client.get(f"/api/pets/{pid}/diary").json()["entries"]
+
+    def test_the_diary_tells_the_whole_story(self):
+        pid = self.adopt(name="Lola")["id"]
+        self.act(pid, "food")
+        for _ in range(3):
+            self.act(pid, "water")
+        self.client.post(f"/api/pets/{pid}/treat")
+        kinds = [e["kind"] for e in self.entries(pid)]
+        self.assertEqual(kinds[-1], "adopted")
+        for k in ("care", "excess", "ill", "treat"):
+            self.assertIn(k, kinds)
+        self.assertEqual(kinds[0], "treat")
+
+    def test_neglect_is_written_with_its_own_dates(self):
+        pid = self.adopt()["id"]
+        self.advance(24 * 11 + 1)
+        self.assertEqual(self.pet(pid)["state"], "shelter")
+        texts = [e["text"] for e in self.entries(pid)]
+        self.assertTrue(any("Enfermó por descuido" in t for t in texts))
+        self.assertTrue(any("clínica" in t for t in texts))
+        self.assertTrue(any("protectora" in t for t in texts))
+
+    def test_only_the_owner_reads_the_diary(self):
+        pid = self.adopt()["id"]
+        other = TestClient(create_app(self.engine, secret="q" * 32))
+        other.post("/api/register", json={"email": "c@example.com", "password": PW, "alias": "cleo"})
+        self.assertEqual(other.get(f"/api/pets/{pid}/diary").status_code, 404)
+
+    def test_rabbits_eat_twice_a_day(self):
+        pid = self.adopt("rabbit", "Nube")["id"]
+        self.assertFalse(self.act(pid, "food").json()["excess"])
+        self.assertFalse(self.act(pid, "food").json()["excess"])
+        self.assertTrue(self.act(pid, "food").json()["excess"])
+
+
 class NeglectTest(Base):
     def test_colours_and_the_slow_decline_of_a_neglected_pet(self):
         pid = self.adopt()["id"]
