@@ -364,7 +364,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
         "affection": round(affection), "sad": sad, "toys": __import__("shop").qty(s, pet.user_id, "toy:ball"),
         "company": s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0,
-        "clinic": clinic_view(s, pet.user_id, pet, now), "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
+        "friends": __import__("plaza").friends_count(s, pet.id), "clinic": clinic_view(s, pet.user_id, pet, now), "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
     }
 
 
