@@ -21,6 +21,7 @@ class Base(unittest.TestCase):
             for table in ("events", "acts", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
+        pets.CFG.update({"price_food": 0, "price_water": 0, "price_clean": 0, "price_move": 0, "pay_weekly": 10})
         self.client = TestClient(create_app(self.engine, secret="x" * 32))
         r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
         self.assertEqual(r.status_code, 201)
@@ -267,6 +268,35 @@ class AdminSettingsTest(Base):
         self.assertIn("25 ratos", self.client.get("/normas").text)
         with self.engine.begin() as c:
             self.assertEqual(c.execute(text("SELECT value FROM kv WHERE `key` = 'cfg:treat_cost'")).scalar(), "7")
+
+
+class PriceTest(Base):
+    def test_basic_products_cost_ratos_and_a_broke_owner_cannot_buy(self):
+        pets.CFG.update({"price_food": 2, "price_water": 0})
+        pid = self.adopt()["id"]
+        before = self.client.get("/api/state").json()["ratos"]
+        self.assertEqual(self.act(pid, "water").status_code, 200)
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], before)
+        r = self.act(pid, "food")
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], before - 2)
+        self.assertEqual(self.pet(pid)["needs"]["food"]["price"], 2)
+        self.assertEqual(self.pet(pid)["needs"]["water"]["price"], 0)
+        self.act(pid, "food")
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], before - 4)
+        self.assertIn("−2 ratos", self.client.get(f"/api/pets/{pid}/diary").json()["entries"][0]["text"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = -19"))
+        self.advance(25)
+        refused = self.act(pid, "food")
+        self.assertEqual(refused.status_code, 409)
+        self.assertIn("No tienes ratos", refused.json()["detail"])
+
+    def test_prices_are_admin_values_and_appear_in_the_rules(self):
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET is_admin = 1"))
+        r = self.client.patch("/api/admin/settings", json={"key": "price_clean", "value": 4})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("limpiar 4", self.client.get("/normas").text)
 
 
 class NeglectTest(Base):

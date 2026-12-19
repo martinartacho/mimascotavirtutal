@@ -37,6 +37,7 @@ def check_password(password: str, stored: str) -> bool:
 def rules_html() -> str:
     h = lambda td: int(td.total_seconds() // 3600)  # noqa: E731
     p = pets
+    prices = ", ".join(f"{p.NEED_NAME[n]} {p.CFG['price_' + n]}" for n in p.NEEDS) + " ratos"
     targets = "".join(f"<li><b>{p.SPECIES[k].capitalize()}</b>: " + ", ".join(f"{n} {v}" for n, v in t.items()) + "</li>" for k, t in p.TARGETS.items())
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Normas · Mascotas 2</title><style>body{{font-family:system-ui,sans-serif;background:#f4f1ea;color:#1f2a24;margin:0;padding:12px}}
@@ -45,7 +46,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
-<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas.</p>
+<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Cada vez cuesta: {prices}. También se paga cuando te pasas.</p>
 <h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
 <h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>

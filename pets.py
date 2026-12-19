@@ -48,7 +48,11 @@ SHELTER_TO_LOST = timedelta(days=14)
 
 SETTINGS = {
     "start_ratos": ("Ratos con los que empieza cada jugador", 30, 0, 500),
-    "pay_weekly": ("Paga semanal (ratos)", 10, 0, 200),
+    "pay_weekly": ("Paga semanal (ratos)", 20, 0, 200),
+    "price_food": ("Producto básico: comida, por ración (ratos)", 1, 0, 50),
+    "price_water": ("Producto básico: agua, por ración (ratos)", 0, 0, 50),
+    "price_clean": ("Producto básico: limpieza, por vez (ratos)", 1, 0, 50),
+    "price_move": ("Producto básico: paseo o juego, por vez (ratos)", 0, 0, 50),
     "treat_cost": ("Tratamiento de una enfermedad (ratos)", 3, 0, 100),
     "clinic_base": ("Salir de la clínica: precio base (ratos)", 5, 0, 200),
     "clinic_per_day": ("Salir de la clínica: ratos más por cada día dentro", 3, 0, 100),
@@ -160,7 +164,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         over = any(a.need == n and a.excess for a in acts)
         idle = now - _last_care(s, pet, n)
         colour = "over" if over else "ok" if done >= target else "late" if idle >= VERY_LATE else "low" if idle >= LATE else "mid"
-        needs[n] = {"target": target, "done": min(done, target), "colour": colour}
+        needs[n] = {"target": target, "done": min(done, target), "colour": colour, "price": CFG[f"price_{n}"]}
     return {
         "id": pet.id, "name": pet.name, "species": pet.species, "species_name": SPECIES[pet.species], "state": pet.state,
         "illness": pet.illness, "illness_name": ILLNESS_NAME.get(pet.illness or ""), "needs": needs,
@@ -168,6 +172,13 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "days_in_state": (now - pet.state_since).days, "age_days": age,
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
     }
+
+
+def _pay_product(user: db.User, need: str) -> int:
+    cost = CFG[f"price_{need}"]
+    if cost:
+        _spend(user, cost)
+    return cost
 
 
 def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dict:
@@ -179,14 +190,16 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
     since = now - WINDOW
     done = s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.need == need, db.Act.excess.is_(False), db.Act.at > since))
     if done < TARGETS[pet.species][need]:
+        cost = _pay_product(user, need)
         s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=False))
-        log(s, pet, now, "care", f"Atención: {NEED_NAME[need]}.")
+        log(s, pet, now, "care", f"Atención: {NEED_NAME[need]}" + (f" (−{cost} ratos)." if cost else "."))
         return {"excess": False, "stage": 0}
+    cost = _pay_product(user, need)
     s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=True))
     s.flush()
     floor = max(since, pet.ladder_reset_at)
     stage = min(3, s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.excess.is_(True), db.Act.at >= floor)))
-    log(s, pet, now, "excess", f"Exceso de {NEED_NAME[need]} (nº {stage} en 24 h)" + (f": «{phrase(pet, need)}»" if stage == 1 else "."))
+    log(s, pet, now, "excess", f"Exceso de {NEED_NAME[need]} (nº {stage} en 24 h)" + (f"{' (−' + str(cost) + ' ratos)' if cost else ''}: «{phrase(pet, need)}»" if stage == 1 else (f" (−{cost} ratos)." if cost else ".")))
     if stage == 2 and pet.state == "ok":
         pet.state, pet.illness, pet.state_since = "ill", NEED_ILLNESS[need], now
         log(s, pet, now, "ill", f"Enfermó por exceso: {ILLNESS_NAME[pet.illness]}.")
