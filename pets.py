@@ -54,6 +54,7 @@ SETTINGS = {
     "price_water": ("Súper: agua, precio por ración (ratos)", 0, 0, 100),
     "price_human": ("Súper: comida de personas, precio por unidad (ratos)", 2, 0, 100),
     "price_home": ("Súper: limpieza del hogar, precio por unidad (ratos)", 2, 0, 100),
+    "price_accessory": ("Súper: accesorios (collar, jaula, sombrero, abrigo), precio por unidad (ratos)", 5, 0, 200),
     "emergency_price": ("Ración de emergencia (más cara que en el súper, ratos)", 2, 0, 100),
     "reward_move": ("Paseo: ratos que gana el dueño (máximo una vez cada 24 h por mascota)", 1, 0, 20),
     "penalty_move": ("Paseo de más (exceso): ratos que se restan", 1, 0, 20),
@@ -290,6 +291,8 @@ def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> st
     tick(s, pet, now)
     if pet.state in ("clinic", "shelter", "lost"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    if item.startswith("acc:"):
+        raise GameError("Eso es un accesorio: todavía no se puede poner.")
     if shop.fits(item, pet.species):
         raise GameError("Eso es para su cuidado normal: usa los botones de comer, beber o limpiar.")
     if shop.qty(s, user.id, item) < 1:

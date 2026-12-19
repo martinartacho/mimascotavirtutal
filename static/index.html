@@ -30,7 +30,7 @@
 </style>
 </head>
 <body>
-<dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div class="meta">Elige cuántas raciones llevas (1 ración = 1 acción). Pasa por el Súper cuando te haga falta. Fíjate bien en para quién es cada producto: lo que no es apto para tu mascota la pone mala.</div><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><span id="cartInfo"></span><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
+<dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><b id="cartInfo"></b><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
 <dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
@@ -54,7 +54,7 @@
 
   <div id="game" hidden>
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
-    <div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="alt" id="shopBtn">🛒 Súper</button><button class="alt" id="pantryBtn">🥫 Despensa</button><button class="alt" id="stockBtn" hidden>🧪 Llenar despensa</button></div>
+    <div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="alt" id="shopBtn">🛒 Súper</button><button class="alt" id="pantryBtn">🥫 Despensa</button></div>
     <div id="pets"></div>
     <div class="card" id="adopt">
       <h2>Adoptar</h2>
@@ -118,11 +118,11 @@ let shop = null; const cart = {};
 const cartTotal = () => shop ? shop.aisles.flatMap(a => a.products).reduce((n, p) => n + (cart[p.key] || 0) * p.price, 0) : 0;
 function drawShop() {
   const lines = Object.values(cart).reduce((n, q) => n + q, 0);
-  $('shopBody').innerHTML = shop.aisles.map(a => `<details open><summary><b>${esc(a.title)}</b></summary>` + a.products.map(p => {
+  $('shopBody').innerHTML = shop.aisles.map(a => `<div style="margin-top:10px"><b>${esc(a.title)}</b></div>` + a.products.map(p => {
     const q = cart[p.key] || 0;
-    return `<div class="row" style="padding:5px 0"><span>${p.icon} ${esc(p.name)}<br><small class="meta">${esc(p.made_for)} · ${p.price ? p.price + ' ratos' : 'gratis'} por ración${p.per_day ? ` · ${q} = ${(q / p.per_day).toFixed(q % p.per_day ? 1 : 0)} día${q / p.per_day === 1 ? '' : 's'}` : ''}</small></span><span><button class="alt" data-cart="${p.key}" data-d="-1" ${q ? '' : 'disabled'}>−</button> <b>${q}</b> <button class="alt" data-cart="${p.key}" data-d="1" ${q >= 14 ? 'disabled' : ''}>＋</button></span></div>`;
-  }).join('') + '</details>').join('');
-  $('cartInfo').innerHTML = `🧺 ${lines} artículo${lines === 1 ? '' : 's'} · <b>${cartTotal()} ratos</b>`;
+    return `<div class="row" style="padding:4px 0"><span>${p.icon} ${p.sp} ${esc(p.name)} <small class="meta">${p.price ? p.price + ' 🪙' : 'gratis'}</small></span><span style="white-space:nowrap"><button class="alt" data-cart="${p.key}" data-d="-1" ${q ? '' : 'disabled'}>−</button> <b>${q}</b> <button class="alt" data-cart="${p.key}" data-d="1" ${q >= 14 ? 'disabled' : ''}>＋</button></span></div>`;
+  }).join('')).join('');
+  $('cartInfo').textContent = `🧺 ${lines} artículo${lines === 1 ? '' : 's'} = ${cartTotal()} ratos`;
   $('payCart').disabled = !lines;
 }
 async function loadShop() { shop = await go(() => api('/shop')); return shop; }
@@ -132,7 +132,7 @@ async function openPantry() {
   if (!await loadShop()) return;
   const alive = (lastState ? lastState.pets : []).filter(p => !['clinic', 'shelter', 'lost'].includes(p.state));
   $('pantryBody').innerHTML = shop.pantry.length ? shop.pantry.map(it => {
-    const harmful = alive.map(p => ({ p, bad: it.item.startsWith('bad:') || (it.item.includes(':') && !it.item.endsWith(':' + p.species)) })).filter(x => x.bad);
+    const harmful = alive.map(p => ({ p, bad: it.item.startsWith('bad:') || (/^(food|clean):/.test(it.item) && !it.item.endsWith(':' + p.species)) })).filter(x => x.bad);
     return `<div style="padding:5px 0"><div>${it.icon} ${esc(it.label)} ×${it.qty}</div>${harmful.map(x => `<button class="alt" style="margin:3px 4px 0 0" data-give="${esc(it.item)}" data-pet="${x.p.id}" data-name="${esc(x.p.name)}">Dar a ${esc(x.p.name)}</button>`).join('')}</div>`;
   }).join('') : '<div class="meta">Está vacía. Ve al Súper a llenarla.</div>';
   $('pantryDlg').showModal();
@@ -145,7 +145,6 @@ $('payCart').onclick = async () => {
   Object.keys(cart).forEach(k => delete cart[k]);
   $('shopDlg').close(); say(`🛒 Compra pagada${r.cost ? ` (${r.cost} ratos)` : ''}: ya está en tu despensa.`); load();
 };
-$('stockBtn').onclick = async () => { await go(() => api('/dev/stock', 'POST')); say('🧪 Despensa llena.'); };
 $('shopBody').addEventListener('click', e => {
   const c = e.target.closest('[data-cart]');
   if (!c) return;
@@ -182,6 +181,8 @@ function render(s) {
   $('payBtn').hidden = !s.pay.ready; $('payBtn').textContent = `💰 Cobrar ${s.pay.amount} ratos`;
   $('payInfo').textContent = s.pay.ready ? 'paga semanal lista' : `próxima paga en ${s.pay.in_hours >= 24 ? Math.floor(s.pay.in_hours / 24) + ' d ' + Math.round(s.pay.in_hours % 24) + ' h' : Math.round(s.pay.in_hours) + ' h'}`;
   lastState = s; renderMenu();
+  const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
+  $('pantryBtn').textContent = `🥫 Despensa ${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}`;
   $('pets').innerHTML = s.pets.map(petHtml).join('');
   $('adoptForm').hidden = !s.adoption.allowed;
   $('adoptWait').hidden = s.adoption.allowed;
@@ -189,7 +190,7 @@ function render(s) {
 }
 function show(s) {
   $('auth').hidden = !!s; $('game').hidden = !s;
-  if (s) { render(s); $('dev').hidden = !dev; $('stockBtn').hidden = !dev; }
+  if (s) { render(s); $('dev').hidden = !dev; }
 }
 async function load() { const s = await go(() => api('/state')); if (s) show(s); }
 async function loadDev() {

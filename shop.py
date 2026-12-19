@@ -11,28 +11,30 @@ SPECIES_PLURAL = {"cat": "gatos", "dog": "perros", "rabbit": "conejos"}
 NEED_LABEL = {"food": "comida", "water": "agua", "clean": "limpieza"}
 
 AISLES = {
-    "food": "🥫 Comida para mascotas",
-    "clean": "🧽 Higiene de mascotas",
-    "water": "💧 Agua",
-    "people": "🧑 Alimentación para personas",
-    "home": "🧴 Limpieza del hogar",
+    "food": "🍽️ Alimentación",
+    "clean": "🧼 Limpieza",
+    "acc": "🎀 Accesorios",
 }
 
-# stock: item the purchase adds to the pantry; fits: species it is meant for ("all" = every pet, None = not made for animals);
-# price: key of the admin setting that holds the price of the pack. essential: may be paid in overdraft.
+# stock: item the purchase adds to the pantry; sp: icon of who it is for; fits: species it is meant for ("all" = every pet, None = not made
+# for animals); price: key of the admin setting that holds the price of one unit. essential: may be paid in overdraft.
 PRODUCTS: dict[str, dict] = {
-    "food_cat": {"icon": "🐟", "name": "Pienso para gatos", "aisle": "food", "qty": 1, "price": "price_food", "stock": "food:cat", "fits": "cat", "essential": True},
-    "food_dog": {"icon": "🍖", "name": "Pienso para perros", "aisle": "food", "qty": 1, "price": "price_food", "stock": "food:dog", "fits": "dog", "essential": True},
-    "food_rabbit": {"icon": "🥕", "name": "Heno y pienso para conejos", "aisle": "food", "qty": 1, "price": "price_food", "stock": "food:rabbit", "fits": "rabbit", "essential": True},
-    "clean_cat": {"icon": "🪣", "name": "Arena para gatos", "aisle": "clean", "qty": 1, "price": "price_clean", "stock": "clean:cat", "fits": "cat", "essential": True},
-    "clean_dog": {"icon": "🧻", "name": "Bolsas y limpieza para perros", "aisle": "clean", "qty": 1, "price": "price_clean", "stock": "clean:dog", "fits": "dog", "essential": True},
-    "clean_rabbit": {"icon": "🌾", "name": "Lecho para conejos", "aisle": "clean", "qty": 1, "price": "price_clean", "stock": "clean:rabbit", "fits": "rabbit", "essential": True},
-    "water": {"icon": "💧", "name": "Agua fresca", "aisle": "water", "qty": 1, "price": "price_water", "stock": "water", "fits": "all", "essential": True},
-    "chocolate": {"icon": "🍫", "name": "Tableta de chocolate", "aisle": "people", "qty": 1, "price": "price_human", "stock": "bad:chocolate", "fits": None, "essential": False},
-    "pizza": {"icon": "🍕", "name": "Pizza familiar", "aisle": "people", "qty": 1, "price": "price_human", "stock": "bad:pizza", "fits": None, "essential": False},
-    "grapes": {"icon": "🍇", "name": "Bandeja de uvas", "aisle": "people", "qty": 1, "price": "price_human", "stock": "bad:grapes", "fits": None, "essential": False},
-    "bleach": {"icon": "🧴", "name": "Lejía", "aisle": "home", "qty": 1, "price": "price_home", "stock": "bad:bleach", "fits": None, "essential": False},
-    "floor": {"icon": "🧼", "name": "Limpiador de suelos", "aisle": "home", "qty": 1, "price": "price_home", "stock": "bad:floor", "fits": None, "essential": False},
+    "food_cat": {"icon": "🐟", "sp": "🐱", "name": "Pienso para gatos", "aisle": "food", "price": "price_food", "stock": "food:cat", "fits": "cat", "essential": True},
+    "food_dog": {"icon": "🍖", "sp": "🐶", "name": "Pienso para perros", "aisle": "food", "price": "price_food", "stock": "food:dog", "fits": "dog", "essential": True},
+    "food_rabbit": {"icon": "🥕", "sp": "🐰", "name": "Heno y pienso para conejos", "aisle": "food", "price": "price_food", "stock": "food:rabbit", "fits": "rabbit", "essential": True},
+    "water": {"icon": "💧", "sp": "🐾", "name": "Agua fresca", "aisle": "food", "price": "price_water", "stock": "water", "fits": "all", "essential": True},
+    "chocolate": {"icon": "🍫", "sp": "🧑", "name": "Tableta de chocolate", "aisle": "food", "price": "price_human", "stock": "bad:chocolate", "fits": None, "essential": False},
+    "pizza": {"icon": "🍕", "sp": "🧑", "name": "Pizza familiar", "aisle": "food", "price": "price_human", "stock": "bad:pizza", "fits": None, "essential": False},
+    "grapes": {"icon": "🍇", "sp": "🧑", "name": "Bandeja de uvas", "aisle": "food", "price": "price_human", "stock": "bad:grapes", "fits": None, "essential": False},
+    "clean_cat": {"icon": "🪣", "sp": "🐱", "name": "Arena para gatos", "aisle": "clean", "price": "price_clean", "stock": "clean:cat", "fits": "cat", "essential": True},
+    "clean_dog": {"icon": "🧻", "sp": "🐶", "name": "Bolsas y limpieza para perros", "aisle": "clean", "price": "price_clean", "stock": "clean:dog", "fits": "dog", "essential": True},
+    "clean_rabbit": {"icon": "🌾", "sp": "🐰", "name": "Lecho para conejos", "aisle": "clean", "price": "price_clean", "stock": "clean:rabbit", "fits": "rabbit", "essential": True},
+    "bleach": {"icon": "🧴", "sp": "🏠", "name": "Lejía", "aisle": "clean", "price": "price_home", "stock": "bad:bleach", "fits": None, "essential": False},
+    "floor": {"icon": "🧼", "sp": "🏠", "name": "Limpiador de suelos", "aisle": "clean", "price": "price_home", "stock": "bad:floor", "fits": None, "essential": False},
+    "collar": {"icon": "🦮", "sp": "🐱🐶", "name": "Collar", "aisle": "acc", "price": "price_accessory", "stock": "acc:collar", "fits": None, "essential": False},
+    "cage": {"icon": "🏠", "sp": "🐰", "name": "Jaula", "aisle": "acc", "price": "price_accessory", "stock": "acc:cage", "fits": None, "essential": False},
+    "hat": {"icon": "🎩", "sp": "🐾", "name": "Sombrero", "aisle": "acc", "price": "price_accessory", "stock": "acc:hat", "fits": None, "essential": False},
+    "coat": {"icon": "🧥", "sp": "🐶", "name": "Abrigo", "aisle": "acc", "price": "price_accessory", "stock": "acc:coat", "fits": None, "essential": False},
 }
 STOCK_LABEL = {p["stock"]: p["name"] for p in PRODUCTS.values()}
 STOCK_ICON = {p["stock"]: p["icon"] for p in PRODUCTS.values()}
@@ -91,21 +93,23 @@ def missing_text(need: str, species: str) -> str:
 def catalog(species_owned: set[str]) -> list[dict]:
     out = []
     for aisle, title in AISLES.items():
-        items = []
-        for key, p in PRODUCTS.items():
-            if p["aisle"] != aisle:
-                continue
-            if p["fits"] == "all":
-                made_for = "todos"
-            elif p["fits"]:
-                made_for = f"{SPECIES_ICON[p['fits']]} {SPECIES_PLURAL[p['fits']]}"
-            else:
-                made_for = "🧑" if aisle == "people" else "🏠 limpieza del hogar"
-            per_day = pets.TARGETS[p["fits"]].get(aisle, 1) if p["fits"] in pets.TARGETS else 1 if p["fits"] == "all" else 0
-            items.append({"key": key, "icon": p["icon"], "name": p["name"], "qty": p["qty"], "price": price(key), "made_for": made_for, "per_day": per_day,
-                          "yours": p["fits"] in species_owned or p["fits"] == "all"})
+        items = [{"key": key, "icon": p["icon"], "sp": p["sp"], "name": p["name"], "price": price(key)} for key, p in PRODUCTS.items() if p["aisle"] == aisle]
         out.append({"key": aisle, "title": title, "products": items})
     return out
+
+
+def pantry_status(s: Session, user_id: int, species: list[str]) -> dict:
+    """How many days the pantry lasts for the living pets: the item that runs out first decides."""
+    if not species:
+        return {"days": None, "level": "none"}
+    per_day: dict[str, int] = {}
+    for sp in species:
+        for need in ("food", "clean"):
+            per_day[f"{need}:{sp}"] = per_day.get(f"{need}:{sp}", 0) + pets.TARGETS[sp][need]
+        per_day["water"] = per_day.get("water", 0) + pets.TARGETS[sp]["water"]
+    stock = get(s, user_id)
+    days = min(stock.get(item, 0) // n for item, n in per_day.items())
+    return {"days": days, "level": "ok" if days >= 3 else "low" if days >= 1 else "empty"}
 
 
 def checkout(s: Session, user: db.User, cart: dict[str, int]) -> dict:
@@ -122,7 +126,7 @@ def checkout(s: Session, user: db.User, cart: dict[str, int]) -> dict:
     if total:
         pets.spend(user, total, essential)
     for key, n in lines.items():
-        add(s, user.id, PRODUCTS[key]["stock"], PRODUCTS[key]["qty"] * n)
+        add(s, user.id, PRODUCTS[key]["stock"], n)
     return {"cost": total, "lines": len(lines)}
 
 

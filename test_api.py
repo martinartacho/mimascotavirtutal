@@ -370,6 +370,35 @@ class ShopTest(Base):
         self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "food:cat"}).status_code, 409)
         self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "water"}).status_code, 409)
 
+    def test_the_shop_is_listed_by_type_not_by_species(self):
+        self.adopt()
+        aisles = self.client.get("/api/shop").json()["aisles"]
+        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "acc"])
+        food = aisles[0]["products"]
+        self.assertTrue({"food_cat", "food_dog", "water", "chocolate"} <= {p["key"] for p in food})
+        self.assertEqual(set(food[0]), {"key", "icon", "sp", "name", "price"})
+        self.assertEqual({p["key"] for p in aisles[2]["products"]}, {"collar", "cage", "hat", "coat"})
+
+    def test_accessories_are_bought_but_never_given_as_food(self):
+        pid = self.adopt()["id"]
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"collar": 1}}).status_code, 200)
+        self.assertEqual(self.pantry()["acc:collar"], 1)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/give", json={"item": "acc:collar"}).status_code, 409)
+        self.assertEqual(self.pet(pid)["state"], "ok")
+
+    def test_the_pantry_indicator_counts_the_days_left(self):
+        self.client.post("/api/pets", json={"name": "Uno", "species": "dog", "sex": "m", "age": "adulto"})
+        self.empty()
+        self.assertEqual(self.client.get("/api/state").json()["pantry"], {"days": 0, "level": "empty"})
+        with self.engine.begin() as c:
+            uid = c.execute(text("SELECT id FROM users")).scalar()
+            for item, q in (("food:dog", 5), ("clean:dog", 8), ("water", 4)):
+                c.execute(text("REPLACE INTO pantry (user_id, item, qty) VALUES (:u, :i, :q)"), {"u": uid, "i": item, "q": q})
+        self.assertEqual(self.client.get("/api/state").json()["pantry"], {"days": 4, "level": "ok"})
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pantry SET qty = 2 WHERE item = 'water'"))
+        self.assertEqual(self.client.get("/api/state").json()["pantry"], {"days": 2, "level": "low"})
+
     def test_prices_are_admin_values_and_appear_in_the_rules(self):
         with self.engine.begin() as c:
             c.execute(text("UPDATE users SET is_admin = 1"))

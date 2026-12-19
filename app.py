@@ -49,7 +49,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
 <h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
 <li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
-<li>⚠️ El súper también vende cosas para personas y limpieza del hogar. No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li></ul>
+<li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): por ahora solo se guardan en la despensa.</li></ul>
 <p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez cada 24 horas por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
 <h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
@@ -152,7 +152,9 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
         s.commit()
+        living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
+                "pantry": shop.pantry_status(s, user.id, living),
                 "pay": pets.pay_status(user, now), "admin": bool(user.is_admin)}
 
     def admin_user(request: Request, s: Session) -> db.User:
@@ -317,17 +319,6 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
             user.is_admin = True
             s.commit()
             request.session["uid"] = user.id
-            return {"ok": True}
-
-        @app.post("/api/dev/stock")
-        def dev_stock(request: Request, s: Session = Depends(session)):
-            user = me(request, s)
-            species = {p.species for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id)).all()} or set(pets.SPECIES)
-            shop.add(s, user.id, "water", 7)
-            for sp in species:
-                shop.add(s, user.id, f"food:{sp}", 7)
-                shop.add(s, user.id, f"clean:{sp}", 7)
-            s.commit()
             return {"ok": True}
 
         @app.post("/api/dev/advance")
