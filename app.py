@@ -47,6 +47,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li></ul>
 <h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Cada vez cuesta: {prices}. También se paga cuando te pasas.</p>
+<p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez cada 24 horas por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
 <h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
 <h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>

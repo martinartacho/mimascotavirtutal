@@ -125,7 +125,7 @@ function petHtml(p) {
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. Si pasan 14 días, se pierde.</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
-  const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><small class="meta" style="margin:0">${i.price ? i.price + ' 🪙' : 'gratis'}</small><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
+  const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><small class="meta" style="margin:0">${n === 'move' ? (i.reward ? '+' + i.reward + ' 🪙 hoy' : 'ya cobrado hoy') : i.price ? i.price + ' 🪙' : 'gratis'}</small><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   return `<div class="card">${head}${ill}<div class="needs">${needs}</div></div>`;
 }
 function render(s) {

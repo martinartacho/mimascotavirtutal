@@ -53,6 +53,8 @@ SETTINGS = {
     "price_water": ("Producto básico: agua, por ración (ratos)", 0, 0, 50),
     "price_clean": ("Producto básico: limpieza, por vez (ratos)", 1, 0, 50),
     "price_move": ("Producto básico: paseo o juego, por vez (ratos)", 0, 0, 50),
+    "reward_move": ("Paseo: ratos que gana el dueño (máximo una vez cada 24 h por mascota)", 1, 0, 20),
+    "penalty_move": ("Paseo de más (exceso): ratos que se restan", 1, 0, 20),
     "treat_cost": ("Tratamiento de una enfermedad (ratos)", 3, 0, 100),
     "clinic_base": ("Salir de la clínica: precio base (ratos)", 5, 0, 200),
     "clinic_per_day": ("Salir de la clínica: ratos más por cada día dentro", 3, 0, 100),
@@ -165,6 +167,8 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         idle = now - _last_care(s, pet, n)
         colour = "over" if over else "ok" if done >= target else "late" if idle >= VERY_LATE else "low" if idle >= LATE else "mid"
         needs[n] = {"target": target, "done": min(done, target), "colour": colour, "price": CFG[f"price_{n}"]}
+        if n == "move":
+            needs[n]["reward"] = CFG["reward_move"] if not move_reward_taken(s, pet, now) else 0
     return {
         "id": pet.id, "name": pet.name, "species": pet.species, "species_name": SPECIES[pet.species], "state": pet.state,
         "illness": pet.illness, "illness_name": ILLNESS_NAME.get(pet.illness or ""), "needs": needs,
@@ -172,6 +176,10 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "days_in_state": (now - pet.state_since).days, "age_days": age,
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
     }
+
+
+def move_reward_taken(s: Session, pet: db.Pet, now: datetime) -> bool:
+    return bool(s.scalar(select(func.count()).select_from(db.Event).where(db.Event.pet_id == pet.id, db.Event.kind == "reward", db.Event.at > now - WINDOW)))
 
 
 def _pay_product(user: db.User, need: str) -> int:
@@ -193,8 +201,16 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
         cost = _pay_product(user, need)
         s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=False))
         log(s, pet, now, "care", f"Atención: {NEED_NAME[need]}" + (f" (−{cost} ratos)." if cost else "."))
-        return {"excess": False, "stage": 0}
+        earned = 0
+        if need == "move" and CFG["reward_move"] and not move_reward_taken(s, pet, now):
+            earned = CFG["reward_move"]
+            user.ratos += earned
+            log(s, pet, now, "reward", f"Paseo del día: +{earned} ratos.")
+        return {"excess": False, "stage": 0, "earned": earned}
     cost = _pay_product(user, need)
+    if need == "move" and CFG["penalty_move"]:
+        _spend(user, CFG["penalty_move"])
+        cost += CFG["penalty_move"]
     s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=True))
     s.flush()
     floor = max(since, pet.ladder_reset_at)

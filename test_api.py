@@ -21,7 +21,7 @@ class Base(unittest.TestCase):
             for table in ("events", "acts", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
-        pets.CFG.update({"price_food": 0, "price_water": 0, "price_clean": 0, "price_move": 0, "pay_weekly": 10})
+        pets.CFG.update({"price_food": 0, "price_water": 0, "price_clean": 0, "price_move": 0, "pay_weekly": 10, "reward_move": 0, "penalty_move": 0})
         self.client = TestClient(create_app(self.engine, secret="x" * 32))
         r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
         self.assertEqual(r.status_code, 201)
@@ -297,6 +297,34 @@ class PriceTest(Base):
         r = self.client.patch("/api/admin/settings", json={"key": "price_clean", "value": 4})
         self.assertEqual(r.status_code, 200)
         self.assertIn("limpiar 4", self.client.get("/normas").text)
+
+
+class WalkRewardTest(Base):
+    def ratos(self):
+        return self.client.get("/api/state").json()["ratos"]
+
+    def test_the_first_walk_of_the_day_earns_one_rato_and_overdoing_it_costs_one(self):
+        pets.CFG.update({"reward_move": 1, "penalty_move": 1})
+        pid = self.adopt()["id"]
+        before = self.ratos()
+        r = self.act(pid, "move").json()
+        self.assertEqual((r["earned"], self.ratos()), (1, before + 1))
+        self.assertEqual(self.pet(pid)["needs"]["move"]["reward"], 0)
+        e = self.act(pid, "move").json()
+        self.assertEqual((e["excess"], self.ratos()), (True, before))
+        texts = [x["text"] for x in self.client.get(f"/api/pets/{pid}/diary").json()["entries"]]
+        self.assertTrue(any("Paseo del día: +1" in t for t in texts))
+        self.assertTrue(any("−1 ratos" in t for t in texts))
+
+    def test_only_one_reward_a_day_even_for_a_dog_that_walks_twice(self):
+        pets.CFG.update({"reward_move": 1})
+        pid = self.adopt("dog", "Rex")["id"]
+        before = self.ratos()
+        self.assertEqual(self.act(pid, "move").json()["earned"], 1)
+        self.assertEqual(self.act(pid, "move").json()["earned"], 0)
+        self.assertEqual(self.ratos(), before + 1)
+        self.advance(25)
+        self.assertEqual(self.act(pid, "move").json()["earned"], 1)
 
 
 class NeglectTest(Base):
