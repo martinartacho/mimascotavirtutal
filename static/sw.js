@@ -4,7 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch (err) { /* aviso sin datos */ }
-  e.waitUntil(self.registration.showNotification(d.title || 'Mascotas 2', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Mascotas', {
     body: d.body || '',
     tag: d.tag || undefined,
     data: { url: d.url || '/' },

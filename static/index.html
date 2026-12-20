@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mascotas 2</title>
+<title>Mascotas</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
 <meta name="theme-color" content="#2e7d5b">
@@ -75,7 +75,7 @@
 <main>
   <div id="updateBar" hidden style="background:#fff3cd;padding:8px 12px;text-align:center;border-radius:10px;margin-bottom:8px">🔄 Hay una versión nueva del juego. <button id="updateBtn" style="margin-left:6px">Actualizar</button></div>
   <div id="topbar"><div class="row" style="margin-bottom:6px">
-    <h1 style="margin:4px 0">🐾 Mascotas 2</h1>
+    <h1 style="margin:4px 0">🐾 Mascotas</h1>
     <div style="position:relative;display:flex;gap:6px;align-items:center">
       <button class="alt" id="bellBtn" aria-label="Avisos" style="font-size:1.3rem;padding:4px 10px;position:relative" hidden>🔔<span id="bellBadge" hidden style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:.7rem;padding:1px 6px;font-weight:700"></span></button>
       <div id="bellPanel" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:8px;width:min(340px,86vw);max-height:60vh;overflow:auto;z-index:6"></div>
@@ -250,7 +250,7 @@ function renderMenu() {
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
   if (lastState && !lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="delAccount">🗑️ Borrar mi cuenta</button>');
-  items.push(`<div style="padding:6px 12px;font-size:.75rem;color:#999" data-i18n-skip>Mascotas 2 · v${BUILD}</div>`);
+  items.push(`<div style="padding:6px 12px;font-size:.75rem;color:#999" data-i18n-skip>Mascotas · v${BUILD}</div>`);
   $('menu').innerHTML = items.join('');
 }
 let busyTimer = null;
@@ -349,7 +349,7 @@ async function refreshPushStatus() {
   }
 }
 async function togglePush() {
-  if (pushStatus === 'ios-install') return say('En iPhone los avisos solo funcionan con la app instalada: pulsa Compartir ⬆️ (abajo, en Safari) → «Añadir a pantalla de inicio» → Añadir. Abre Mascotas 2 desde el nuevo icono, entra en el menú ☰ y pulsa «Avisos en este dispositivo». Hace falta iOS 16.4 o más.', false, 30000);
+  if (pushStatus === 'ios-install') return say('En iPhone los avisos solo funcionan con la app instalada: pulsa Compartir ⬆️ (abajo, en Safari) → «Añadir a pantalla de inicio» → Añadir. Abre Mascotas desde el nuevo icono, entra en el menú ☰ y pulsa «Avisos en este dispositivo». Hace falta iOS 16.4 o más.', false, 30000);
   if (pushStatus === 'denied') return say('Para activarlos: pulsa el candado 🔒 junto a la dirección de la web → Permisos (o Configuración del sitio) → Notificaciones → Permitir. Luego recarga la página y vuelve a pulsar aquí.', true, 20000);
   if (pushStatus === 'on') {
     const reg = await navigator.serviceWorker.getRegistration('/'), sub = reg && await reg.pushManager.getSubscription();
