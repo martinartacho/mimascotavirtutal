@@ -1119,5 +1119,54 @@ class ManifestTest(Base):
         self.assertEqual(self.client.get("/static/icons/icon-180.png").status_code, 200)
 
 
+class I18nTest(Base):
+    def test_errors_follow_the_language_header_and_default_to_spanish(self):
+        pid = self.adopt()["id"]
+        self.client.post("/api/shop/checkout", json={"items": {"collar": 1}})
+        r = self.client.post(f"/api/pets/{pid}/give", json={"item": "acc:collar"})
+        self.assertEqual((r.status_code, "accesorio" in r.json()["detail"]), (409, True))
+        for lang, word in (("ca", "accessori"), ("en", "accessory")):
+            r = self.client.post(f"/api/pets/{pid}/give", json={"item": "acc:collar"}, headers={"X-Lang": lang})
+            self.assertIn(word, r.json()["detail"])
+        r = self.client.post(f"/api/pets/{pid}/give", json={"item": "acc:collar"}, headers={"X-Lang": "xx"})
+        self.assertIn("accesorio", r.json()["detail"])
+
+    def test_diary_and_state_are_translated_but_names_are_not(self):
+        pid = self.adopt(name="Cariño")["id"]
+        self.client.post(f"/api/pets/{pid}/love/pet")
+        en = self.client.get(f"/api/pets/{pid}/diary", headers={"X-Lang": "en"}).json()["entries"]
+        texts = [e["text"] for e in en]
+        self.assertTrue(any(t.startswith("Petting: affection") for t in texts), texts)
+        es = self.client.get(f"/api/pets/{pid}/diary").json()["entries"]
+        self.assertTrue(any(e["text"].startswith("Caricias: cariño") for e in es))
+        st = self.client.get("/api/state", headers={"X-Lang": "ca"}).json()
+        self.assertEqual(st["pets"][-1]["name"], "Cariño")
+
+    def test_every_dictionary_entry_translates_its_own_example(self):
+        import re
+        import i18n
+        for es, ca, en in i18n.ENTRIES:
+            for lang, to in (("ca", ca), ("en", en)):
+                source = es.lstrip("=")
+                vals = iter(["Misi", "5", "7", "9", "11", "13", "15", "17"])
+                caps = []
+                def pick(m):
+                    v = "Misi" if m.group(0) == "{s}" else str(5 + len(caps))
+                    caps.append(v)
+                    return v
+                example = re.sub(r"\{[sn]\}", pick, source)
+                expected = re.sub(r"\{(\d)\}", lambda m: i18n.tr(caps[int(m.group(1)) - 1], lang) if caps else "", to)
+                self.assertEqual(i18n.tr(example, lang), expected, (lang, es))
+
+    def test_the_account_remembers_the_language_and_push_text_uses_it(self):
+        import i18n
+        self.adopt()
+        self.client.get("/api/state", headers={"X-Lang": "en"})
+        with self.engine.connect() as c:
+            self.assertEqual(c.execute(text("SELECT lang FROM users")).scalar(), "en")
+        self.assertEqual(i18n.tr("🏓 Misi (ana) aceptó el ping-pong. ¡Entra a jugar!", "en"), "🏓 Misi (ana) accepted the ping-pong. Come and play!")
+        self.assertEqual(i18n.tr("Misi: Llegó una epidemia: se libró gracias a la vacuna.", "ca"), "Misi: Va arribar una epidèmia: se'n va lliurar gràcies a la vacuna.")
+
+
 if __name__ == "__main__":
     unittest.main()

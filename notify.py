@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 import db
+import i18n
 
 KEEP = 60
 
@@ -15,7 +16,7 @@ def send(s: Session, user_id: int, kind: str, text: str, at: datetime, force_pus
     s.flush()
     import push
 
-    push.send(user_id, kind, text[:200], force_push)
+    push.send(user_id, kind, i18n.tr(text[:200], s.scalar(select(db.User.lang).where(db.User.id == user_id))), force_push)
     old = s.scalars(select(db.Notification.id).where(db.Notification.user_id == user_id).order_by(db.Notification.id.desc()).offset(KEEP)).all()
     if old:
         s.execute(delete(db.Notification).where(db.Notification.id.in_(old)))

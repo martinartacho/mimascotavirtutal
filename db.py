@@ -21,6 +21,7 @@ class User(Base):
     is_tester: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     last_pay_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    lang: Mapped[str | None] = mapped_column(String(2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
@@ -176,6 +177,8 @@ def make_engine(url: str):
             conn.execute(text("ALTER TABLE pets ADD COLUMN accessories VARCHAR(40) NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'is_tester'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN is_tester TINYINT(1) NOT NULL DEFAULT 0"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'lang'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN lang VARCHAR(2) NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'last_seen_at'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
