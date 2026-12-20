@@ -224,7 +224,7 @@ function renderMenu() {
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
   items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
-  items.push('<a href="/normas" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>');
+  items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
   $('menu').innerHTML = items.join('');
 }

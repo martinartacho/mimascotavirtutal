@@ -1,0 +1,167 @@
+"""Página de normas en español, catalán e inglés. Los números salen de los valores reales del juego."""
+from __future__ import annotations
+
+import plaza
+import pets
+
+HEAD = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title><style>body{{font-family:system-ui,sans-serif;background:#f4f1ea;color:#1f2a24;margin:0;padding:12px}}
+main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:16px}}h1{{font-size:1.3rem}}h2{{font-size:1.05rem;margin-top:18px}}a{{color:#2e7d5b}}
+.lang{{float:right;font-size:.9rem}}.lang a{{margin-left:8px}}</style></head><body><main>
+<div class="lang">{langs}</div><a href="/">{back}</a><h1>{h1}</h1>
+"""
+
+TEXT = {
+    "es": {
+        "title": "Normas · Mascotas 2", "back": "← Volver al juego", "h1": "📜 Normas del juego",
+        "species": {"cat": "Gato", "dog": "Perro", "rabbit": "Conejo"}, "needs": {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"},
+        "body": """<p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
+<h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {adult_days} días en ser adulta.</li>
+<li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li><li>Para adoptar otra, tus mascotas deben tener la licencia.</li></ul>
+<h2>Necesidades (cada día)</h2><ul>{targets}</ul><p>El día cambia a las <b>00:00 (hora de Madrid)</b>, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de {action_pause_seconds} segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
+<h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {price_food} ratos, higiene {price_clean}, agua {price_water}.</li>
+<li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {emergency_price} ratos.</li>
+<li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): se compran aquí y se ponen en 🏘️ Lugares → 🎀 Accesorios.</li></ul>
+<p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{reward_move} rato</b>, como máximo una vez al día por mascota. Si te pasas paseando, se te restan <b>{penalty_move}</b>.</p>
+<h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:</p>
+<ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {treat_cost} ratos.</li><li>Va a la clínica.</li></ol>
+<h2>Si descuidas</h2><ul><li>Más de {late} horas sin atender una necesidad: punto naranja. Más de {very_late}: rojo.</li>
+<li>{neglect_ill} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{neglect_clinic} horas: va a la clínica.</li></ul>
+<h2>💗 Cariño</h2><ul><li>Cada mascota tiene un cariño de 0 a 100. Baja unos {affection_decay} puntos al día ({affection_decay_company} si vive con otra mascota que le hace compañía).</li>
+<li>🤗 Las <b>caricias</b> son gratis y dan {affection_pet} puntos. 🎾 El <b>juego de la pelota</b> se juega con una pelota del Súper (pasillo 🧸 Juguetes) que da {ball_games} partidas: lanzas {ball_throws} veces y, por cada una que la mascota recoge, ganas {affection_catch} puntos.</li>
+<li>Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.</li>
+<li>Con cariño a cero está <b>triste</b>: no da el rato del paseo.</li></ul>
+<h2>🏛️ Plaza y amistades</h2><ul><li>En la Plaza aparecen las mascotas de otros jugadores que tienen <b>xip</b>, con el alias de su dueño. Sin xip, una mascota no hace vida social.</li>
+<li>La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los {invitation_hours} horas.</li></ul>
+<h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.</li>
+<li><b>Virtual</b>, cuando quieras: cada mascota gana {meet_virtual_affection} de cariño y quien la propone, {meet_virtual_ratos} rato.</li>
+<li><b>En línea</b>, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana {meet_online_affection} de cariño y cada jugador, {meet_online_ratos} ratos.</li></ul>
+<h2>Accesorios</h2><ul>
+<li>Cada mascota puede llevar hasta 2 accesorios a la vez, y solo los de su especie: collar (gatos y perros), jaula (conejos), abrigo (perros) y sombrero (todas).</li>
+<li>Con un accesorio puesto, el cariño baja más despacio: {acc_decay_own} puntos menos al día con collar, jaula o abrigo, y {acc_decay_hat} con el sombrero.</li>
+<li>Se ven junto a su nombre, también en la Plaza. Al quitarlo vuelve a tu despensa.</li></ul>
+<h2>Ping-pong</h2><ul>
+<li>Entre dos mascotas amigas, con los dos dueños en línea. Uno invita y el otro tiene 5 minutos para aceptar.</li>
+<li>Se juega en dos tiempos de {pong_points} puntos: en el primero saca una mascota y en el segundo, la otra. Gana la partida quien gana más tiempos; si cada uno gana uno, es empate.</li>
+<li>Las primeras {pong_free_games} partidas del día de cada pareja (los empates no cuentan): cada mascota gana {pong_affection} de cariño y cada jugador, {pong_ratos} ratos. Quien gana la partida, {pong_win_affection} de cariño y {pong_win_ratos} ratos más.</li>
+<li>Se puede seguir jugando todo lo que se quiera, y el que pierde puede pedir la revancha, pero a partir de ahí solo se premia cada tiempo ganado: {pong_round_affection} de cariño y {pong_round_ratos} ratos.</li>
+<li>Si alguien deja la partida más de 10 segundos, pierde y quien se queda cobra el premio base.</li></ul>
+<h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
+<li>Se compran en el <b>Súper, pasillo 💊 Farmacia</b>, y se aplican desde el botón «Clínica» de la mascota.</li>
+<li><b>Xip</b> ({price_chip} ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los {shelter_lost_days} días.</li>
+<li><b>Vacuna</b> ({price_vaccine} ratos): vale para la etapa de vida actual (cría, joven, adulto). Al cambiar de etapa hay que vacunar otra vez.</li>
+<li><b>Licencia</b> ({price_license} ratos, una vez en la vida): exige xip y vacuna en vigor. Sin licencia en tus mascotas, no puedes adoptar más.</li></ul>
+<h2>🦠 Virus y epidemias</h2><p>Cada {outbreak_min_days} a {outbreak_max_days} días llega un brote al juego. Un <b>virus</b> contagia a la mitad de las mascotas sin vacuna; una <b>epidemia</b>, a todas. Las vacunadas son inmunes. Una mascota enferma de virus o epidemia que pasa {outbreak_clinic_hours} horas sin tratamiento ingresa en la clínica.</p>
+<h2>Clínica</h2><p>No sale sola: hay que pagar <b>{clinic_base} ratos + {clinic_per_day} por cada día entero</b> dentro. A los {clinic_to_shelter_days} días pasa a la protectora.</p>
+<h2>Protectora</h2><p>Se recupera pagando <b>{shelter_base} ratos + {shelter_per_day} por cada día entero</b>. A los {shelter_lost_days} días se pierde para siempre.</p>
+<h2>Ratos</h2><p>Empiezas con {start_ratos}. Al adoptar tu primera mascota cobras una paga de {pay_weekly} ratos, y después otra cada 7 días. Puedes llegar a −{overdraft} ratos para lo esencial (tratamiento, clínica, protectora).</p>""",
+    },
+    "ca": {
+        "title": "Normes · Mascotes 2", "back": "← Torna al joc", "h1": "📜 Normes del joc",
+        "species": {"cat": "Gat", "dog": "Gos", "rabbit": "Conill"}, "needs": {"food": "menjar", "water": "beure", "clean": "netejar", "move": "moure"},
+        "body": """<p>L'amo pot equivocar-se, passar-se o descuidar-se, i la mascota en pateix les conseqüències. No hi ha avisos que et protegeixin: només el color dels punts t'informa.</p>
+<h2>Adoptar</h2><ul><li>Tries espècie, sexe, edat i nom. Una cria triga {adult_days} dies a ser adulta.</li>
+<li>Mentre tinguis una mascota que no sigui adulta, no en pots adoptar una altra. Màxim 3 mascotes.</li><li>Per adoptar-ne una altra, les teves mascotes han de tenir la llicència.</li></ul>
+<h2>Necessitats (cada dia)</h2><ul>{targets}</ul><p>El dia canvia a les <b>00:00 (hora de Madrid)</b>, sense importar a quina hora hagis atès la teva mascota ahir. Entre una cura i la següent, la mascota necessita una pausa de {action_pause_seconds} segons (menjant, bevent, netejant…). Menjar, beure i netejar gasten una ració del teu <b>rebost</b>, també quan te'n passes.</p>
+<h2>🛒 Súper i rebost</h2><ul><li>Es compra al Súper amb un carro: tries, pagues i el que has comprat passa al rebost. Tries quantes racions portes (per a 1, 2… 7 dies o més) i pagues per ració: pinso {price_food} estones, higiene {price_clean}, aigua {price_water}.</li>
+<li>L'aigua és gratis, però cal anar a carregar-la.</li><li>Si et quedes sense menjar o neteja, hi ha una <b>ració d'emergència</b> per {emergency_price} estones.</li>
+<li>⚠️ El súper també ven coses per a persones (🧑) i neteja de la llar (🏠). No són aptes per als animals: si els les dones, la mascota emmalalteix (intoxicació).</li><li>També hi ha accessoris (collaret, gàbia, barret, abric): es compren aquí i es posen a 🏘️ Llocs → 🎀 Accessoris.</li></ul>
+<p>🏃 Pel temps dedicat a passejar la teva mascota guanyes <b>{reward_move} estona</b>, com a màxim un cop al dia per mascota. Si te'n passes passejant, se't resten <b>{penalty_move}</b>.</p>
+<h2>Si te'n passes</h2><p>Prémer una necessitat ja coberta és un excés. Es compten els excessos d'avui:</p>
+<ol><li>«Ja estic plena!», sense conseqüències.</li><li>Emmalalteix (indigestió, irritació o sobreesforç). El tractament costa {treat_cost} estones.</li><li>Va a la clínica.</li></ol>
+<h2>Si descuides</h2><ul><li>Més de {late} hores sense atendre una necessitat: punt taronja. Més de {very_late}: vermell.</li>
+<li>{neglect_ill} hores: emmalalteix per descuit (el tractament li dona un nou començament).</li><li>{neglect_clinic} hores: va a la clínica.</li></ul>
+<h2>💗 Afecte</h2><ul><li>Cada mascota té un afecte de 0 a 100. Baixa uns {affection_decay} punts al dia ({affection_decay_company} si viu amb una altra mascota que li fa companyia).</li>
+<li>🤗 Les <b>carícies</b> són gratis i donen {affection_pet} punts. 🎾 El <b>joc de la pilota</b> es juga amb una pilota del Súper (passadís 🧸 Joguines) que dona {ball_games} partides: llences {ball_throws} vegades i, per cada una que la mascota recull, guanyes {affection_catch} punts.</li>
+<li>Si ja és al màxim, es queixa («Ja estic plena de carícies!») i no passa res més.</li>
+<li>Amb l'afecte a zero està <b>trista</b>: no dona l'estona del passeig.</li></ul>
+<h2>🏛️ Plaça i amistats</h2><ul><li>A la Plaça apareixen les mascotes d'altres jugadors que tenen <b>xip</b>, amb l'àlies del seu amo. Sense xip, una mascota no fa vida social.</li>
+<li>L'amistat és entre mascotes: demanes amistat a una i el seu amo accepta o rebutja. Les peticions caduquen a les {invitation_hours} hores.</li></ul>
+<h2>☕ Quedades entre amigues</h2><ul><li>Les mascotes amigues poden quedar si totes dues tenen xip i la vacuna de la seva etapa i no estan malaltes ni a la clínica. Cada mascota, una quedada de cada tipus al dia.</li>
+<li><b>Virtual</b>, quan vulguis: cada mascota guanya {meet_virtual_affection} d'afecte i qui la proposa, {meet_virtual_ratos} estona.</li>
+<li><b>En línia</b>, si l'amo de l'amiga està jugant ara: li arriba la invitació i té 5 minuts per acceptar. Cada mascota guanya {meet_online_affection} d'afecte i cada jugador, {meet_online_ratos} estones.</li></ul>
+<h2>Accessoris</h2><ul>
+<li>Cada mascota pot portar fins a 2 accessoris alhora, i només els de la seva espècie: collaret (gats i gossos), gàbia (conills), abric (gossos) i barret (totes).</li>
+<li>Amb un accessori posat, l'afecte baixa més a poc a poc: {acc_decay_own} punts menys al dia amb collaret, gàbia o abric, i {acc_decay_hat} amb el barret.</li>
+<li>Es veuen al costat del seu nom, també a la Plaça. En treure'l torna al teu rebost.</li></ul>
+<h2>Ping-pong</h2><ul>
+<li>Entre dues mascotes amigues, amb els dos amos en línia. Un convida i l'altre té 5 minuts per acceptar.</li>
+<li>Es juga en dues parts de {pong_points} punts: a la primera serveix una mascota i a la segona, l'altra. Guanya la partida qui guanya més parts; si cadascú en guanya una, és empat.</li>
+<li>Les primeres {pong_free_games} partides del dia de cada parella (els empats no compten): cada mascota guanya {pong_affection} d'afecte i cada jugador, {pong_ratos} estones. Qui guanya la partida, {pong_win_affection} d'afecte i {pong_win_ratos} estones més.</li>
+<li>Es pot continuar jugant tant com es vulgui, i qui perd pot demanar la revenja, però a partir d'aquí només es premia cada part guanyada: {pong_round_affection} d'afecte i {pong_round_ratos} estones.</li>
+<li>Si algú deixa la partida més de 10 segons, perd i qui es queda cobra el premi base.</li></ul>
+<h2>🏥 Xip, vacuna i llicència (botó «Clínica» de cada mascota)</h2><ul>
+<li>Es compren al <b>Súper, passadís 💊 Farmàcia</b>, i s'apliquen des del botó «Clínica» de la mascota.</li>
+<li><b>Xip</b> ({price_chip} estones, un cop a la vida): amb xip, la mascota mai no es perd del tot a la protectora; sense xip, es perd als {shelter_lost_days} dies.</li>
+<li><b>Vacuna</b> ({price_vaccine} estones): val per a l'etapa de vida actual (cria, jove, adult). En canviar d'etapa cal vacunar una altra vegada.</li>
+<li><b>Llicència</b> ({price_license} estones, un cop a la vida): exigeix xip i vacuna en vigor. Sense llicència a les teves mascotes, no en pots adoptar més.</li></ul>
+<h2>🦠 Virus i epidèmies</h2><p>Cada {outbreak_min_days} a {outbreak_max_days} dies arriba un brot al joc. Un <b>virus</b> contagia la meitat de les mascotes sense vacuna; una <b>epidèmia</b>, totes. Les vacunades són immunes. Una mascota malalta de virus o epidèmia que passa {outbreak_clinic_hours} hores sense tractament ingressa a la clínica.</p>
+<h2>Clínica</h2><p>No en surt sola: cal pagar <b>{clinic_base} estones + {clinic_per_day} per cada dia sencer</b> a dins. Als {clinic_to_shelter_days} dies passa a la protectora.</p>
+<h2>Protectora</h2><p>Es recupera pagant <b>{shelter_base} estones + {shelter_per_day} per cada dia sencer</b>. Als {shelter_lost_days} dies es perd per sempre.</p>
+<h2>Estones</h2><p>Comences amb {start_ratos}. En adoptar la teva primera mascota cobres una paga de {pay_weekly} estones, i després una altra cada 7 dies. Pots arribar a −{overdraft} estones per al que és essencial (tractament, clínica, protectora).</p>""",
+    },
+    "en": {
+        "title": "Rules · Mascotas 2", "back": "← Back to the game", "h1": "📜 Game rules",
+        "species": {"cat": "Cat", "dog": "Dog", "rabbit": "Rabbit"}, "needs": {"food": "eat", "water": "drink", "clean": "clean", "move": "move"},
+        "body": """<p>The owner can make mistakes, overdo it or neglect, and the pet suffers the consequences. There are no warnings to protect you: only the colour of the dots tells you.</p>
+<h2>Adopting</h2><ul><li>You choose species, sex, age and name. A baby takes {adult_days} days to become an adult.</li>
+<li>While you have a pet that is not an adult, you cannot adopt another. Maximum 3 pets.</li><li>To adopt another, your pets must have the licence.</li></ul>
+<h2>Needs (every day)</h2><ul>{targets}</ul><p>The day changes at <b>00:00 (Madrid time)</b>, no matter what time you cared for your pet yesterday. Between one care and the next, the pet needs a pause of {action_pause_seconds} seconds (eating, drinking, cleaning…). Eating, drinking and cleaning use up a portion from your <b>pantry</b>, even when you overdo it.</p>
+<h2>🛒 Supermarket and pantry</h2><ul><li>You shop at the Supermarket with a cart: you choose, pay, and what you bought goes to the pantry. You choose how many portions to take (for 1, 2… 7 days or more) and pay per portion: food {price_food} moments, hygiene {price_clean}, water {price_water}.</li>
+<li>Water is free, but you have to go and load it.</li><li>If you run out of food or cleaning supplies, there is an <b>emergency portion</b> for {emergency_price} moments.</li>
+<li>⚠️ The supermarket also sells things for people (🧑) and household cleaning (🏠). They are not suitable for animals: if you give them to a pet, it gets ill (poisoning).</li><li>There are also accessories (collar, cage, hat, coat): you buy them here and put them on at 🏘️ Places → 🎀 Accessories.</li></ul>
+<p>🏃 For the time spent walking your pet you earn <b>{reward_move} moment</b>, at most once a day per pet. If you overdo the walking, <b>{penalty_move}</b> are taken away.</p>
+<h2>If you overdo it</h2><p>Pressing a need that is already covered is an excess. Today's excesses are counted:</p>
+<ol><li>«I'm already full!», with no consequences.</li><li>It falls ill (indigestion, irritation or overexertion). Treatment costs {treat_cost} moments.</li><li>It goes to the clinic.</li></ol>
+<h2>If you neglect</h2><ul><li>More than {late} hours without attending to a need: orange dot. More than {very_late}: red.</li>
+<li>{neglect_ill} hours: it falls ill from neglect (treatment gives it a fresh start).</li><li>{neglect_clinic} hours: it goes to the clinic.</li></ul>
+<h2>💗 Affection</h2><ul><li>Each pet has an affection level from 0 to 100. It drops about {affection_decay} points a day ({affection_decay_company} if it lives with another pet that keeps it company).</li>
+<li>🤗 <b>Petting</b> is free and gives {affection_pet} points. 🎾 The <b>ball game</b> is played with a ball from the Supermarket (🧸 Toys aisle) that gives {ball_games} games: you throw {ball_throws} times and for each one the pet catches, you earn {affection_catch} points.</li>
+<li>If it is already at the maximum, it complains («I've had enough cuddles!») and nothing else happens.</li>
+<li>With zero affection it is <b>sad</b>: it gives no walk reward.</li></ul>
+<h2>🏛️ Square and friendships</h2><ul><li>The Square shows other players' pets that have a <b>chip</b>, with their owner's alias. Without a chip, a pet has no social life.</li>
+<li>Friendship is between pets: you ask one to be friends and its owner accepts or declines. Requests expire after {invitation_hours} hours.</li></ul>
+<h2>☕ Meetups between friends</h2><ul><li>Friend pets can meet up if both have a chip and the vaccine for their stage and are neither ill nor at the clinic. Each pet can have one meetup of each type per day.</li>
+<li><b>Virtual</b>, whenever you like: each pet earns {meet_virtual_affection} affection and whoever proposes it earns {meet_virtual_ratos} moment.</li>
+<li><b>Online</b>, if your friend's owner is playing right now: the invitation reaches them and they have 5 minutes to accept. Each pet earns {meet_online_affection} affection and each player earns {meet_online_ratos} moments.</li></ul>
+<h2>Accessories</h2><ul>
+<li>Each pet can wear up to 2 accessories at a time, and only those for its species: collar (cats and dogs), cage (rabbits), coat (dogs) and hat (all).</li>
+<li>With an accessory on, affection drops more slowly: {acc_decay_own} points less per day with a collar, cage or coat, and {acc_decay_hat} with the hat.</li>
+<li>They are shown next to its name, also in the Square. When you take it off, it goes back to your pantry.</li></ul>
+<h2>Ping-pong</h2><ul>
+<li>Between two friend pets, with both owners online. One invites and the other has 5 minutes to accept.</li>
+<li>It is played in two halves of {pong_points} points: in the first one pet serves and in the second, the other. Whoever wins more halves wins the game; if each wins one, it is a draw.</li>
+<li>The first {pong_free_games} games of the day for each pair (draws do not count): each pet earns {pong_affection} affection and each player earns {pong_ratos} moments. Whoever wins the game gets {pong_win_affection} affection and {pong_win_ratos} moments more.</li>
+<li>You can keep playing as much as you like, and the loser can ask for a rematch, but from then on only each half won is rewarded: {pong_round_affection} affection and {pong_round_ratos} moments.</li>
+<li>If someone leaves the game for more than 10 seconds, they lose and whoever stays collects the base prize.</li></ul>
+<h2>🏥 Chip, vaccine and licence (the «Clinic» button of each pet)</h2><ul>
+<li>They are bought at the <b>Supermarket, 💊 Pharmacy aisle</b>, and applied from the pet's «Clinic» button.</li>
+<li><b>Chip</b> ({price_chip} moments, once in a lifetime): with a chip, the pet is never fully lost at the shelter; without one, it is lost after {shelter_lost_days} days.</li>
+<li><b>Vaccine</b> ({price_vaccine} moments): valid for the current life stage (baby, young, adult). When the stage changes, you must vaccinate again.</li>
+<li><b>Licence</b> ({price_license} moments, once in a lifetime): requires a chip and a valid vaccine. Without a licence on your pets, you cannot adopt more.</li></ul>
+<h2>🦠 Viruses and epidemics</h2><p>Every {outbreak_min_days} to {outbreak_max_days} days an outbreak arrives in the game. A <b>virus</b> infects half of the unvaccinated pets; an <b>epidemic</b>, all of them. Vaccinated pets are immune. A pet ill with a virus or epidemic that goes {outbreak_clinic_hours} hours without treatment is admitted to the clinic.</p>
+<h2>Clinic</h2><p>It does not come out on its own: you have to pay <b>{clinic_base} moments + {clinic_per_day} for each full day</b> inside. After {clinic_to_shelter_days} days it moves to the shelter.</p>
+<h2>Shelter</h2><p>It is recovered by paying <b>{shelter_base} moments + {shelter_per_day} for each full day</b>. After {shelter_lost_days} days it is lost forever.</p>
+<h2>Moments</h2><p>You start with {start_ratos}. When you adopt your first pet you collect a pay of {pay_weekly} moments, and another every 7 days. You can go down to −{overdraft} moments for essentials (treatment, clinic, shelter).</p>""",
+    },
+}
+
+
+def _values() -> dict:
+    p = pets
+    hours = lambda td: int(td.total_seconds() // 3600)  # noqa: E731
+    v = dict(p.CFG)
+    v.update(adult_days=p.ADULT_DAYS, ball_throws=p.BALL["throws"], late=hours(p.LATE), very_late=hours(p.VERY_LATE), neglect_ill=hours(p.NEGLECT_ILL), neglect_clinic=hours(p.NEGLECT_CLINIC),
+             invitation_hours=int(plaza.INVITATION_TTL.total_seconds() // 3600), outbreak_clinic_hours=hours(p.OUTBREAK_ILL_TO_CLINIC), clinic_to_shelter_days=p.CLINIC_TO_SHELTER.days,
+             shelter_lost_days=p.SHELTER_TO_LOST.days)
+    return v
+
+
+def render(lang: str) -> str:
+    t = TEXT.get(lang) or TEXT["es"]
+    lang = lang if lang in TEXT else "es"
+    values = _values()
+    values["targets"] = "".join(f"<li><b>{t['species'][k]}</b>: " + ", ".join(f"{t['needs'][n]} {v}" for n, v in needs.items()) + "</li>" for k, needs in pets.TARGETS.items())
+    langs = " ".join(f'<a href="/normas?lang={code}">{code.upper()}</a>' if code != lang else f"<b>{code.upper()}</b>" for code in TEXT)
+    head = HEAD.format(lang=lang, title=t["title"], back=t["back"], h1=t["h1"], langs=langs)
+    return head + t["body"].format(**values) + "\n</main></body></html>"

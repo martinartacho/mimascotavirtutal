@@ -23,6 +23,7 @@ import pets
 import notify
 import plaza
 import pong
+import rules
 import wardrobe
 import push
 import shop
@@ -42,55 +43,8 @@ def check_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(probe, digest)
 
 
-def rules_html() -> str:
-    h = lambda td: int(td.total_seconds() // 3600)  # noqa: E731
-    p = pets
-    targets = "".join(f"<li><b>{p.SPECIES[k].capitalize()}</b>: " + ", ".join(f"{n} {v}" for n, v in t.items()) + "</li>" for k, t in p.TARGETS.items())
-    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Normas · Mascotas 2</title><style>body{{font-family:system-ui,sans-serif;background:#f4f1ea;color:#1f2a24;margin:0;padding:12px}}
-main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:16px}}h1{{font-size:1.3rem}}h2{{font-size:1.05rem;margin-top:18px}}a{{color:#2e7d5b}}</style></head><body><main>
-<a href="/">← Volver al juego</a><h1>📜 Normas del juego</h1>
-<p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
-<h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
-<li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li><li>Para adoptar otra, tus mascotas deben tener la licencia.</li></ul>
-<h2>Necesidades (cada día)</h2><ul>{targets}</ul><p>El día cambia a las <b>00:00 (hora de Madrid)</b>, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de {p.CFG["action_pause_seconds"]} segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
-<h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
-<li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
-<li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): se compran aquí y se ponen en 🏘️ Lugares → 🎀 Accesorios.</li></ul>
-<p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez al día por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
-<h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:</p>
-<ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
-<h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>
-<li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
-<h2>💗 Cariño</h2><ul><li>Cada mascota tiene un cariño de 0 a 100. Baja unos {p.CFG["affection_decay"]} puntos al día ({p.CFG["affection_decay_company"]} si vive con otra mascota que le hace compañía).</li>
-<li>🤗 Las <b>caricias</b> son gratis y dan {p.CFG["affection_pet"]} puntos. 🎾 El <b>juego de la pelota</b> se juega con una pelota del Súper (pasillo 🧸 Juguetes) que da {p.CFG["ball_games"]} partidas: lanzas {p.BALL["throws"]} veces y, por cada una que la mascota recoge, ganas {p.CFG["affection_catch"]} puntos.</li>
-<li>Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.</li>
-<li>Con cariño a cero está <b>triste</b>: no da el rato del paseo.</li></ul>
-<h2>🏛️ Plaza y amistades</h2><ul><li>En la Plaza (menú ☰) aparecen las mascotas de otros jugadores que tienen <b>xip</b>, con el alias de su dueño. Sin xip, una mascota no hace vida social.</li>
-<li>La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los {int(plaza.INVITATION_TTL.total_seconds() // 3600)} horas.</li></ul>
-<h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.</li>
-<li><b>Virtual</b>, cuando quieras: cada mascota gana {p.CFG["meet_virtual_affection"]} de cariño y quien la propone, {p.CFG["meet_virtual_ratos"]} rato.</li>
-<li><b>En línea</b>, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana {p.CFG["meet_online_affection"]} de cariño y cada jugador, {p.CFG["meet_online_ratos"]} ratos.</li></ul>
-<h2>Accesorios</h2><ul>
-<li>Cada mascota puede llevar hasta 2 accesorios a la vez, y solo los de su especie: collar (gatos y perros), jaula (conejos), abrigo (perros) y sombrero (todas).</li>
-<li>Con un accesorio puesto, el cariño baja más despacio: {p.CFG["acc_decay_own"]} puntos menos al día con collar, jaula o abrigo, y {p.CFG["acc_decay_hat"]} con el sombrero.</li>
-<li>Se ven junto a su nombre, también en la Plaza. Al quitarlo vuelve a tu despensa.</li></ul>
-<h2>Ping-pong</h2><ul>
-<li>Entre dos mascotas amigas, con los dos dueños en línea. Uno invita y el otro tiene 5 minutos para aceptar.</li>
-<li>Se juega en dos tiempos de {p.CFG["pong_points"]} puntos: en el primero saca una mascota y en el segundo, la otra. Gana la partida quien gana más tiempos; si cada uno gana uno, es empate.</li>
-<li>Las primeras {p.CFG["pong_free_games"]} partidas del día de cada pareja (los empates no cuentan): cada mascota gana {p.CFG["pong_affection"]} de cariño y cada jugador, {p.CFG["pong_ratos"]} ratos. Quien gana la partida, {p.CFG["pong_win_affection"]} de cariño y {p.CFG["pong_win_ratos"]} ratos más.</li>
-<li>Se puede seguir jugando todo lo que se quiera, y el que pierde puede pedir la revancha, pero a partir de ahí solo se premia cada tiempo ganado: {p.CFG["pong_round_affection"]} de cariño y {p.CFG["pong_round_ratos"]} ratos.</li>
-<li>Si alguien deja la partida más de 10 segundos, pierde y quien se queda cobra el premio base.</li></ul>
-<h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
-<li>Se compran en el <b>Súper, pasillo 💊 Farmacia</b>, y se aplican desde el botón «Clínica» de la mascota.</li>
-<li><b>Xip</b> ({p.CFG["price_chip"]} ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los {p.SHELTER_TO_LOST.days} días.</li>
-<li><b>Vacuna</b> ({p.CFG["price_vaccine"]} ratos): vale para la etapa de vida actual (cría, joven, adulto). Al cambiar de etapa hay que vacunar otra vez.</li>
-<li><b>Licencia</b> ({p.CFG["price_license"]} ratos, una vez en la vida): exige xip y vacuna en vigor. Sin licencia en tus mascotas, no puedes adoptar más.</li></ul>
-<h2>🦠 Virus y epidemias</h2><p>Cada {p.CFG["outbreak_min_days"]} a {p.CFG["outbreak_max_days"]} días llega un brote al juego. Un <b>virus</b> contagia a la mitad de las mascotas sin vacuna; una <b>epidemia</b>, a todas. Las vacunadas son inmunes. Una mascota enferma de virus o epidemia que pasa {h(p.OUTBREAK_ILL_TO_CLINIC)} horas sin tratamiento ingresa en la clínica.</p>
-<h2>Clínica</h2><p>No sale sola: hay que pagar <b>{p.CFG["clinic_base"]} ratos + {p.CFG["clinic_per_day"]} por cada día entero</b> dentro. A los {p.CLINIC_TO_SHELTER.days} días pasa a la protectora.</p>
-<h2>Protectora</h2><p>Se recupera pagando <b>{p.CFG["shelter_base"]} ratos + {p.CFG["shelter_per_day"]} por cada día entero</b>. A los {p.SHELTER_TO_LOST.days} días se pierde para siempre.</p>
-<h2>Ratos</h2><p>Empiezas con {p.CFG["start_ratos"]}. Al adoptar tu primera mascota cobras una paga de {p.CFG["pay_weekly"]} ratos, y después otra cada 7 días. Puedes llegar a −{p.CFG["overdraft"]} ratos para lo esencial (tratamiento, clínica, protectora).</p>
-</main></body></html>"""
+def rules_html(lang: str = "es") -> str:
+    return rules.render(lang)
 
 
 class Credentials(BaseModel):
@@ -629,8 +583,9 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
             return state(s, user)
 
     @app.get("/normas")
-    def rules_page():
-        return HTMLResponse(rules_html())
+    def rules_page(request: Request):
+        lang = request.query_params.get("lang") or request.headers.get("accept-language", "es")[:2]
+        return HTMLResponse(rules_html(i18n.clean(lang)))
 
     @app.get("/")
     def index():
