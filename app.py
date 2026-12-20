@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 import db
+import i18n
 import pets
 import notify
 import plaza
@@ -166,6 +168,20 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         pets.load_settings(boot)
     app.add_middleware(SessionMiddleware, secret_key=secret or os.environ.get("MASCOTAS2_SECRET") or secrets.token_hex(24), max_age=60 * 60 * 24 * 30)
 
+    @app.middleware("http")
+    async def translate_json(request: Request, call_next):
+        response = await call_next(request)
+        lang = i18n.clean(request.headers.get("x-lang"))
+        path = request.url.path
+        if lang == "es" or not path.startswith("/api/") or path.endswith("/move") or "json" not in response.headers.get("content-type", ""):
+            return response
+        body = b"".join([chunk async for chunk in response.body_iterator])
+        out = Response(json.dumps(i18n.tr_json(json.loads(body), lang), ensure_ascii=False).encode(), status_code=response.status_code, media_type="application/json")
+        for k, v in response.raw_headers:
+            if k.lower() not in (b"content-length", b"content-type"):
+                out.raw_headers.append((k, v))
+        return out
+
     def session():
         with Session_() as s:
             yield s
@@ -181,6 +197,9 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         user = s.get(db.User, request.session.get("uid") or 0)
         if user is None:
             raise HTTPException(401, "entra con tu cuenta")
+        lang = request.headers.get("x-lang")
+        if lang in i18n.LANGS and user.lang != lang:
+            user.lang = lang
         return user
 
     def pet_of(request: Request, s: Session, pet_id: int) -> tuple[db.User, db.Pet]:
