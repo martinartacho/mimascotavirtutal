@@ -45,6 +45,10 @@
   .chip.rel-friend { border-color:#2e7d5b; background:#e1f3e7; } .chip.rel-known { border-color:#5b8fd6; border-style:dashed; background:#eaf1fb; }
   .legend { font-size:.85rem; opacity:.8; margin:4px 0; } .legend i { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin:0 3px 0 8px; border:3px solid; }
   .plazaDetail { border-top:1px solid #eee; padding-top:10px; margin-top:6px; }
+  #topbar { position:sticky; top:0; z-index:20; background:var(--bg); margin:0 -12px 6px; padding:6px 12px 0; }
+  .fold { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; }
+  .fold .chev { transition:transform .15s; }
+  .card.shut > :not(.fold) { display:none; } .card.shut .fold { margin:0; } .card.shut .fold .chev { transform:rotate(-90deg); }
   .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
 </style>
 </head>
@@ -57,7 +61,7 @@
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
-  <div class="row" style="margin-bottom:6px">
+  <div id="topbar"><div class="row" style="margin-bottom:6px">
     <h1 style="margin:4px 0">🐾 Mascotas 2</h1>
     <div style="position:relative;display:flex;gap:6px;align-items:center">
       <button class="alt" id="bellBtn" aria-label="Avisos" style="font-size:1.3rem;padding:4px 10px;position:relative" hidden>🔔<span id="bellBadge" hidden style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:.7rem;padding:1px 6px;font-weight:700"></span></button>
@@ -66,7 +70,7 @@
       <div id="menu" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:6px;min-width:220px;z-index:5"></div>
     </div>
   </div>
-  <div id="msg"></div>
+  <div id="msg"></div></div>
 
   <div class="card" id="auth" hidden>
     <div id="devBox" hidden style="margin-bottom:10px"><button id="devLogin">🧪 Entrar como prueba</button></div>
@@ -84,7 +88,7 @@
     <div id="outbreak" class="banner" hidden></div>
     <div id="petTabs"></div>
     <div id="pets"></div>
-    <div class="card" id="plazaCard" hidden><h2>🏛️ Plaza</h2><div id="plazaBody"></div></div>
+    <div class="card" id="plazaCard" hidden><h2 class="fold" data-fold="plaza"><span id="plazaTitle">🏛️ Plaza</span><span class="chev">▾</span></h2><div id="plazaBody"></div></div>
     <dialog id="adoptDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px">
       <h2>Adoptar</h2>
       <div class="meta" id="adoptWait" hidden></div>
@@ -104,7 +108,7 @@
     </dialog>
 
     <div class="card" id="dev" hidden>
-      <h2>🧪 Pruebas</h2>
+      <h2 class="fold" data-fold="dev"><span>🧪 Pruebas</span><span class="chev">▾</span></h2>
       <div class="meta">Reloj adelantado: <b id="offset">0</b> h. ⚠️ El reloj es de <b>todos</b> los jugadores y no se puede atrasar. Después de avanzar, recarga la otra cuenta.</div>
       <div class="row" style="flex-wrap:wrap;justify-content:flex-start">
         <button class="alt" data-adv="1">+1 h</button><button class="alt" data-adv="12">+12 h</button><button class="alt" data-adv="24">+1 día</button>
@@ -335,7 +339,17 @@ async function openBell() {
 }
 let plazaData = null, plazaSel = null, plazaFor = null;
 const STAGE = { cria: 'cría', joven: 'joven', adulto: 'adulto' };
+function applyFold() {
+  const open = localStorage.getItem('fold') || '';
+  $('plazaCard').classList.toggle('shut', open !== 'plaza');
+  $('dev').classList.toggle('shut', open !== 'dev');
+}
+function plazaTitle(d) {
+  const n = d ? d.friends.length : 0, r = d ? d.received.length : 0;
+  $('plazaTitle').textContent = `🏛️ Plaza${d ? ` · ${n} ${n === 1 ? 'amiga' : 'amigas'}` : ''}${r ? ` · 📨 ${r}` : ''}`;
+}
 async function refreshPlaza() {
+  applyFold();
   const cur = lastState && lastState.pets.find(p => p.id === selectedPet);
   $('plazaCard').hidden = !cur;
   if (!cur) return;
@@ -351,6 +365,7 @@ function plazaTile(e) {
 }
 function drawPlaza() {
   const d = plazaData; if (!d) return;
+  plazaTitle(d);
   const all = [...d.friends, ...d.plaza];
   const recv = d.received.map(r => `<div class="banner info"><b>${ICON[r.from.species]} ${esc(r.from.name)}</b> (de ${esc(r.from.owner)}) quiere ser amiga de ${esc(r.to_pet.name)}. <button data-inv="${r.id}" data-ans="accept">Aceptar</button> <button class="alt" data-inv="${r.id}" data-ans="decline">No</button></div>`).join('');
   const o = all.find(x => x.id === plazaSel);
@@ -493,6 +508,8 @@ $('pongAgain').onclick = async () => {
 setInterval(() => { if (Date.now() < pongWaitUntil && !$('game').hidden && !document.hidden && !$('pongDlg').open) load(); }, 2000);
 $('ballClose').onclick = () => $('ballDlg').close();
 document.addEventListener('click', async e => {
+  const fd = e.target.closest('[data-fold]');
+  if (fd) { const k = fd.dataset.fold; localStorage.setItem('fold', (localStorage.getItem('fold') || '') === k ? '' : k); applyFold(); if (k === 'plaza') drawPlaza(); return; }
   const pz = e.target.closest('[data-pz]');
   if (pz) { plazaSel = Number(pz.dataset.pz) === plazaSel ? null : Number(pz.dataset.pz); return drawPlaza(); }
   if (e.target.closest('#bellBtn')) return openBell();
