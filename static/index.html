@@ -53,6 +53,7 @@
 <dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
+<dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
@@ -79,6 +80,7 @@
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="alt" id="shopBtn">🛒 Súper</button><button class="alt" id="pantryBtn">🥫 Despensa</button></div>
     <div id="meetInv"></div>
+    <div id="pongInv"></div>
     <div id="outbreak" class="banner" hidden></div>
     <div id="petTabs"></div>
     <div id="pets"></div>
@@ -227,6 +229,8 @@ function render(s) {
   $('pantryBtn').textContent = `🥫 Despensa ${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}`;
   drawBell(s);
   $('meetInv').innerHTML = (s.meet_invites || []).map(m => `<div class="banner info">🟢 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a una quedada en línea con ${esc(m.to_pet.name)}. <button data-meeting="${m.id}" data-ans="accept">Aceptar</button> <button class="alt" data-meeting="${m.id}" data-ans="decline">No</button></div>`).join('');
+  $('pongInv').innerHTML = (s.pong_invites || []).map(m => `<div class="banner info">🏓 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a jugar al ping-pong con ${esc(m.to_pet.name)}. <button data-pongans="accept" data-gid="${m.id}">Jugar</button> <button class="alt" data-pongans="decline" data-gid="${m.id}">No</button></div>`).join('');
+  if (s.pong_game && !$('pongDlg').open && pongSeen !== s.pong_game) openPong(s.pong_game);
   $('outbreak').hidden = !s.outbreak;
   if (s.outbreak) $('outbreak').textContent = `🦠 Ha llegado ${s.outbreak.name}. Las mascotas sin vacuna pueden enfermar.`;
   const live = s.pets.filter(p => p.state !== 'lost' || true);
@@ -355,7 +359,7 @@ function drawPlaza() {
     const btn = !d.pet.social ? '' : o.relation === 'friends' ? `<button class="alt" data-punfriend="${o.id}">Quitar amistad</button>`
       : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
       : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
-    const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`]].map(([k, t, g]) => `<div style="margin:6px 0"><button ${o.meet[k] ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${o.meet[k] ? esc(o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
+    const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`], ['pong', '🏓 Ping-pong en directo', 'dos tiempos · cariño y ratos']].map(([k, t, g]) => `<div style="margin:6px 0"><button ${(k === 'pong' ? o.pong : o.meet[k]) ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${(k === 'pong' ? o.pong : o.meet[k]) ? esc(k === 'pong' ? o.pong : o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
     detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${o.mood}</div><div class="meta">${STAGE[o.stage]} · ${o.sex === 'f' ? 'hembra' : 'macho'} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
   }
   $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
@@ -419,6 +423,74 @@ function playBall(pet, cfg) {
   }
   requestAnimationFrame(frame);
 }
+let pongTok = 0, pongSeen = null, pongWaitUntil = 0, pg = null, pongX = 0.5, pongRun = false, pongRaf = 0;
+function pongHandle(v) {
+  const prev = pg && pg.v;
+  pg = { v, at: performance.now(), prev: prev && prev.status === 'playing' ? prev : null };
+}
+async function pongLoop(id) {
+  const tok = ++pongTok;
+  while (tok === pongTok && pongRun && $('pongDlg').open) {
+    try { pongHandle(await api(`/pong/${id}/move`, 'POST', { x: pongX })); } catch (e) { if (e.auth) { pongRun = false; show(null); return; } $('pongMsg').textContent = e.message; }
+    if (pg && pg.v.status === 'done') { pongRun = false; pongFinish(); return; }
+    await new Promise(r => setTimeout(r, 90));
+  }
+}
+function pongFinish() {
+  const v = pg.v, r = v.result;
+  const text = r.winner === 'none' ? 'La partida se ha cerrado: nadie jugaba.' : r.winner === 'draw' ? `🤝 Empate (${v.rounds.me}-${v.rounds.opp}).` : r.winner === 'me' ? `🏆 ¡Has ganado ${v.rounds.me}-${v.rounds.opp}!` : `😅 Has perdido ${v.rounds.me}-${v.rounds.opp}.`;
+  const walk = r.walkover ? (r.winner === 'me' ? ' Se fue de la partida.' : ' Dejaste la partida.') : '';
+  $('pongMsg').innerHTML = `<b>${text}</b>${walk}<br>${r.gain || r.ratos ? `💗 +${r.gain} cariño · +${r.ratos} ratos` : 'Sin premio esta vez.'}${r.counted ? '' : ' (no cuenta entre las partidas del día)'}`;
+  $('pongAgain').hidden = false;
+  $('pongAgain').textContent = r.winner === 'me' ? '🔁 Otra partida' : '🔁 Pedir revancha';
+  pongDraw();
+  load();
+}
+function pongEndLines(v) {
+  const r = v.result;
+  const title = r.winner === 'none' ? 'Partida cerrada' : r.winner === 'draw' ? '🤝 Empate' : r.winner === 'me' ? '🏆 ¡Has ganado!' : '😅 Has perdido';
+  return ['Fin de la partida', title, `Tiempos ${v.rounds.me} - ${v.rounds.opp}`, r.gain || r.ratos ? `💗 +${r.gain} · +${r.ratos} ratos` : 'Sin premio'];
+}
+function pongDraw() {
+  const c = $('pongCv'), x = c.getContext('2d'), W = c.width, H = c.height;
+  x.clearRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(255,255,255,.5)'; x.lineWidth = 2; x.setLineDash([8, 8]); x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke(); x.setLineDash([]);
+  if (!pg) return;
+  const v = pg.v, dt = v.status === 'playing' && v.freeze <= 0 ? Math.min(0.3, (performance.now() - pg.at) / 1000) : 0;
+  let bx = v.ball.x + v.v.x * dt, by = v.ball.y + v.v.y * dt;
+  if (bx < 0) bx = -bx; if (bx > 1) bx = 2 - bx;
+  by = Math.max(0, Math.min(1, by));
+  const pw = v.half * 2 * W, ph = 9;
+  x.fillStyle = '#ffd966'; x.fillRect(v.pad.opp * W - pw / 2, 2, pw, ph);
+  x.fillStyle = '#fff'; x.fillRect(v.pad.me * W - pw / 2, H - ph - 2, pw, ph);
+  x.beginPath(); x.arc(bx * W, by * H, v.r * W, 0, 7); x.fillStyle = '#fff'; x.fill();
+  const lines = v.status === 'done' ? pongEndLines(v) : v.freeze > 0 && v.points.me === 0 && v.points.opp === 0 ? (v.round === 2 ? [`Fin del tiempo 1`, v.rounds.me ? '🏆 Es para ti' : `Es para ${v.opp}`, `Tiempo 2: saca ${v.serving ? v.me : v.opp}`] : ['🏓 Tiempo 1', `Saca ${v.serving ? v.me : v.opp}`]) : null;
+  if (lines) {
+    x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(0, H / 2 - 20 - lines.length * 17, W, 40 + lines.length * 34);
+    x.fillStyle = '#fff'; x.textAlign = 'center';
+    lines.forEach((t, i) => { x.font = i === 0 ? 'bold 24px system-ui' : '17px system-ui'; x.fillText(t, W / 2, H / 2 - (lines.length - 1) * 17 + i * 34 + 6); });
+  }
+  $('pongHead').textContent = `🏓 Tiempo ${v.round}/2`;
+  $('pongSub').textContent = `${v.me} ${v.points.me} - ${v.points.opp} ${v.opp} · tiempos ${v.rounds.me}-${v.rounds.opp} · a ${v.target}`;
+  if (v.status === 'playing') $('pongMsg').textContent = v.freeze > 0 ? (v.serving ? `¡Saca ${v.me}! Prepárate…` : `Saca ${v.opp}…`) : 'Mueve el dedo (o el ratón) a izquierda y derecha.';
+}
+function pongFrame() { if ($('pongDlg').open) { pongDraw(); pongRaf = requestAnimationFrame(pongFrame); } }
+function openPong(id) {
+  pongSeen = id; pg = null; pongRun = true; pongX = 0.5;
+  $('pongAgain').hidden = true; $('pongMsg').textContent = 'Preparando la partida…';
+  if (!$('pongDlg').open) $('pongDlg').showModal();
+  pongLoop(id); cancelAnimationFrame(pongRaf); pongFrame();
+}
+$('pongCv').addEventListener('pointermove', e => { const r = e.currentTarget.getBoundingClientRect(); pongX = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); });
+$('pongCv').addEventListener('pointerdown', e => { const r = e.currentTarget.getBoundingClientRect(); pongX = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); });
+$('pongClose').onclick = () => { if (pongRun && !confirm('Si sales ahora pierdes la partida. ¿Salir?')) return; pongRun = false; $('pongDlg').close(); load(); };
+$('pongDlg').addEventListener('cancel', e => { if (pongRun) e.preventDefault(); });
+$('pongAgain').onclick = async () => {
+  const v = pg.v;
+  const r = await go(() => api(`/pets/${v.me_id}/pong`, 'POST', { to: v.opp_id }));
+  if (r) { $('pongDlg').close(); say('📨 Invitación enviada: en cuanto acepte, empieza la partida.'); pongWaitUntil = Date.now() + 5 * 60 * 1000; show(r); }
+};
+setInterval(() => { if (Date.now() < pongWaitUntil && !$('game').hidden && !document.hidden && !$('pongDlg').open) load(); }, 2000);
 $('ballClose').onclick = () => $('ballDlg').close();
 document.addEventListener('click', async e => {
   const pz = e.target.closest('[data-pz]');
@@ -428,7 +500,18 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#menuPush')) return togglePush();
   if (e.target.closest('#menuSound')) { localStorage.setItem('sound', soundOn() ? '0' : '1'); if (soundOn()) beep(); renderMenu(); return; }
   if (!e.target.closest('#bellPanel')) $('bellPanel').hidden = true;
+  const pgBtn = e.target.closest('[data-pongans]');
+  if (pgBtn) {
+    const r = await go(() => api(`/pong/${pgBtn.dataset.gid}/${pgBtn.dataset.pongans}`, 'POST'));
+    if (r) { if (pgBtn.dataset.pongans === 'accept') openPong(r.id); else say('Invitación rechazada.'); show(r); }
+    return;
+  }
   const mt = e.target.closest('[data-meet]');
+  if (mt && mt.dataset.meet === 'pong') {
+    const r = await go(() => api(`/pets/${selectedPet}/pong`, 'POST', { to: Number(mt.dataset.to) }));
+    if (r) { say('📨 Invitación enviada: tiene 5 minutos para aceptar. Cuando acepte, empieza la partida.'); pongWaitUntil = Date.now() + 5 * 60 * 1000; show(r); }
+    return;
+  }
   if (mt) {
     const r = await go(() => api(`/pets/${selectedPet}/meet/${mt.dataset.meet}`, 'POST', { to: Number(mt.dataset.to) }));
     if (r) { say(mt.dataset.meet === 'online' ? '📨 Invitación enviada: tiene 5 minutos para aceptar.' : `☕ ¡Quedada hecha! Cariño +${r.gain}, ratos +${r.earned}.`); show(r); }

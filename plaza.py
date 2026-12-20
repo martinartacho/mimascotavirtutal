@@ -167,6 +167,8 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
             entry = _entry(s, fp, s.get(db.User, fp.user_id).alias, now, "friends", rel.get(fid, ("", None))[1])
             entry["online"] = owner_online(s, fp.user_id, now)
             entry["meet"] = {k: meet_blocker(s, pet, fp, k, now) for k in ("virtual", "online")}
+            import pong
+            entry["pong"] = pong.blocker(s, pet, fp, now, pong.clock(), fp.user_id)
             friends.append(entry)
     received = []
     for inv in pending_received(s, user.id, now):
