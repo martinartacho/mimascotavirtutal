@@ -1,3 +1,5 @@
+import os
+import re
 import secrets
 import time
 import unittest
@@ -11,6 +13,7 @@ import db
 import pets
 from app import create_app
 
+os.environ["MASCOTAS2_REQUIRE_VERIFY"] = "0"
 TEST_URL = "mysql+pymysql://root@127.0.0.1:3306/mascotas2_testing"
 PW = secrets.token_urlsafe(16)
 
@@ -1184,3 +1187,160 @@ class I18nTest(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def leaver_delete(client, case):
+    name = client.get("/api/state").json()["pets"][0]["name"]
+    assert client.post("/api/account/delete", json={"confirm": name.lower()}).status_code == 200
+    token = re.search(r"#delete=([\w-]+)", case.sent[-1][2]).group(1)
+    return client.post("/api/account/delete/confirm", json={"token": token})
+
+
+class VerifyResetTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        self.c = TestClient(create_app(self.engine, secret="v" * 32, mailer=lambda to, subject, body: self.sent.append((to, subject, body)), require_verify=True))
+        with self.engine.begin() as conn:
+            conn.execute(text("DELETE FROM auth_tokens"))
+
+    def token(self, n=-1):
+        return re.search(r"#(?:verify|reset|delete)=([\w-]+)", self.sent[n][2]).group(1)
+
+    def test_register_sends_mail_and_blocks_play_until_verified(self):
+        self.assertEqual(self.c.post("/api/register", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"}, headers={"x-lang": "ca"}).status_code, 201)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.sent[0][0], "nuevo@example.com")
+        self.assertIn("Confirma el teu correu", self.sent[0][1])
+        self.assertTrue(self.c.get("/api/state").json()["unverified"])
+        self.assertEqual(self.c.post("/api/pay").status_code, 403)
+        self.assertEqual(self.c.post("/api/verify", json={"token": "nope"}).status_code, 400)
+        self.assertEqual(self.c.post("/api/verify", json={"token": self.token()}).status_code, 200)
+        self.assertNotIn("unverified", self.c.get("/api/state").json())
+        self.assertEqual(self.c.post("/api/verify", json={"token": self.token()}).status_code, 400)
+
+    def test_resend_is_throttled_and_old_link_dies_with_use(self):
+        self.c.post("/api/register", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"})
+        self.assertEqual(self.c.post("/api/resend-verification").status_code, 429)
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE auth_tokens SET created_at = created_at - INTERVAL 5 MINUTE"))
+        self.assertEqual(self.c.post("/api/resend-verification").status_code, 200)
+        self.assertEqual(len(self.sent), 2)
+
+    def test_expired_verify_link_is_rejected(self):
+        self.c.post("/api/register", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"})
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE auth_tokens SET expires_at = expires_at - INTERVAL 2 DAY"))
+        self.assertEqual(self.c.post("/api/verify", json={"token": self.token()}).status_code, 400)
+
+    def test_forgot_reset_flow(self):
+        new_pw = secrets.token_urlsafe(16)
+        self.assertEqual(self.c.post("/api/forgot", json={"email": "nadie@example.com"}).json(), {"ok": True})
+        self.assertEqual(self.sent, [])
+        self.assertEqual(self.c.post("/api/forgot", json={"email": "ANA@example.com"}, headers={"x-lang": "en"}).json(), {"ok": True})
+        self.assertEqual(len(self.sent), 1)
+        self.assertIn("Recover your password", self.sent[0][1])
+        self.assertEqual(self.c.post("/api/reset", json={"token": self.token(), "password": "corta"}).status_code, 422)
+        self.assertEqual(self.c.post("/api/reset", json={"token": self.token(), "password": new_pw}).status_code, 200)
+        self.assertEqual(self.c.post("/api/reset", json={"token": self.token(), "password": new_pw}).status_code, 400)
+        self.assertEqual(self.c.post("/api/login", json={"email": "ana@example.com", "password": PW, "alias": ""}).status_code, 401)
+        self.assertEqual(self.c.post("/api/login", json={"email": "ana@example.com", "password": new_pw, "alias": ""}).status_code, 200)
+
+    def test_reset_also_verifies_and_forgot_is_throttled(self):
+        self.c.post("/api/register", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"})
+        self.c.post("/api/forgot", json={"email": "nuevo@example.com"})
+        self.assertEqual(len(self.sent), 2)
+        self.c.post("/api/forgot", json={"email": "nuevo@example.com"})
+        self.assertEqual(len(self.sent), 2)
+        self.c.post("/api/reset", json={"token": self.token(), "password": secrets.token_urlsafe(12)})
+        with self.engine.connect() as conn:
+            self.assertIsNotNone(conn.execute(text("SELECT email_verified_at FROM users WHERE email = 'nuevo@example.com'")).scalar())
+
+    def test_delete_account_needs_typed_confirmation_then_mail_link(self):
+        self.c.post("/api/register", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"})
+        self.c.post("/api/verify", json={"token": self.token()})
+        self.assertEqual(self.c.post("/api/account/delete", json={"confirm": "12a4"}).status_code, 422)
+        self.assertEqual(self.c.post("/api/account/delete", json={"confirm": "1234"}).status_code, 200)
+        self.assertIn("borrar tu cuenta", self.sent[-1][1])
+        self.assertEqual(self.c.get("/api/state").status_code, 200)
+        self.assertEqual(self.c.post("/api/account/delete", json={"confirm": "1234"}).status_code, 429)
+        self.assertEqual(self.c.post("/api/account/delete/confirm", json={"token": "nope"}).status_code, 400)
+        self.assertEqual(self.c.post("/api/account/delete/confirm", json={"token": self.token()}).status_code, 200)
+        self.assertEqual(self.c.get("/api/state").status_code, 401)
+        with self.engine.connect() as conn:
+            self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM users WHERE email = 'nuevo@example.com'")).scalar(), 0)
+            self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM auth_tokens")).scalar(), 0)
+
+    def test_delete_with_pets_needs_a_pet_name(self):
+        self.c.post("/api/register", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"})
+        self.c.post("/api/verify", json={"token": self.token()})
+        self.c.post("/api/pets", json={"name": "Nube", "species": "cat", "sex": "f", "age": "adulto"})
+        self.assertEqual(self.c.post("/api/account/delete", json={"confirm": "1234"}).status_code, 422)
+        self.assertEqual(self.c.post("/api/account/delete", json={"confirm": "otra"}).status_code, 422)
+        self.assertEqual(self.c.post("/api/account/delete", json={"confirm": " nube "}).status_code, 200)
+
+    def test_delete_link_expires_and_verify_link_cannot_delete(self):
+        self.c.post("/api/register", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"})
+        verify_token = self.token()
+        self.assertEqual(self.c.post("/api/account/delete/confirm", json={"token": verify_token}).status_code, 400)
+        self.c.post("/api/verify", json={"token": verify_token})
+        self.c.post("/api/account/delete", json={"confirm": "1234"})
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE auth_tokens SET expires_at = expires_at - INTERVAL 2 DAY"))
+        self.assertEqual(self.c.post("/api/account/delete/confirm", json={"token": self.token()}).status_code, 400)
+
+    def test_admin_cannot_delete_account(self):
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE users SET is_admin = 1 WHERE email = 'ana@example.com'"))
+        a = TestClient(create_app(self.engine, secret="a" * 32, require_verify=False))
+        a.post("/api/login", json={"email": "ana@example.com", "password": PW, "alias": ""})
+        self.assertEqual(a.post("/api/account/delete", json={"confirm": "1234"}).status_code, 403)
+
+    def test_leaving_sends_pets_to_shelter_and_others_can_adopt(self):
+        leaver = TestClient(create_app(self.engine, secret="l" * 32, require_verify=False, mailer=lambda to, subject, body: self.sent.append((to, subject, body))))
+        leaver.post("/api/register", json={"email": "sale@example.com", "password": PW, "alias": "sale"})
+        self.assertEqual(leaver.post("/api/pets", json={"name": "Nube", "species": "cat", "sex": "f", "age": "adulto"}).status_code, 201)
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE pets SET chip_at = NOW(), accessories = 'collar' WHERE name = 'Nube'"))
+        self.assertEqual(self.c.get("/api/shelter").status_code, 401)
+        self.assertEqual(leaver_delete(leaver, self).status_code, 200)
+        with self.engine.connect() as conn:
+            self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM users WHERE email = 'sale@example.com'")).scalar(), 0)
+            row = conn.execute(text("SELECT p.name, p.accessories, p.state, u.is_system, u.email FROM pets p JOIN users u ON u.id = p.user_id WHERE p.name = 'Nube'")).first()
+        self.assertEqual((row[0], row[1], row[2], row[3]), ("Nube", None, "ok", 1))
+        self.assertNotIn("sale", row[4])
+        ana = TestClient(create_app(self.engine, secret="x" * 32, require_verify=False))
+        ana.post("/api/login", json={"email": "ana@example.com", "password": PW, "alias": ""})
+        listed = ana.get("/api/shelter").json()["pets"]
+        self.assertEqual([p["name"] for p in listed], ["Nube"])
+        self.assertEqual(ana.post("/api/shelter/9999/adopt", json={}).status_code, 404)
+        r = ana.post(f"/api/shelter/{listed[0]['id']}/adopt", json={"name": "Copo"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([p["name"] for p in r.json()["pets"]], ["Copo"])
+        self.assertEqual(ana.get("/api/shelter").json()["pets"], [])
+        self.assertEqual(ana.post(f"/api/shelter/{listed[0]['id']}/adopt", json={}).status_code, 404)
+
+    def test_shelter_adoption_respects_limits_and_plaza_hides_shelter(self):
+        self.client.post("/api/pets", json={"name": "Joven", "species": "dog", "sex": "m", "age": "joven"})
+        leaver = TestClient(create_app(self.engine, secret="l" * 32, require_verify=False, mailer=lambda to, subject, body: self.sent.append((to, subject, body))))
+        leaver.post("/api/register", json={"email": "sale@example.com", "password": PW, "alias": "sale"})
+        leaver.post("/api/pets", json={"name": "Nube", "species": "cat", "sex": "f", "age": "adulto"})
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE pets SET chip_at = NOW() WHERE name = 'Nube'"))
+        leaver_delete(leaver, self)
+        pid = self.client.get("/api/shelter").json()["pets"][0]["id"]
+        self.assertEqual(self.client.post(f"/api/shelter/{pid}/adopt", json={}).status_code, 409)
+        mine = self.client.get("/api/state").json()["pets"][0]["id"]
+        self.assertEqual([e["name"] for e in self.client.get(f"/api/pets/{mine}/plaza").json()["plaza"]], [])
+
+
+class VersionTest(Base):
+    def test_page_carries_version_and_is_not_cached(self):
+        import re as _re
+        r = self.client.get("/")
+        self.assertEqual(r.headers["cache-control"], "no-store")
+        build = self.client.get("/api/version").json()["version"]
+        self.assertTrue(_re.fullmatch(r"\d{4}\.\d{2}\.\d{2}-\d{4}", build))
+        self.assertIn(f"const BUILD = '{build}'", r.text)
+        self.assertEqual(self.client.get("/api/state").json()["version"], build)
+        self.assertEqual(self.client.get("/static/i18n.js").headers["cache-control"], "no-cache")

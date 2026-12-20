@@ -12,6 +12,10 @@ from typing import Any
 LANGS = ("es", "ca", "en")
 
 ENTRIES: list[tuple[str, str, str]] = [
+    ("lo que has escrito no coincide", "el que has escrit no coincideix", "what you typed does not match"),
+    ("esa mascota ya no está en la protectora", "aquesta mascota ja no és a la protectora", "that pet is no longer at the shelter"), ("elige un nombre de 1 a 20 letras", "tria un nom d'1 a 20 lletres", "choose a name of 1 to 20 letters"), ("Llegó a la protectora: su cuidador se fue del juego.", "Va arribar a la protectora: el seu cuidador va marxar del joc.", "Arrived at the shelter: its keeper left the game."), ("Adoptada de la protectora.", "Adoptada de la protectora.", "Adopted from the shelter."),
+    ("la cuenta de administración no se puede borrar", "el compte d'administració no es pot esborrar", "the administration account cannot be deleted"), ("contraseña incorrecta", "contrasenya incorrecta", "wrong password"),
+    ("verifica tu correo para jugar", "verifica el teu correu per jugar", "verify your email to play"), ("el enlace no es válido o ha caducado", "l'enllaç no és vàlid o ha caducat", "the link is not valid or has expired"), ("espera un minuto antes de pedir otro correo", "espera un minut abans de demanar un altre correu", "wait a minute before asking for another email"), ("la contraseña necesita 8 o más caracteres", "la contrasenya necessita 8 o més caràcters", "the password needs 8 or more characters"),
     # --- palabras sueltas que entran como {s} ---
     ("=un virus", "un virus", "a virus"), ("=una epidemia", "una epidèmia", "an epidemic"),
     ("=empacho", "indigestió", "indigestion"), ("=hinchazón", "inflor", "bloating"), ("=irritación", "irritació", "irritation"), ("=sobreesfuerzo", "sobreesforç", "overexertion"),

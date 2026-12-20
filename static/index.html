@@ -69,9 +69,11 @@
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
 <dialog id="accDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2 id="accTitle">🎀 Accesorios</h2><div id="accBody"></div><div style="margin-top:10px"><button class="alt" id="accClose">Cerrar</button></div></dialog>
+<dialog id="shelterDlg" style="border:0;border-radius:14px;max-width:460px;width:94%;padding:14px"><h2>🏠 Protectora</h2><div class="meta">Mascotas cuyo cuidador se fue del juego. Aquí las cuidamos hasta que alguien las adopte.</div><div id="shelterBody"></div><div style="margin-top:10px"><button class="alt" id="shelterClose">Cerrar</button></div></dialog>
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
+  <div id="updateBar" hidden style="background:#fff3cd;padding:8px 12px;text-align:center;border-radius:10px;margin-bottom:8px">🔄 Hay una versión nueva del juego. <button id="updateBtn" style="margin-left:6px">Actualizar</button></div>
   <div id="topbar"><div class="row" style="margin-bottom:6px">
     <h1 style="margin:4px 0">🐾 Mascotas 2</h1>
     <div style="position:relative;display:flex;gap:6px;align-items:center">
@@ -89,6 +91,25 @@
     <input id="password" type="password" placeholder="Contraseña (mín. 8)" autocomplete="current-password">
     <input id="alias" placeholder="Alias (solo para crear cuenta)" maxlength="20">
     <div class="row"><button id="loginBtn">Entrar</button><button class="alt" id="registerBtn">Crear cuenta</button></div>
+    <div class="meta" style="margin-top:8px"><a href="#" id="forgotLink">¿Has olvidado la contraseña?</a></div>
+  </div>
+
+  <div class="card" id="verifyCard" hidden>
+    <b>📧 Revisa tu correo</b>
+    <p>Te hemos enviado un enlace de confirmación. Ábrelo para activar tu cuenta. Mira también en spam.</p><p><b id="verifyEmail"></b></p>
+    <div class="row"><button id="verifyDone">Ya lo he confirmado</button><button class="alt" id="verifyResend">Reenviar correo</button><button class="alt" id="verifyLogout">Salir</button></div>
+  </div>
+
+  <div class="card" id="deleteCard" hidden>
+    <b>🗑️ Borrar mi cuenta</b>
+    <p>Vas a borrar tu cuenta. Tus mascotas pasarán a la protectora para que otros jugadores las adopten. No se puede deshacer.</p>
+    <div class="row"><button id="deleteYes" style="background:#c0392b">Sí, borrar mi cuenta</button><button class="alt" id="deleteNo">No, cancelar</button></div>
+  </div>
+
+  <div class="card" id="resetCard" hidden>
+    <b>🔑 Nueva contraseña</b>
+    <input id="newPassword" type="password" placeholder="Contraseña nueva (mín. 8)" autocomplete="new-password">
+    <div class="row"><button id="resetBtn">Guardar contraseña</button></div>
   </div>
 
   <div id="game" hidden>
@@ -104,6 +125,7 @@
         <button class="alt" id="shopBtn"><i>🛒</i>Súper</button>
         <button class="alt" id="pantryBtn"><i>🥫</i>Despensa</button>
         <button class="alt" id="accBtn" disabled><i>🎀</i>Accesorios</button>
+        <button class="alt" id="shelterBtn"><i>🏠</i>Protectora</button>
         <button class="alt" disabled><i>✂️</i>Peluquería<small>pronto</small></button>
         <button class="alt" disabled><i>🎓</i>Escuela<small>pronto</small></button>
       </div></div>
@@ -139,6 +161,7 @@
 </main>
 <script src="/static/i18n.js"></script>
 <script>
+const BUILD = '__BUILD__';
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON = { cat: '🐱', dog: '🐶', rabbit: '🐰' };
@@ -223,9 +246,11 @@ function renderMenu() {
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
-  items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
+  if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
+  if (lastState && !lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="delAccount">🗑️ Borrar mi cuenta</button>');
+  items.push(`<div style="padding:6px 12px;font-size:.75rem;color:#999" data-i18n-skip>Mascotas 2 · v${BUILD}</div>`);
   $('menu').innerHTML = items.join('');
 }
 let busyTimer = null;
@@ -274,11 +299,13 @@ function render(s) {
   $('adoptWait').textContent = s.adoption.reason;
 }
 function show(s) {
-  $('auth').hidden = !!s; $('game').hidden = !s; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
+  $('verifyCard').hidden = !(s && s.unverified); if (s && s.unverified) $('verifyEmail').textContent = s.email;
+  $('auth').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
   if (s) { render(s); $('dev').hidden = !(dev || s.tester); $('reset').hidden = !dev; if (s.tester) $('offset').textContent = s.clock_offset_h; }
   if (s && !pushTried) { pushTried = true; refreshPushStatus().then(() => renderMenu()); }
 }
-async function load() { const s = await go(() => api('/state')); if (s) show(s); }
+async function load() { const s = await go(() => api('/state')); if (s) { show(s); if (s.version && s.version !== BUILD && BUILD[0] !== '_') $('updateBar').hidden = false; } }
+$('updateBtn').onclick = () => location.reload();
 async function loadDev() {
   const d = await api('/dev').catch(() => null);
   dev = !!d; $('devBox').hidden = !dev;
@@ -630,6 +657,15 @@ document.addEventListener('click', async e => {
   }
   const od = e.target.closest('[data-open-diary]');
   if (od) return openDiary(od.dataset.openDiary, od.dataset.name);
+  if (e.target.closest('#delAccount')) {
+    $('menu').hidden = true;
+    const names = (lastState ? lastState.pets : []).filter(p => p.state !== 'lost').map(p => p.name), code = String(1000 + Math.floor(Math.random() * 9000));
+    const typed = prompt(tx('Vas a borrar tu cuenta. Tus mascotas pasarán a la protectora. Para continuar, escribe') + (names.length ? ' ' + tx('el nombre de una de tus mascotas:') : ' ' + tx('estos 4 dígitos:') + ' ' + code));
+    if (typed === null) return;
+    if (!names.length && typed.trim() !== code) return say('Los dígitos no coinciden.', true);
+    if (await go(() => api('/account/delete', 'POST', { confirm: typed }))) say('📧 Te hemos enviado un correo. Abre el enlace para terminar de borrar la cuenta.', false, 20000);
+    return;
+  }
   if (e.target.closest('#logout')) { await api('/logout', 'POST'); lastState = null; renderMenu(); $('menu').hidden = true; show(null); say(''); return; }
   if (!e.target.closest('#menu') && !e.target.closest('#menuBtn')) $('menu').hidden = true;
   const d = e.target.closest('[data-do]');
@@ -650,10 +686,34 @@ async function drawAcc() {
   const mine = d.available.length ? d.available.map(x => `<div class="row" style="margin:6px 0"><span>${x.icon} <b>${esc(x.name)}</b> ×${x.have} <span class="meta">${x.fits ? `frena ${x.slows} de cariño al día` : 'no es para su especie'}</span></span><button ${x.fits && d.worn.length < d.max ? '' : 'disabled'} data-wear="${x.key}">Poner</button></div>`).join('') : '<div class="meta">No tienes accesorios en la despensa. Se compran en el 🛒 Súper (pasillo 🎀).</div>';
   $('accBody').innerHTML = `<div><b>Lleva (${d.worn.length}/${d.max})</b>${worn}</div><div style="margin-top:10px"><b>En tu despensa</b>${mine}</div>${d.slows ? `<div class="banner info">💗 En total, su cariño baja ${d.slows} puntos menos al día.</div>` : ''}`;
 }
+async function openShelter() {
+  const d = await go(() => api('/shelter'));
+  if (!d) return;
+  const ad = lastState ? lastState.adoption : { allowed: false, reason: '' };
+  $('shelterBody').innerHTML = (ad.allowed ? '' : `<div class="banner info">${esc(ad.reason)}</div>`) + (d.pets.length ? d.pets.map(p => `<div class="row" style="margin:8px 0"><span>${ICON[p.species]} <b data-i18n-skip>${esc(p.name)}</b> <span class="meta">${esc(w(p.sex === 'f' ? 'Hembra' : 'Macho'))} · ${esc(w(p.stage === 'cria' ? 'Cría' : p.stage === 'joven' ? 'Joven' : 'Adulto'))}${p.chip ? ' · 🔖' : ''}</span></span><button ${ad.allowed ? '' : 'disabled'} data-shelter-adopt="${p.id}" data-name="${esc(p.name)}">Adoptar</button></div>`).join('') : '<div class="meta">Ahora mismo no hay ninguna mascota esperando casa.</div>');
+  $('shelterDlg').showModal();
+}
+$('shelterBtn').onclick = openShelter;
+$('shelterClose').onclick = () => $('shelterDlg').close();
+$('shelterBody').onclick = async e => {
+  const b = e.target.closest('[data-shelter-adopt]');
+  if (!b) return;
+  const name = prompt(tx('¿Cómo quieres llamarla? Puedes dejar el nombre que tiene.'), b.dataset.name);
+  if (name === null) return;
+  const r = await go(() => api(`/shelter/${b.dataset.shelterAdopt}/adopt`, 'POST', { name }));
+  if (r) { $('shelterDlg').close(); say('🏠 ¡Ya tienes una mascota más!'); show(r); }
+};
 $('accClose').onclick = () => $('accDlg').close();
 $('clinicClose').onclick = () => $('clinicDlg').close();
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
+$('forgotLink').onclick = async e => { e.preventDefault(); if (!$('email').value.trim()) return say('Escribe tu correo arriba y pulsa de nuevo.', true); if (await go(() => api('/forgot', 'POST', { email: $('email').value }))) say('Si el correo está registrado, te hemos enviado un enlace.'); };
+$('verifyDone').onclick = () => load();
+$('verifyResend').onclick = async () => { if (await go(() => api('/resend-verification', 'POST'))) say('Correo enviado. Mira también en spam.'); };
+$('verifyLogout').onclick = async () => { await api('/logout', 'POST'); show(null); say(''); };
+$('resetBtn').onclick = async () => { const t = location.hash.slice(7); if (await go(() => api('/reset', 'POST', { token: t, password: $('newPassword').value }))) { history.replaceState(null, '', location.pathname); $('resetCard').hidden = true; $('newPassword').value = ''; show(null); say('Contraseña cambiada. Ya puedes entrar.'); } };
+$('deleteNo').onclick = () => { history.replaceState(null, '', location.pathname); $('deleteCard').hidden = true; loadDev().then(load); };
+$('deleteYes').onclick = async () => { const tk = location.hash.slice(8); if (await go(() => api('/account/delete/confirm', 'POST', { token: tk }))) { history.replaceState(null, '', location.pathname); $('deleteCard').hidden = true; lastState = null; show(null); say('Tu cuenta ha sido borrada.', false, 20000); } };
 $('devLogin').onclick = async () => { if (await go(() => api('/dev/login', 'POST'))) load(); };
 $('menuBtn').onclick = () => { refreshPushStatus().then(() => { if (!$('menu').hidden) renderMenu(); }); renderMenu(); $('menu').hidden = !$('menu').hidden; $('menuBtn').setAttribute('aria-expanded', String(!$('menu').hidden)); };
 let catalog = null, chosen = null;
@@ -682,7 +742,10 @@ $('adoptBtn').onclick = async () => {
 $('pingBtn').onclick = async () => { const r = await go(() => api('/test/ping', 'POST')); if (r) say(`📨 Aviso de prueba enviado (${r.sent}). Mira la 🔔 del otro jugador y su móvil.`); };
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
 loadCatalog();
-loadDev().then(load);
+if (location.hash.startsWith('#reset=')) { $('auth').hidden = true; $('resetCard').hidden = false; }
+else if (location.hash.startsWith('#delete=')) { $('auth').hidden = true; $('deleteCard').hidden = false; }
+else if (location.hash.startsWith('#verify=')) { const t = location.hash.slice(8); history.replaceState(null, '', location.pathname); api('/verify', 'POST', { token: t }).then(() => say('Correo confirmado. ¡Ya puedes jugar!'), e => say(e.message, true)).then(() => loadDev().then(load)); }
+else loadDev().then(load);
 setInterval(() => { if (!$('game').hidden && !document.hidden) load(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('game').hidden) load(); });
 refreshPushStatus().then(() => { if (lastState) renderMenu(); });
