@@ -14,6 +14,14 @@
   button.alt { background:#e9efe9; color:var(--ink); } button:disabled { opacity:.5; }
   input, select { padding:9px; border:1px solid #ccc; border-radius:8px; font-size:1rem; width:100%; box-sizing:border-box; margin-bottom:8px; }
   .needs { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .need { position:relative; overflow:hidden; }
+  .need.busy { background:#ffe27a; color:#5a4300; }
+  .need.busy .fill { position:absolute; left:0; bottom:0; height:4px; background:#e0a100; width:0; animation:fillbar var(--pause) linear forwards; animation-delay:var(--delay); }
+  .need.off { opacity:.45; pointer-events:none; }
+  .spin { display:inline-block; animation:spin 1.2s linear infinite; }
+  .wiggle { display:inline-block; animation:wiggle .5s ease-in-out infinite; }
+  @keyframes fillbar { from { width:0 } to { width:100% } } @keyframes spin { to { transform:rotate(360deg) } }
+  @keyframes wiggle { 0%,100% { transform:rotate(-8deg) } 50% { transform:rotate(8deg) translateY(-2px) } }
   .need { display:flex; flex-direction:column; align-items:center; gap:2px; }
   .dots { letter-spacing:.1em; font-size:.9rem; color:#7a8a7a; }
   .dots.ok { color:#2e7d32; } .dots.low { color:#e0a100; } .dots.late { color:#d35400; } .dots.over { color:#c0392b; }
@@ -82,7 +90,7 @@
         <div class="row" id="speciesBtns" style="justify-content:flex-start"></div>
         <div id="speciesInfo" hidden>
           <div class="banner info" id="speciesText"></div>
-          <div class="meta"><b>Cuidados cada 24 horas:</b> <span id="speciesNeeds"></span></div>
+          <div class="meta"><b>Cuidados cada día:</b> <span id="speciesNeeds"></span></div>
           <label class="meta">Sexo</label><select id="petSex"></select>
           <label class="meta">Edad</label><select id="petAge"></select>
           <div class="meta" id="ageNote"></div>
@@ -95,10 +103,11 @@
 
     <div class="card" id="dev" hidden>
       <h2>🧪 Pruebas</h2>
-      <div class="meta">Reloj adelantado: <b id="offset">0</b> h</div>
+      <div class="meta">Reloj adelantado: <b id="offset">0</b> h. ⚠️ El reloj es de <b>todos</b> los jugadores y no se puede atrasar. Después de avanzar, recarga la otra cuenta.</div>
       <div class="row" style="flex-wrap:wrap;justify-content:flex-start">
         <button class="alt" data-adv="1">+1 h</button><button class="alt" data-adv="12">+12 h</button><button class="alt" data-adv="24">+1 día</button>
-        <button class="alt" data-adv="72">+3 días</button><button class="alt" data-adv="168">+7 días</button><button class="alt" id="reset">Empezar de cero</button>
+        <button class="alt" data-adv="72">+3 días</button><button class="alt" data-adv="168">+7 días</button><button class="alt" id="reset" hidden>Empezar de cero</button>
+        <button class="alt" id="pingBtn">📨 Aviso al otro jugador</button>
       </div>
     </div>
   </div>
@@ -110,7 +119,7 @@ const ICON = { cat: '🐱', dog: '🐶', rabbit: '🐰' };
 const NEED = { food: '🍽️ Comer', water: '💧 Beber', clean: '🧼 Limpiar', move: '🏃 Mover' };
 let dev = false;
 let sayTimer = null;
-const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? '#c0392b' : 'var(--accent)'; clearTimeout(sayTimer); if (t) sayTimer = setTimeout(() => { $('msg').textContent = ''; }, 8000); };
+const say = (t, bad, ms = 8000) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? '#c0392b' : 'var(--accent)'; clearTimeout(sayTimer); if (t) sayTimer = setTimeout(() => { $('msg').textContent = ''; }, ms); };
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
@@ -183,7 +192,7 @@ let lastState = null, selectedPet = null;
 function renderMenu() {
   const items = lastState ? [`<div style="padding:8px 12px;font-size:.85rem;color:#666;border-bottom:1px solid #eee;word-break:break-all">👤 ${esc(lastState.email)}</div>`] : [];
   (lastState ? lastState.pets : []).forEach(p => items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`));
-  if (lastState && pushStatus !== 'unsupported') items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPush">📲 Avisos en este dispositivo: ${pushStatus === 'on' ? 'activados (pulsa para quitar)' : pushStatus === 'denied' ? 'bloqueados en el navegador' : 'activar'}</button>`);
+  if (lastState && pushStatus !== 'unsupported') items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPush">📲 Avisos en este dispositivo: ${pushStatus === 'on' ? 'sí' : pushStatus === 'denied' ? 'no (bloqueados)' : 'no'}</button>`);
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
@@ -192,14 +201,20 @@ function renderMenu() {
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
   $('menu').innerHTML = items.join('');
 }
+let busyTimer = null;
 function petHtml(p) {
-  const head = `<h2>${ICON[p.species]} ${esc(p.name)} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
+  const head = `<h2><span class="${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span> ${esc(p.name)} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
-  const needs = Object.entries(p.needs).map(([n, i]) => `<button class="alt need" data-need="${n}" data-id="${p.id}"><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amiga' : 'amigas'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está triste: no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px"><button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button><button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
+  const b = p.busy;
+  if (b) { clearTimeout(busyTimer); busyTimer = setTimeout(() => load(), b.seconds_left * 1000 + 300); }
+  const GER = { food: '🍽️ Comiendo', water: '💧 Bebiendo', clean: '🧼 Limpiando', move: '🏃 Moviéndose', pet: '🤗 Acariciando' };
+  const needs = Object.entries(p.needs).map(([n, i]) => b && b.need === n
+    ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER[n]}…</span><i class="fill"></i></button>`
+    : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
+  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amiga' : 'amigas'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está triste: no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px">${b && b.need === 'pet' ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt ${b ? 'off' : ''}" ${b ? 'disabled' : ''} data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}<button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
   const clinicBtn = `<button class="alt" data-clinic="${p.id}" style="margin-top:8px">🏥 Clínica ${p.chipped ? '🔖' : ''}${p.vaccinated ? '💉' : ''}${p.licensed ? '📄' : ''}</button>`;
   return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${bar}${clinicBtn}</div>`;
 }
@@ -228,7 +243,8 @@ function render(s) {
 }
 function show(s) {
   $('auth').hidden = !!s; $('game').hidden = !s; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
-  if (s) { render(s); $('dev').hidden = !dev; }
+  if (s) { render(s); $('dev').hidden = !(dev || s.tester); $('reset').hidden = !dev; if (s.tester) $('offset').textContent = s.clock_offset_h; }
+  if (s && !pushTried) { pushTried = true; refreshPushStatus().then(() => renderMenu()); }
 }
 async function load() { const s = await go(() => api('/state')); if (s) show(s); }
 async function loadDev() {
@@ -248,20 +264,34 @@ function drawClinic() {
 }
 function openAdopt() { $('menu').hidden = true; $('adoptDlg').showModal(); }
 $('adoptClose').onclick = () => $('adoptDlg').close();
-let pushStatus = 'off';
+let pushStatus = 'off', pushTried = false;
 const urlB64 = t => Uint8Array.from(atob((t + '='.repeat((4 - t.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function subscribePush(cfg) {
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(cfg.key) });
+  const j = sub.toJSON();
+  await api('/push/subscribe', 'POST', { endpoint: j.endpoint, keys: j.keys });
+}
 async function refreshPushStatus() {
   if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) { pushStatus = 'unsupported'; return; }
   if (Notification.permission === 'denied') { pushStatus = 'denied'; return; }
   const reg = await navigator.serviceWorker.getRegistration('/');
   const sub = reg && await reg.pushManager.getSubscription();
   pushStatus = sub && Notification.permission === 'granted' ? 'on' : 'off';
+  if (pushStatus === 'off' && Notification.permission === 'granted' && !localStorage.getItem('pushOff') && lastState) {
+    try {
+      const cfg = await api('/push/config');
+      if (cfg.enabled) { await subscribePush(cfg); pushStatus = 'on'; }
+    } catch (e) { /* se reintenta al abrir el menú */ }
+  }
 }
 async function togglePush() {
-  if (pushStatus === 'denied') return say('Los avisos están bloqueados: actívalos en los ajustes del navegador para este sitio.', true);
+  if (pushStatus === 'denied') return say('Para activarlos: pulsa el candado 🔒 junto a la dirección de la web → Permisos (o Configuración del sitio) → Notificaciones → Permitir. Luego recarga la página y vuelve a pulsar aquí.', true, 20000);
   if (pushStatus === 'on') {
     const reg = await navigator.serviceWorker.getRegistration('/'), sub = reg && await reg.pushManager.getSubscription();
     if (sub) { const ep = sub.endpoint; await sub.unsubscribe(); await go(() => api('/push/unsubscribe', 'POST', { endpoint: ep })); }
+    localStorage.setItem('pushOff', '1');
     pushStatus = 'off'; say('Avisos quitados en este dispositivo.'); return renderMenu();
   }
   const cfg = await go(() => api('/push/config'));
@@ -269,11 +299,8 @@ async function togglePush() {
   if (!cfg.enabled) return say('Los avisos al móvil aún no están activados en el servidor.', true);
   if (await Notification.requestPermission() !== 'granted') { await refreshPushStatus(); renderMenu(); return say('Sin permiso no podemos avisarte.', true); }
   try {
-    const reg = await navigator.serviceWorker.register('/sw.js');
-    await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(cfg.key) });
-    const j = sub.toJSON();
-    await api('/push/subscribe', 'POST', { endpoint: j.endpoint, keys: j.keys });
+    await subscribePush(cfg);
+    localStorage.removeItem('pushOff');
     pushStatus = 'on'; say('📲 Avisos activados en este dispositivo.');
   } catch (e) { say(e.message || 'No se pudo activar.', true); }
   renderMenu();
@@ -469,13 +496,13 @@ document.addEventListener('click', async e => {
     return;
   }
   const a = e.target.closest('[data-adv]');
-  if (a) { const r = await go(() => api('/dev/advance', 'POST', { hours: Number(a.dataset.adv) })); if (r) { $('offset').textContent = r.offset_h; load(); } }
+  if (a) { const r = await go(() => api('/test/advance', 'POST', { hours: Number(a.dataset.adv) })); if (r) { show(r); say(`Reloj adelantado: ${a.textContent}.`); } }
 });
 $('clinicClose').onclick = () => $('clinicDlg').close();
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
 $('devLogin').onclick = async () => { if (await go(() => api('/dev/login', 'POST'))) load(); };
-$('menuBtn').onclick = () => { renderMenu(); $('menu').hidden = !$('menu').hidden; $('menuBtn').setAttribute('aria-expanded', String(!$('menu').hidden)); };
+$('menuBtn').onclick = () => { refreshPushStatus().then(() => { if (!$('menu').hidden) renderMenu(); }); renderMenu(); $('menu').hidden = !$('menu').hidden; $('menuBtn').setAttribute('aria-expanded', String(!$('menu').hidden)); };
 let catalog = null, chosen = null;
 async function loadCatalog() {
   catalog = await api('/adoption');
@@ -499,6 +526,7 @@ $('adoptBtn').onclick = async () => {
   const r = await go(() => api('/pets', 'POST', { name: $('petName').value, species: chosen.key, sex: $('petSex').value, age: $('petAge').value }));
   if (r) { $('adoptDlg').close(); selectedPet = r.pets[r.pets.length - 1].id; $('petName').value = ''; chosen = null; $('speciesInfo').hidden = true; say(r.welcome_pay ? `¡Adoptada! Has cobrado tu primera paga: +${r.welcome_pay} ratos.` : '¡Adoptada!'); show(r); }
 };
+$('pingBtn').onclick = async () => { const r = await go(() => api('/test/ping', 'POST')); if (r) say(`📨 Aviso de prueba enviado (${r.sent}). Mira la 🔔 del otro jugador y su móvil.`); };
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
 loadCatalog();
 loadDev().then(load);

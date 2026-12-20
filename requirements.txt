@@ -6,3 +6,4 @@ cryptography
 itsdangerous
 httpx
 pywebpush
+tzdata

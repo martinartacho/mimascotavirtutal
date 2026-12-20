@@ -12,7 +12,6 @@ import pets
 INVITATION_TTL = timedelta(days=7)
 MEETING_TTL = timedelta(minutes=5)
 ONLINE_WINDOW = timedelta(minutes=2)
-MEETING_DAY = timedelta(hours=24)
 MAX_PENDING_SENT = 5
 PLAZA_LIMIT = 100
 
@@ -53,7 +52,7 @@ def owner_online(s: Session, user_id: int, now: datetime) -> bool:
 
 def meetings_today(s: Session, pet_id: int, kind: str, now: datetime) -> int:
     return s.scalar(select(func.count()).select_from(db.Meeting).where(
-        db.Meeting.kind == kind, db.Meeting.status == "done", db.Meeting.done_at > now - MEETING_DAY, or_(db.Meeting.from_pet_id == pet_id, db.Meeting.to_pet_id == pet_id)))
+        db.Meeting.kind == kind, db.Meeting.status == "done", db.Meeting.done_at >= pets.day_start(now), or_(db.Meeting.from_pet_id == pet_id, db.Meeting.to_pet_id == pet_id)))
 
 
 def meet_blocker(s: Session, a: db.Pet, b: db.Pet, kind: str, now: datetime) -> str:

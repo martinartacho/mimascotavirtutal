@@ -49,12 +49,12 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li><li>Para adoptar otra, tus mascotas deben tener la licencia.</li></ul>
-<h2>Necesidades (cada 24 horas)</h2><ul>{targets}</ul><p>Pulsa cuando quieras, sin esperas. Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
+<h2>Necesidades (cada día)</h2><ul>{targets}</ul><p>El día cambia a las <b>00:00 (hora de Madrid)</b>, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de {p.CFG["action_pause_seconds"]} segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
 <h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
 <li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
 <li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): por ahora solo se guardan en la despensa.</li></ul>
-<p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez cada 24 horas por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
-<h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de las últimas 24 horas:</p>
+<p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez al día por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
+<h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:</p>
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
 <h2>Si descuidas</h2><ul><li>Más de {h(p.LATE)} horas sin atender una necesidad: punto naranja. Más de {h(p.VERY_LATE)}: rojo.</li>
 <li>{h(p.NEGLECT_ILL)} horas: enferma por descuido (el tratamiento le da un nuevo comienzo).</li><li>{h(p.NEGLECT_CLINIC)} horas: va a la clínica.</li></ul>
@@ -64,7 +64,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <li>Con cariño a cero está <b>triste</b>: no da el rato del paseo.</li></ul>
 <h2>🏛️ Plaza y amistades</h2><ul><li>En la Plaza (menú ☰) aparecen las mascotas de otros jugadores que tienen <b>xip</b>, con el alias de su dueño. Sin xip, una mascota no hace vida social.</li>
 <li>La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los {int(plaza.INVITATION_TTL.total_seconds() // 3600)} horas.</li></ul>
-<h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo cada 24 horas.</li>
+<h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.</li>
 <li><b>Virtual</b>, cuando quieras: cada mascota gana {p.CFG["meet_virtual_affection"]} de cariño y quien la propone, {p.CFG["meet_virtual_ratos"]} rato.</li>
 <li><b>En línea</b>, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana {p.CFG["meet_online_affection"]} de cariño y cada jugador, {p.CFG["meet_online_ratos"]} ratos.</li></ul>
 <h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
@@ -155,7 +155,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         return timedelta(hours=float(row.value)) if row else timedelta(0)
 
     def now_(s: Session) -> datetime:
-        return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0) + offset(s)
+        return (datetime.now(timezone.utc).replace(tzinfo=None) + offset(s)).replace(microsecond=0)
 
     def me(request: Request, s: Session) -> db.User:
         user = s.get(db.User, request.session.get("uid") or 0)
@@ -202,7 +202,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "unread": notify.unread(s, user.id)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "unread": notify.unread(s, user.id)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -358,6 +358,33 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         s.commit()
         return state(s, user)
 
+    @app.post("/api/test/advance")
+    def test_advance(body: Advance, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        if not user.is_tester:
+            raise HTTPException(403, "solo para cuentas de prueba")
+        if not 0 < body.hours <= 24 * 14:
+            raise HTTPException(422, "de 0 a 14 días")
+        row = s.get(db.Kv, "clock_offset_h") or db.Kv(key="clock_offset_h", value="0")
+        row.value = str(float(row.value) + body.hours)
+        s.merge(row)
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/test/ping")
+    def test_ping(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        if not user.is_tester:
+            raise HTTPException(403, "solo para cuentas de prueba")
+        others = s.scalars(select(db.User).where(db.User.is_tester.is_(True), db.User.id != user.id)).all()
+        if not others:
+            raise HTTPException(409, "no hay otro jugador de prueba")
+        now = now_(s)
+        for other in others:
+            notify.send(s, other.id, "test", f"🧪 Aviso de prueba de {user.alias}.", now, force_push=True)
+        s.commit()
+        return {"sent": len(others)}
+
     @app.get("/api/push/config")
     def push_config(request: Request, s: Session = Depends(session)):
         user = me(request, s)
@@ -479,6 +506,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
                 s.add(user)
                 s.commit()
             user.is_admin = True
+            user.is_tester = True
             s.commit()
             request.session["uid"] = user.id
             return {"ok": True}
