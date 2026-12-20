@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -429,6 +429,13 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         push.unsubscribe(s, user.id, body.endpoint)
         s.commit()
         return {"devices": push.count(s, user.id)}
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def manifest():
+        icons = [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                 {"src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
+        body = {"name": "Mascotas 2", "short_name": "Mascotas", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#f4f1ea", "theme_color": "#2e7d5b", "lang": "es", "icons": icons}
+        return JSONResponse(body, media_type="application/manifest+json")
 
     @app.get("/sw.js", include_in_schema=False)
     def service_worker():
