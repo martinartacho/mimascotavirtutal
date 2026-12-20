@@ -1,6 +1,6 @@
 import secrets
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -24,6 +24,9 @@ class Base(unittest.TestCase):
             for table in ("events", "acts", "pantry", "outbreaks", "invitations", "meetings", "notifications", "push_subs", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
             c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES ('virus', '2099-01-01 00:00:00')"))
+        noon = datetime.now(pets.GAME_TZ).replace(hour=12, minute=0, second=0, microsecond=0)
+        with self.engine.begin() as c:
+            c.execute(text("REPLACE INTO kv (`key`, value) VALUES ('clock_offset_h', :v)"), {"v": str((noon - datetime.now(timezone.utc)).total_seconds() / 3600)})
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
         pets.CFG.update({"pay_weekly": 10, "reward_move": 0, "penalty_move": 0})
         self.client = TestClient(create_app(self.engine, secret="x" * 32))
@@ -33,7 +36,7 @@ class Base(unittest.TestCase):
     def adopt(self, species="cat", name="Misi", age="adulto", sex="f", licensed=True) -> dict:
         if licensed:
             with self.engine.begin() as c:
-                c.execute(text("UPDATE pets SET licensed_at = NOW() WHERE licensed_at IS NULL"))
+                c.execute(text("UPDATE pets SET licensed_at = :n WHERE licensed_at IS NULL"), {"n": self.gnow()})
         r = self.client.post("/api/pets", json={"name": name, "species": species, "age": age, "sex": sex})
         self.assertEqual(r.status_code, 201)
         if r.json()["welcome_pay"]:
@@ -42,9 +45,14 @@ class Base(unittest.TestCase):
         self.stock_up()
         return r.json()["pets"][-1]
 
+    def gnow(self) -> datetime:
+        with self.engine.connect() as c:
+            off = float(c.execute(text("SELECT value FROM kv WHERE `key`='clock_offset_h'")).scalar() or 0)
+        return (datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=off)).replace(microsecond=0)
+
     def license_all(self):
         with self.engine.begin() as c:
-            c.execute(text("UPDATE pets SET licensed_at = NOW() WHERE licensed_at IS NULL"))
+            c.execute(text("UPDATE pets SET licensed_at = :n WHERE licensed_at IS NULL"), {"n": self.gnow()})
 
     def stock_up(self, qty=99):
         with self.engine.begin() as c:
@@ -482,7 +490,7 @@ class ClinicOutbreakTest(Base):
     def first_outbreak(self, kind, hours_from_now=1):
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM outbreaks"))
-            c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES (:k, DATE_ADD(NOW(), INTERVAL :h HOUR)), ('virus', '2099-01-01')"), {"k": kind, "h": hours_from_now})
+            c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES (:k, DATE_ADD(:n, INTERVAL :h HOUR)), ('virus', '2099-01-01')"), {"k": kind, "h": hours_from_now, "n": self.gnow()})
 
     def svc(self, pid, kind, buy=True):
         if buy:
@@ -552,7 +560,7 @@ class ClinicOutbreakTest(Base):
         pid = self.adopt()["id"]
         self.svc(pid, "chip")
         with self.engine.begin() as c:
-            c.execute(text("UPDATE pets SET state='shelter', state_since=DATE_SUB(NOW(), INTERVAL 20 DAY)"))
+            c.execute(text("UPDATE pets SET state='shelter', state_since=:t"), {"t": self.gnow() - timedelta(days=20)})
         self.assertEqual(self.client.get("/api/state").json()["pets"][0]["state"], "shelter")
 
     def test_outbreaks_are_generated_in_the_future(self):
@@ -560,7 +568,7 @@ class ClinicOutbreakTest(Base):
             c.execute(text("DELETE FROM outbreaks"))
         self.client.get("/api/state")
         with self.engine.begin() as c:
-            n = c.execute(text("SELECT COUNT(*) FROM outbreaks WHERE starts_at > NOW()")).scalar()
+            n = c.execute(text("SELECT COUNT(*) FROM outbreaks WHERE starts_at > :n"), {"n": self.gnow()}).scalar()
         self.assertGreaterEqual(n, 1)
 
 
@@ -607,7 +615,7 @@ class LoveTest(Base):
         pid = self.adopt()["id"]
         self.client.post("/api/shop/checkout", json={"items": {"ball": 1}})
         with self.engine.begin() as c:
-            c.execute(text("UPDATE pets SET affection = 100, affection_at = NOW()"))
+            c.execute(text("UPDATE pets SET affection = 100, affection_at = :n"), {"n": self.gnow()})
         r = self.client.post(f"/api/pets/{pid}/ball/start").json()
         self.assertTrue(r["excess"])
         self.assertEqual(r["pets"][0]["toys"], pets.CFG["ball_games"])
@@ -835,6 +843,44 @@ class PushTest(Base):
         finally:
             for k in ("MASCOTAS2_VAPID_PRIVATE", "MASCOTAS2_VAPID_PUBLIC", "MASCOTAS2_VAPID_SUB"):
                 os.environ.pop(k, None)
+
+
+class CalendarDayTest(Base):
+    def test_day_changes_at_midnight_madrid_whatever_the_hour_of_the_care(self):
+        pid = self.adopt()["id"]
+        self.advance(11.8)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/food").json()["excess"], False)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/food").json()["excess"], True)
+        self.advance(0.5)
+        r = self.client.post(f"/api/pets/{pid}/act/food").json()
+        self.assertEqual(r["excess"], False)
+        self.assertEqual(r["pets"][0]["needs"]["food"]["done"], 1)
+
+    def test_same_day_care_does_not_reset_before_midnight(self):
+        pid = self.adopt()["id"]
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/food").json()["excess"], False)
+        self.advance(11)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/food").json()["excess"], True)
+
+    def test_meetings_limit_resets_at_midnight(self):
+        b = TestClient(self.client.app)
+        self.assertEqual(b.post("/api/register", json={"email": "bea@example.com", "password": PW, "alias": "bea"}).status_code, 201)
+        self.assertEqual(pets.day_start(datetime(2026, 12, 20, 10, 0)), datetime(2026, 12, 19, 23, 0))
+        self.assertEqual(pets.day_start(datetime(2026, 7, 20, 10, 0)), datetime(2026, 7, 19, 22, 0))
+
+
+class TesterClockTest(Base):
+    def test_only_flagged_accounts_can_advance_the_clock(self):
+        self.assertEqual(self.client.post("/api/test/advance", json={"hours": 1}).status_code, 403)
+        self.assertFalse(self.client.get("/api/state").json()["tester"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET is_tester = 1"))
+        before = self.client.get("/api/state").json()["clock_offset_h"]
+        r = self.client.post("/api/test/advance", json={"hours": 24})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["clock_offset_h"], round(before + 24, 2))
+        self.assertEqual(self.client.post("/api/test/advance", json={"hours": -5}).status_code, 422)
+        self.assertEqual(self.client.post("/api/test/advance", json={"hours": 24 * 15}).status_code, 422)
 
 
 if __name__ == "__main__":

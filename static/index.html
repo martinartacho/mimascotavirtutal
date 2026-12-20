@@ -82,7 +82,7 @@
         <div class="row" id="speciesBtns" style="justify-content:flex-start"></div>
         <div id="speciesInfo" hidden>
           <div class="banner info" id="speciesText"></div>
-          <div class="meta"><b>Cuidados cada 24 horas:</b> <span id="speciesNeeds"></span></div>
+          <div class="meta"><b>Cuidados cada día:</b> <span id="speciesNeeds"></span></div>
           <label class="meta">Sexo</label><select id="petSex"></select>
           <label class="meta">Edad</label><select id="petAge"></select>
           <div class="meta" id="ageNote"></div>
@@ -95,10 +95,10 @@
 
     <div class="card" id="dev" hidden>
       <h2>🧪 Pruebas</h2>
-      <div class="meta">Reloj adelantado: <b id="offset">0</b> h</div>
+      <div class="meta">Reloj adelantado: <b id="offset">0</b> h. ⚠️ El reloj es de <b>todos</b> los jugadores y no se puede atrasar. Después de avanzar, recarga la otra cuenta.</div>
       <div class="row" style="flex-wrap:wrap;justify-content:flex-start">
         <button class="alt" data-adv="1">+1 h</button><button class="alt" data-adv="12">+12 h</button><button class="alt" data-adv="24">+1 día</button>
-        <button class="alt" data-adv="72">+3 días</button><button class="alt" data-adv="168">+7 días</button><button class="alt" id="reset">Empezar de cero</button>
+        <button class="alt" data-adv="72">+3 días</button><button class="alt" data-adv="168">+7 días</button><button class="alt" id="reset" hidden>Empezar de cero</button>
       </div>
     </div>
   </div>
@@ -228,7 +228,7 @@ function render(s) {
 }
 function show(s) {
   $('auth').hidden = !!s; $('game').hidden = !s; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
-  if (s) { render(s); $('dev').hidden = !dev; }
+  if (s) { render(s); $('dev').hidden = !(dev || s.tester); $('reset').hidden = !dev; if (s.tester) $('offset').textContent = s.clock_offset_h; }
 }
 async function load() { const s = await go(() => api('/state')); if (s) show(s); }
 async function loadDev() {
@@ -469,7 +469,7 @@ document.addEventListener('click', async e => {
     return;
   }
   const a = e.target.closest('[data-adv]');
-  if (a) { const r = await go(() => api('/dev/advance', 'POST', { hours: Number(a.dataset.adv) })); if (r) { $('offset').textContent = r.offset_h; load(); } }
+  if (a) { const r = await go(() => api('/test/advance', 'POST', { hours: Number(a.dataset.adv) })); if (r) { show(r); say(`Reloj adelantado: ${a.textContent}.`); } }
 });
 $('clinicClose').onclick = () => $('clinicDlg').close();
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };

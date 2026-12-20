@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -107,12 +108,19 @@ AGES = {"cria": 0, "joven": 3, "adulto": ADULT_DAYS}
 AGE_NAME = {"cria": "Cría", "joven": "Joven", "adulto": "Adulto"}
 SEX_NAME = {"f": "hembra", "m": "macho"}
 SPECIES_TEXT = {
-    "cat": "Independiente y limpio. Necesita comer, beber, limpiar y moverse una vez cada 24 horas.",
-    "dog": "Cariñoso y activo. Come y bebe una vez al día, pero necesita limpieza y ejercicio dos veces cada 24 horas.",
-    "rabbit": "Tranquilo y delicado. Come dos veces al día (heno y pienso); beber, limpiar y moverse, una vez cada 24 horas.",
+    "cat": "Independiente y limpio. Necesita comer, beber, limpiar y moverse una vez al día.",
+    "dog": "Cariñoso y activo. Come y bebe una vez al día, pero necesita limpieza y ejercicio dos veces al día.",
+    "rabbit": "Tranquilo y delicado. Come dos veces al día (heno y pienso); beber, limpiar y moverse, una vez al día.",
 }
 
 WINDOW = timedelta(hours=24)
+GAME_TZ = ZoneInfo("Europe/Madrid")
+
+
+def day_start(now: datetime) -> datetime:
+    """Start of the game day (00:00 in Madrid) as a naive UTC time, like every date stored in the database."""
+    local = now.replace(tzinfo=timezone.utc).astimezone(GAME_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    return local.astimezone(timezone.utc).replace(tzinfo=None)
 LATE = timedelta(hours=24)
 VERY_LATE = timedelta(hours=48)
 NEGLECT_ILL = timedelta(hours=72)
@@ -130,7 +138,7 @@ SETTINGS = {
     "price_home": ("Súper: limpieza del hogar, precio por unidad (ratos)", 2, 0, 100),
     "price_accessory": ("Súper: accesorios (collar, jaula, sombrero, abrigo), precio por unidad (ratos)", 5, 0, 200),
     "emergency_price": ("Ración de emergencia (más cara que en el súper, ratos)", 2, 0, 100),
-    "reward_move": ("Paseo: ratos que gana el dueño (máximo una vez cada 24 h por mascota)", 1, 0, 20),
+    "reward_move": ("Paseo: ratos que gana el dueño (máximo una vez al día por mascota)", 1, 0, 20),
     "penalty_move": ("Paseo de más (exceso): ratos que se restan", 1, 0, 20),
     "treat_cost": ("Tratamiento de una enfermedad (ratos)", 3, 0, 100),
     "clinic_base": ("Salir de la clínica: precio base (ratos)", 5, 0, 200),
@@ -359,8 +367,8 @@ def clinic_service(s: Session, user: db.User, pet: db.Pet, kind: str, now: datet
 def view(s: Session, pet: db.Pet, now: datetime) -> dict:
     tick(s, pet, now)
     age = (now - pet.born_at).days
-    since = now - WINDOW
-    acts = s.scalars(select(db.Act).where(db.Act.pet_id == pet.id, db.Act.at > since)).all()
+    since = day_start(now)
+    acts = s.scalars(select(db.Act).where(db.Act.pet_id == pet.id, db.Act.at >= since)).all()
     affection = affection_now(s, pet, now)
     sad = affection < 1
     needs = {}
@@ -386,7 +394,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
 
 
 def move_reward_taken(s: Session, pet: db.Pet, now: datetime) -> bool:
-    return bool(s.scalar(select(func.count()).select_from(db.Event).where(db.Event.pet_id == pet.id, db.Event.kind == "reward", db.Event.at > now - WINDOW)))
+    return bool(s.scalar(select(func.count()).select_from(db.Event).where(db.Event.pet_id == pet.id, db.Event.kind == "reward", db.Event.at >= day_start(now))))
 
 
 def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dict:
@@ -401,8 +409,8 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
         raise GameError(shop.missing_text(need, pet.species))
     if item:
         shop.take(s, user.id, item)
-    since = now - WINDOW
-    done = s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.need == need, db.Act.excess.is_(False), db.Act.at > since))
+    since = day_start(now)
+    done = s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.need == need, db.Act.excess.is_(False), db.Act.at >= since))
     if done < TARGETS[pet.species][need]:
         cost = 0
         s.add(db.Act(pet_id=pet.id, need=need, at=now, excess=False))
@@ -421,7 +429,7 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
     s.flush()
     floor = max(since, pet.ladder_reset_at)
     stage = min(3, s.scalar(select(func.count()).select_from(db.Act).where(db.Act.pet_id == pet.id, db.Act.excess.is_(True), db.Act.at >= floor)))
-    log(s, pet, now, "excess", f"Exceso de {NEED_NAME[need]} (nº {stage} en 24 h)" + (f"{' (−' + str(cost) + ' ratos)' if cost else ''}: «{phrase(pet, need)}»" if stage == 1 else (f" (−{cost} ratos)." if cost else ".")))
+    log(s, pet, now, "excess", f"Exceso de {NEED_NAME[need]} (nº {stage} hoy)" + (f"{' (−' + str(cost) + ' ratos)' if cost else ''}: «{phrase(pet, need)}»" if stage == 1 else (f" (−{cost} ratos)." if cost else ".")))
     if stage == 2 and pet.state == "ok":
         pet.state, pet.illness, pet.state_since = "ill", NEED_ILLNESS[need], now
         log(s, pet, now, "ill", f"Enfermó por exceso: {ILLNESS_NAME[pet.illness]}.")
