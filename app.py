@@ -143,7 +143,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     engine = engine or db.make_engine(os.environ.get("MASCOTAS2_DB_URL", "mysql+pymysql://root@127.0.0.1:3306/mascotas2"))
     Session_ = db.make_session_factory(engine)
     push.configure(Session_)
-    app = FastAPI(title="Mascotas 2")
+    app = FastAPI(title="Mascotas")
     with Session_() as boot:
         pets.backfill_diary(boot)
         pets.load_settings(boot)
@@ -597,7 +597,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def manifest():
         icons = [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
                  {"src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
-        body = {"name": "Mascotas 2", "short_name": "Mascotas", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#f4f1ea", "theme_color": "#2e7d5b", "lang": "es", "icons": icons}
+        body = {"name": "Mascotas", "short_name": "Mascotas", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#f4f1ea", "theme_color": "#2e7d5b", "lang": "es", "icons": icons}
         return JSONResponse(body, media_type="application/manifest+json")
 
     @app.get("/sw.js", include_in_schema=False)

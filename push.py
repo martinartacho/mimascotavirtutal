@@ -102,4 +102,4 @@ def _deliver(user_id: int, payload: dict, force: bool = False) -> None:
 def send(user_id: int, kind: str, text: str, force: bool = False) -> None:
     if config() is None or _factory is None:
         return
-    threading.Thread(target=_deliver, args=(user_id, {"title": "Mascotas 2", "body": text, "tag": kind, "url": "/"}, force), daemon=True).start()
+    threading.Thread(target=_deliver, args=(user_id, {"title": "Mascotas", "body": text, "tag": kind, "url": "/"}, force), daemon=True).start()

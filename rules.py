@@ -13,7 +13,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 
 TEXT = {
     "es": {
-        "title": "Normas · Mascotas 2", "back": "← Volver al juego", "h1": "📜 Normas del juego",
+        "title": "Normas · Mascotas", "back": "← Volver al juego", "h1": "📜 Normas del juego",
         "species": {"cat": "Gato", "dog": "Perro", "rabbit": "Conejo"}, "needs": {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"},
         "body": """<p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {adult_days} días en ser adulta.</li>
@@ -57,7 +57,7 @@ TEXT = {
 <h2>Ratos</h2><p>Empiezas con {start_ratos}. Al adoptar tu primera mascota cobras una paga de {pay_weekly} ratos, y después otra cada 7 días. Puedes llegar a −{overdraft} ratos para lo esencial (tratamiento, clínica, protectora).</p>""",
     },
     "ca": {
-        "title": "Normes · Mascotes 2", "back": "← Torna al joc", "h1": "📜 Normes del joc",
+        "title": "Normes · Mascotes", "back": "← Torna al joc", "h1": "📜 Normes del joc",
         "species": {"cat": "Gat", "dog": "Gos", "rabbit": "Conill"}, "needs": {"food": "menjar", "water": "beure", "clean": "netejar", "move": "moure"},
         "body": """<p>L'amo pot equivocar-se, passar-se o descuidar-se, i la mascota en pateix les conseqüències. No hi ha avisos que et protegeixin: només el color dels punts t'informa.</p>
 <h2>Adoptar</h2><ul><li>Tries espècie, sexe, edat i nom. Una cria triga {adult_days} dies a ser adulta.</li>
@@ -101,7 +101,7 @@ TEXT = {
 <h2>Estones</h2><p>Comences amb {start_ratos}. En adoptar la teva primera mascota cobres una paga de {pay_weekly} estones, i després una altra cada 7 dies. Pots arribar a −{overdraft} estones per al que és essencial (tractament, clínica, protectora).</p>""",
     },
     "en": {
-        "title": "Rules · Mascotas 2", "back": "← Back to the game", "h1": "📜 Game rules",
+        "title": "Rules · Mascotas", "back": "← Back to the game", "h1": "📜 Game rules",
         "species": {"cat": "Cat", "dog": "Dog", "rabbit": "Rabbit"}, "needs": {"food": "eat", "water": "drink", "clean": "clean", "move": "move"},
         "body": """<p>The owner can make mistakes, overdo it or neglect, and the pet suffers the consequences. There are no warnings to protect you: only the colour of the dots tells you.</p>
 <h2>Adopting</h2><ul><li>You choose species, sex, age and name. A baby takes {adult_days} days to become an adult.</li>
