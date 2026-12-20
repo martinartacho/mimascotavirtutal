@@ -28,7 +28,7 @@ class Base(unittest.TestCase):
         with self.engine.begin() as c:
             c.execute(text("REPLACE INTO kv (`key`, value) VALUES ('clock_offset_h', :v)"), {"v": str((noon - datetime.now(timezone.utc)).total_seconds() / 3600)})
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
-        pets.CFG.update({"pay_weekly": 10, "reward_move": 0, "penalty_move": 0})
+        pets.CFG.update({"pay_weekly": 10, "reward_move": 0, "penalty_move": 0, "action_pause_seconds": 0})
         self.client = TestClient(create_app(self.engine, secret="x" * 32))
         r = self.client.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana"})
         self.assertEqual(r.status_code, 201)
@@ -881,6 +881,62 @@ class TesterClockTest(Base):
         self.assertEqual(r.json()["clock_offset_h"], round(before + 24, 2))
         self.assertEqual(self.client.post("/api/test/advance", json={"hours": -5}).status_code, 422)
         self.assertEqual(self.client.post("/api/test/advance", json={"hours": 24 * 15}).status_code, 422)
+
+
+class PauseTest(Base):
+    def test_a_second_care_waits_for_the_pause_to_end(self):
+        pets.CFG["action_pause_seconds"] = 30
+        pid = self.adopt()["id"]
+        r = self.client.post(f"/api/pets/{pid}/act/food")
+        self.assertEqual(r.status_code, 200)
+        busy = r.json()["pets"][0]["busy"]
+        self.assertEqual((busy["need"], busy["pause"]), ("food", 30))
+        self.assertGreater(busy["seconds_left"], 0)
+        for need in ("water", "food"):
+            blocked = self.client.post(f"/api/pets/{pid}/act/{need}")
+            self.assertEqual(blocked.status_code, 409)
+            self.assertIn("comiendo", blocked.json()["detail"])
+        self.advance(40 / 3600)
+        self.assertIsNone(self.client.get("/api/state").json()["pets"][0]["busy"])
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/water").status_code, 200)
+
+    def test_caresses_share_the_pause_with_the_cares(self):
+        pets.CFG["action_pause_seconds"] = 30
+        pid = self.adopt()["id"]
+        r = self.client.post(f"/api/pets/{pid}/love/pet")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["pets"][0]["busy"]["need"], "pet")
+        blocked = self.client.post(f"/api/pets/{pid}/act/food")
+        self.assertEqual(blocked.status_code, 409)
+        self.assertIn("caricias", blocked.json()["detail"])
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/love/pet").status_code, 409)
+        self.advance(40 / 3600)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/food").status_code, 200)
+        again = self.client.post(f"/api/pets/{pid}/love/pet")
+        self.assertEqual(again.status_code, 409)
+        self.assertIn("comiendo", again.json()["detail"])
+
+    def test_pause_is_per_pet_and_zero_disables_it(self):
+        pets.CFG["action_pause_seconds"] = 30
+        pid = self.adopt()["id"]
+        self.client.post(f"/api/pets/{pid}/act/food")
+        pets.CFG["action_pause_seconds"] = 0
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/act/water").status_code, 200)
+
+
+class TestPingTest(PlazaBase):
+    def test_ping_reaches_the_other_tester_only(self):
+        b = self.other_player()
+        self.assertEqual(self.client.post("/api/test/ping").status_code, 403)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET is_tester = 1 WHERE email = 'ana@example.com'"))
+        self.assertEqual(self.client.post("/api/test/ping").status_code, 409)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET is_tester = 1"))
+        self.assertEqual(self.client.post("/api/test/ping").json()["sent"], 1)
+        items = b.get("/api/notifications").json()["items"]
+        self.assertEqual((len(items), "Aviso de prueba" in items[0]["text"]), (1, True))
+        self.assertEqual(self.client.get("/api/notifications").json()["items"], [])
 
 
 if __name__ == "__main__":

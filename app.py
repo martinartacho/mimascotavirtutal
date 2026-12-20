@@ -49,7 +49,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {p.ADULT_DAYS} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li><li>Para adoptar otra, tus mascotas deben tener la licencia.</li></ul>
-<h2>Necesidades (cada día)</h2><ul>{targets}</ul><p>El día cambia a las <b>00:00 (hora de Madrid)</b>, sin importar a qué hora hayas atendido a tu mascota ayer. Pulsa cuando quieras, sin esperas. Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
+<h2>Necesidades (cada día)</h2><ul>{targets}</ul><p>El día cambia a las <b>00:00 (hora de Madrid)</b>, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de {p.CFG["action_pause_seconds"]} segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
 <h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
 <li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
 <li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): por ahora solo se guardan en la despensa.</li></ul>
@@ -370,6 +370,20 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         s.merge(row)
         s.commit()
         return state(s, user)
+
+    @app.post("/api/test/ping")
+    def test_ping(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        if not user.is_tester:
+            raise HTTPException(403, "solo para cuentas de prueba")
+        others = s.scalars(select(db.User).where(db.User.is_tester.is_(True), db.User.id != user.id)).all()
+        if not others:
+            raise HTTPException(409, "no hay otro jugador de prueba")
+        now = now_(s)
+        for other in others:
+            notify.send(s, other.id, "test", f"🧪 Aviso de prueba de {user.alias}.", now, force_push=True)
+        s.commit()
+        return {"sent": len(others)}
 
     @app.get("/api/push/config")
     def push_config(request: Request, s: Session = Depends(session)):

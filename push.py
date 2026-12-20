@@ -72,7 +72,7 @@ def count(s: Session, user_id: int) -> int:
     return len(s.scalars(select(db.PushSub.id).where(db.PushSub.user_id == user_id)).all())
 
 
-def _deliver(user_id: int, payload: dict) -> None:
+def _deliver(user_id: int, payload: dict, force: bool = False) -> None:
     cfg = config()
     if cfg is None or _factory is None:
         return
@@ -82,7 +82,7 @@ def _deliver(user_id: int, payload: dict) -> None:
 
     with _factory() as s:
         user = s.get(db.User, user_id)
-        if user is not None and user.last_seen_at is not None and datetime.now(timezone.utc).replace(tzinfo=None) - user.last_seen_at < ACTIVE_SKIP:
+        if not force and user is not None and user.last_seen_at is not None and datetime.now(timezone.utc).replace(tzinfo=None) - user.last_seen_at < ACTIVE_SKIP:
             return
         for row in s.scalars(select(db.PushSub).where(db.PushSub.user_id == user_id)).all():
             try:
@@ -99,7 +99,7 @@ def _deliver(user_id: int, payload: dict) -> None:
         s.commit()
 
 
-def send(user_id: int, kind: str, text: str) -> None:
+def send(user_id: int, kind: str, text: str, force: bool = False) -> None:
     if config() is None or _factory is None:
         return
-    threading.Thread(target=_deliver, args=(user_id, {"title": "Mascotas 2", "body": text, "tag": kind, "url": "/"}), daemon=True).start()
+    threading.Thread(target=_deliver, args=(user_id, {"title": "Mascotas 2", "body": text, "tag": kind, "url": "/"}, force), daemon=True).start()

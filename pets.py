@@ -16,7 +16,8 @@ TARGETS = {
     "dog": {"food": 1, "water": 1, "clean": 2, "move": 2},
     "rabbit": {"food": 2, "water": 1, "clean": 1, "move": 1},
 }
-NEED_NAME = {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"}
+GERUND = {"food": "comiendo", "water": "bebiendo", "clean": "limpiando", "move": "moviéndose", "pet": "recibiendo caricias"}
+NEED_NAME = {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover", "pet": "caricias"}
 NEED_ILLNESS = {"food": "indigestion", "water": "bloating", "clean": "irritation", "move": "strain"}
 ILLNESS_NAME = {"virus": "virus", "epidemic": "epidemia", "indigestion": "empacho", "bloating": "hinchazón", "irritation": "irritación", "strain": "sobreesfuerzo", "neglect": "descuido", "poison": "intoxicación"}
 FULL_PHRASE = {
@@ -54,6 +55,10 @@ def love(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> di
     tick(s, pet, now)
     if pet.state not in ("ok", "ill"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    busy = busy_state(s, pet, now)
+    if busy:
+        raise GameError(f"{pet.name} está {GERUND[busy['need']]}: espera {busy['seconds_left']} s.")
+    s.add(db.Act(pet_id=pet.id, need="pet", at=now, excess=False))
     current = affection_now(s, pet, now)
     word, full = LOVE_KINDS[kind]
     said = full.replace("{o}", "a" if pet.sex == "f" else "o")
@@ -160,6 +165,7 @@ SETTINGS = {
     "meet_virtual_ratos": ("Quedada virtual: ratos que gana quien la propone", 1, 0, 50),
     "meet_online_affection": ("Quedada en línea: cariño que gana cada mascota", 15, 0, 100),
     "meet_online_ratos": ("Quedada en línea: ratos que gana cada jugador", 10, 0, 100),
+    "action_pause_seconds": ("Pausa entre dos cuidados de una misma mascota (segundos, 0 = sin pausa)", 30, 0, 300),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
 }
 CFG = {k: v[1] for k, v in SETTINGS.items()}
@@ -364,6 +370,18 @@ def clinic_service(s: Session, user: db.User, pet: db.Pet, kind: str, now: datet
         log(s, pet, now, "clinic_svc", "Licencia concedida.")
 
 
+def busy_state(s: Session, pet: db.Pet, now: datetime) -> dict | None:
+    """The pet is busy with its last care for a few seconds, so two cares cannot be chained instantly."""
+    pause = CFG["action_pause_seconds"]
+    if pause <= 0:
+        return None
+    last = s.execute(select(db.Act.need, db.Act.at).where(db.Act.pet_id == pet.id).order_by(db.Act.at.desc(), db.Act.id.desc()).limit(1)).first()
+    if last is None:
+        return None
+    left = pause - (now - last.at).total_seconds()
+    return {"need": last.need, "seconds_left": int(left + 0.999), "pause": pause} if left > 0 else None
+
+
 def view(s: Session, pet: db.Pet, now: datetime) -> dict:
     tick(s, pet, now)
     age = (now - pet.born_at).days
@@ -389,7 +407,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
         "affection": round(affection), "sad": sad, "toys": __import__("shop").qty(s, pet.user_id, "toy:ball"),
         "company": s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0,
-        "friends": __import__("plaza").friends_count(s, pet.id), "clinic": clinic_view(s, pet.user_id, pet, now), "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
+        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
     }
 
 
@@ -403,6 +421,9 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
     tick(s, pet, now)
     if pet.state in ("clinic", "shelter", "lost"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
+    busy = busy_state(s, pet, now)
+    if busy:
+        raise GameError(f"{pet.name} está {GERUND[busy['need']]}: espera {busy['seconds_left']} s.")
     import shop
     item = shop.stock_key(need, pet.species)
     if item and shop.qty(s, user.id, item) < 1:
