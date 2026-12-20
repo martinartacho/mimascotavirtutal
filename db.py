@@ -23,6 +23,18 @@ class User(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     lang: Mapped[str | None] = mapped_column(String(2), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+
+
+class AuthToken(Base):
+    __tablename__ = "auth_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class Pet(Base):
@@ -181,6 +193,11 @@ def make_engine(url: str):
             conn.execute(text("ALTER TABLE users ADD COLUMN lang VARCHAR(2) NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'last_seen_at'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN last_seen_at DATETIME NULL"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'email_verified_at'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL"))
+            conn.execute(text("UPDATE users SET email_verified_at = created_at"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'is_system'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_system TINYINT(1) NOT NULL DEFAULT 0"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection INT NOT NULL DEFAULT 60"))
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))

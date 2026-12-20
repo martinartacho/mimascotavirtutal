@@ -159,7 +159,7 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
         other = inv.to_pet_id if inv.from_pet_id == pet.id else inv.from_pet_id
         rel[other] = ("friends" if inv.status == "accepted" else "sent" if inv.from_pet_id == pet.id else "received", inv.id)
     rows = s.execute(select(db.Pet, db.User.alias).join(db.User, db.User.id == db.Pet.user_id).where(
-        db.Pet.user_id != user.id, db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill"))).order_by(db.Pet.id).limit(PLAZA_LIMIT)).all()
+        db.Pet.user_id != user.id, db.User.is_system.is_(False), db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill"))).order_by(db.Pet.id).limit(PLAZA_LIMIT)).all()
     entries = [_entry(s, p, alias, now, *rel.get(p.id, ("none", None))) for p, alias in rows]
     friends = []
     for fid in friend_ids(s, pet.id):

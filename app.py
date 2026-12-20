@@ -8,17 +8,18 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 import db
 import i18n
+import mailer as mailer_mod
 import pets
 import notify
 import plaza
@@ -27,6 +28,7 @@ import rules
 import wardrobe
 import push
 import shop
+from version import VERSION
 
 STATIC = Path(__file__).parent / "static"
 MAX_PETS = 3
@@ -51,6 +53,27 @@ class Credentials(BaseModel):
     email: str
     password: str
     alias: str = ""
+
+
+class TokenBody(BaseModel):
+    token: str
+
+
+class AdoptFromShelter(BaseModel):
+    name: str = ""
+
+
+class ConfirmBody(BaseModel):
+    confirm: str
+
+
+class EmailBody(BaseModel):
+    email: str
+
+
+class ResetBody(BaseModel):
+    token: str
+    password: str
 
 
 class NewPet(BaseModel):
@@ -112,7 +135,11 @@ class Advance(BaseModel):
     hours: float
 
 
-def create_app(engine=None, secret: str | None = None) -> FastAPI:
+def create_app(engine=None, secret: str | None = None, mailer=None, require_verify: bool | None = None) -> FastAPI:
+    mailer = mailer or mailer_mod.smtp_mailer
+    if require_verify is None:
+        require_verify = os.environ.get("MASCOTAS2_REQUIRE_VERIFY", "1") == "1"
+    base_url = os.environ.get("MASCOTAS2_BASE_URL", "https://mascotas.artacho.org").rstrip("/")
     engine = engine or db.make_engine(os.environ.get("MASCOTAS2_DB_URL", "mysql+pymysql://root@127.0.0.1:3306/mascotas2"))
     Session_ = db.make_session_factory(engine)
     push.configure(Session_)
@@ -147,10 +174,12 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
     def now_(s: Session) -> datetime:
         return (datetime.now(timezone.utc).replace(tzinfo=None) + offset(s)).replace(microsecond=0)
 
-    def me(request: Request, s: Session) -> db.User:
+    def me(request: Request, s: Session, need_verified: bool = True) -> db.User:
         user = s.get(db.User, request.session.get("uid") or 0)
         if user is None:
             raise HTTPException(401, "entra con tu cuenta")
+        if need_verified and require_verify and user.email_verified_at is None:
+            raise HTTPException(403, "verifica tu correo para jugar")
         lang = request.headers.get("x-lang")
         if lang in i18n.LANGS and user.lang != lang:
             user.lang = lang
@@ -195,7 +224,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -261,11 +290,11 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         }
 
     @app.post("/api/register", status_code=201)
-    def register(body: Credentials, request: Request, s: Session = Depends(session)):
+    def register(body: Credentials, request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
         email = body.email.strip().lower()
         if "@" not in email or len(body.password) < 8 or not 3 <= len(body.alias.strip()) <= 20:
             raise HTTPException(422, "correo válido, contraseña de 8 o más y alias de 3 a 20 letras")
-        user = db.User(email=email, password_hash=hash_password(body.password), alias=body.alias.strip(), created_at=now_(s), ratos=pets.CFG["start_ratos"], last_pay_at=now_(s))
+        user = db.User(email=email, password_hash=hash_password(body.password), alias=body.alias.strip(), created_at=now_(s), ratos=pets.CFG["start_ratos"], last_pay_at=now_(s), lang=i18n.clean(request.headers.get("x-lang")))
         s.add(user)
         try:
             s.commit()
@@ -273,6 +302,164 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
             s.rollback()
             raise HTTPException(409, "ese correo ya está registrado")
         request.session["uid"] = user.id
+        if require_verify:
+            send_token(s, user, "verify", tasks)
+        return {"ok": True}
+
+    def real_now() -> datetime:
+        return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+
+    def send_token(s: Session, user: db.User, kind: str, tasks: BackgroundTasks) -> bool:
+        now = real_now()
+        last = s.scalar(select(func.max(db.AuthToken.created_at)).where(db.AuthToken.user_id == user.id, db.AuthToken.kind == kind))
+        if last is not None and (now - last).total_seconds() < 60:
+            return False
+        recent = s.scalar(select(func.count()).select_from(db.AuthToken).where(db.AuthToken.user_id == user.id, db.AuthToken.kind == kind, db.AuthToken.created_at > now - timedelta(hours=1)))
+        if recent >= 5:
+            return False
+        token = secrets.token_urlsafe(32)
+        s.add(db.AuthToken(user_id=user.id, kind=kind, token_hash=hashlib.sha256(token.encode()).hexdigest(), created_at=now, expires_at=now + (timedelta(hours=24) if kind == "verify" else timedelta(hours=1))))
+        s.commit()
+        subject, body = mailer_mod.compose(kind, user.lang, f"{base_url}/#{kind}={token}")
+        tasks.add_task(mailer, user.email, subject, body)
+        return True
+
+    def consume_token(s: Session, token: str, kind: str) -> db.User | None:
+        row = s.scalar(select(db.AuthToken).where(db.AuthToken.token_hash == hashlib.sha256(token.encode()).hexdigest(), db.AuthToken.kind == kind))
+        if row is None:
+            return None
+        user = s.get(db.User, row.user_id)
+        expired = row.expires_at < real_now()
+        s.query(db.AuthToken).filter(db.AuthToken.user_id == row.user_id, db.AuthToken.kind == kind).delete()
+        s.commit()
+        return None if expired else user
+
+    @app.post("/api/verify")
+    def verify_email(body: TokenBody, s: Session = Depends(session)):
+        user = consume_token(s, body.token, "verify")
+        if user is None:
+            raise HTTPException(400, "el enlace no es válido o ha caducado")
+        user.email_verified_at = user.email_verified_at or now_(s)
+        s.commit()
+        return {"ok": True}
+
+    def shelter_user(s: Session, now: datetime) -> db.User:
+        user = s.scalar(select(db.User).where(db.User.is_system.is_(True)))
+        if user is None:
+            user = db.User(email="protectora@system.invalid", password_hash=hash_password(secrets.token_urlsafe(32)), alias="Protectora", ratos=0, is_system=True, created_at=now, email_verified_at=now)
+            s.add(user)
+            s.flush()
+        return user
+
+    def send_to_shelter(s: Session, pet: db.Pet, shelter: db.User, now: datetime) -> None:
+        for model in (db.Invitation, db.Meeting, db.PongGame):
+            s.query(model).filter(or_(model.from_pet_id == pet.id, model.to_pet_id == pet.id)).delete(synchronize_session=False)
+        s.query(db.Act).filter(db.Act.pet_id == pet.id).delete(synchronize_session=False)
+        s.query(db.Event).filter(db.Event.pet_id == pet.id).delete(synchronize_session=False)
+        pet.user_id = shelter.id
+        pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at = "ok", None, now, now, now
+        pet.affection, pet.affection_at, pet.accessories, pet.licensed_at, pet.outbreak_seen = 100, now, None, None, 0
+        pets.log(s, pet, now, "shelter_in", "Llegó a la protectora: su cuidador se fue del juego.")
+
+    def remove_account(s: Session, user: db.User) -> None:
+        now = now_(s)
+        mine = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id)).all()
+        if any(p.state != "lost" for p in mine):
+            shelter = shelter_user(s, now)
+            for pet in mine:
+                if pet.state != "lost":
+                    send_to_shelter(s, pet, shelter, now)
+        s.flush()
+        s.expire_all()
+        s.delete(s.get(db.User, user.id))
+        s.commit()
+
+    @app.post("/api/account/delete")
+    def delete_account(body: ConfirmBody, request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
+        user = me(request, s, need_verified=False)
+        if user.is_admin or user.is_system:
+            raise HTTPException(403, "la cuenta de administración no se puede borrar")
+        names = [n.strip().casefold() for n in s.scalars(select(db.Pet.name).where(db.Pet.user_id == user.id, db.Pet.state != "lost")).all()]
+        typed = body.confirm.strip()
+        if (names and typed.casefold() not in names) or (not names and not (len(typed) == 4 and typed.isdigit())):
+            raise HTTPException(422, "lo que has escrito no coincide")
+        if not send_token(s, user, "delete", tasks):
+            raise HTTPException(429, "espera un minuto antes de pedir otro correo")
+        return {"ok": True}
+
+    @app.post("/api/account/delete/confirm")
+    def delete_account_confirm(body: TokenBody, request: Request, s: Session = Depends(session)):
+        user = consume_token(s, body.token, "delete")
+        if user is None or user.is_admin or user.is_system:
+            raise HTTPException(400, "el enlace no es válido o ha caducado")
+        remove_account(s, user)
+        request.session.clear()
+        return {"ok": True}
+
+    @app.get("/api/shelter")
+    def shelter_list(request: Request, s: Session = Depends(session)):
+        me(request, s)
+        now = now_(s)
+        shelter = s.scalar(select(db.User).where(db.User.is_system.is_(True)))
+        rows = s.scalars(select(db.Pet).where(db.Pet.user_id == shelter.id).order_by(db.Pet.id)).all() if shelter else []
+        return {"pets": [{"id": p.id, "name": p.name, "species": p.species, "sex": p.sex, "stage": pets.stage_of((now - p.born_at).days), "age_days": (now - p.born_at).days, "chip": bool(p.chip_at)} for p in rows]}
+
+    @app.post("/api/shelter/{pet_id}/adopt")
+    def shelter_adopt(pet_id: int, body: AdoptFromShelter, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        pet = s.get(db.Pet, pet_id)
+        shelter = s.scalar(select(db.User).where(db.User.is_system.is_(True)))
+        if pet is None or shelter is None or pet.user_id != shelter.id:
+            raise HTTPException(404, "esa mascota ya no está en la protectora")
+        name = body.name.strip() or pet.name
+        if not 1 <= len(name) <= 20:
+            raise HTTPException(422, "elige un nombre de 1 a 20 letras")
+        current = state(s, user)["adoption"]
+        if not current["allowed"]:
+            raise HTTPException(409, current["reason"])
+        now = now_(s)
+        first = not s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == user.id))
+        pet.user_id, pet.name = user.id, name
+        pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at = "ok", None, now, now, now
+        pets.log(s, pet, now, "adopted", "Adoptada de la protectora.")
+        welcome = 0
+        if first:
+            welcome = pets.CFG["pay_weekly"]
+            user.ratos += welcome
+            user.last_pay_at = now
+            pets.log(s, pet, now, "pay", f"Primera paga por adoptar: +{welcome} ratos.")
+        s.commit()
+        return {**state(s, user), "welcome_pay": welcome}
+
+    @app.post("/api/resend-verification")
+    def resend_verification(request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
+        user = me(request, s, need_verified=False)
+        if user.email_verified_at is not None:
+            return {"ok": True, "sent": False}
+        if not send_token(s, user, "verify", tasks):
+            raise HTTPException(429, "espera un minuto antes de pedir otro correo")
+        return {"ok": True, "sent": True}
+
+    @app.post("/api/forgot")
+    def forgot_password(body: EmailBody, request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
+        user = s.scalar(select(db.User).where(db.User.email == body.email.strip().lower()))
+        if user is not None:
+            if request.headers.get("x-lang") in i18n.LANGS:
+                user.lang = request.headers["x-lang"]
+            send_token(s, user, "reset", tasks)
+        return {"ok": True}
+
+    @app.post("/api/reset")
+    def reset_password(body: ResetBody, request: Request, s: Session = Depends(session)):
+        if len(body.password) < 8:
+            raise HTTPException(422, "la contraseña necesita 8 o más caracteres")
+        user = consume_token(s, body.token, "reset")
+        if user is None:
+            raise HTTPException(400, "el enlace no es válido o ha caducado")
+        user.password_hash = hash_password(body.password)
+        user.email_verified_at = user.email_verified_at or now_(s)
+        s.commit()
+        request.session.clear()
         return {"ok": True}
 
     @app.post("/api/login")
@@ -290,7 +477,10 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
 
     @app.get("/api/state")
     def get_state(request: Request, s: Session = Depends(session)):
-        return state(s, me(request, s))
+        user = me(request, s, need_verified=False)
+        if require_verify and user.email_verified_at is None:
+            return {"unverified": True, "email": user.email, "alias": user.alias, "version": VERSION}
+        return state(s, user)
 
     @app.post("/api/pets", status_code=201)
     def adopt(body: NewPet, request: Request, s: Session = Depends(session)):
@@ -589,7 +779,19 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
 
     @app.get("/")
     def index():
-        return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+        page = (STATIC / "index.html").read_text(encoding="utf-8").replace("__BUILD__", VERSION)
+        return HTMLResponse(page, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/version")
+    def get_version():
+        return {"version": VERSION}
+
+    @app.middleware("http")
+    async def revalidate_static(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/static/") and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
