@@ -1142,6 +1142,20 @@ class I18nTest(Base):
         st = self.client.get("/api/state", headers={"X-Lang": "ca"}).json()
         self.assertEqual(st["pets"][-1]["name"], "Cariño")
 
+    def test_rules_page_in_three_languages_with_real_values(self):
+        es = self.client.get("/normas?lang=es").text
+        ca = self.client.get("/normas?lang=ca").text
+        en = self.client.get("/normas?lang=en").text
+        self.assertIn("5 ratos + 3 por cada día entero", es)
+        self.assertIn("5 estones + 3 per cada dia sencer", ca)
+        self.assertIn("5 moments + 3 for each full day", en)
+        self.assertIn('<html lang="ca">', ca)
+        self.assertIn("Gat</b>: menjar 1", ca)
+        self.assertIn("Dog</b>: eat 1, drink 1, clean 2, move 2", en)
+        self.assertNotIn("{", ca.split("<main>")[1])
+        self.assertIn('<html lang="es">', self.client.get("/normas?lang=xx").text)
+        self.assertIn('<html lang="en">', self.client.get("/normas", headers={"Accept-Language": "en-GB"}).text)
+
     def test_every_dictionary_entry_translates_its_own_example(self):
         import re
         import i18n
