@@ -1,0 +1,209 @@
+/* Traducción de la interfaz. El texto fuente está en español; cada entrada es [español, catalán, inglés].
+   {s} = texto variable (nombre...), {n} = número; en la traducción se usan {1}, {2}... según el orden de aparición.
+   "=" delante = la frase debe ser todo el texto del nodo. Sin "=" = fragmento dentro de un texto. */
+(function () {
+  const LANGS = ['es', 'ca', 'en'];
+  let lang = localStorage.getItem('lang');
+  if (!LANGS.includes(lang)) { const n = (navigator.language || 'es').slice(0, 2); lang = LANGS.includes(n) ? n : 'es'; }
+  window.LANG = lang;
+  window.LANGS = LANGS;
+  document.documentElement.lang = lang;
+  window.setLang = l => { localStorage.setItem('lang', l); location.reload(); };
+  if (lang === 'es') { window.tx = s => s; window.w = s => s; return; }
+
+  const E = [
+    // ---- Estructura fija ----
+    ['=Súper', 'Súper', 'Supermarket'], ['🛒 Súper', '🛒 Súper', '🛒 Supermarket'], ['💳 Pagar compra', '💳 Pagar la compra', '💳 Pay for purchase'],
+    ['=Cerrar', 'Tanca', 'Close'], ['🥫 Despensa', '🥫 Rebost', '🥫 Pantry'], ['=Despensa', 'Rebost', 'Pantry'],
+    ['Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.', 'Menjar, beure i netejar gasten una ració cada cop. S\'omple comprant al Súper.', 'Eating, drinking and cleaning use up one portion each time. Fill it by shopping at the Supermarket.'],
+    ['⚙️ Valores del juego', '⚙️ Valors del joc', '⚙️ Game values'], ['Los cambios valen al instante para todos.', 'Els canvis valen a l\'instant per a tothom.', 'Changes apply instantly to everyone.'],
+    ['🎾 Lanza la pelota', '🎾 Llança la pilota', '🎾 Throw the ball'], ['🏓 Ping-pong', '🏓 Ping-pong', '🏓 Ping-pong'], ['=Salir', 'Surt', 'Leave'],
+    ['🔁 Otra partida', '🔁 Una altra partida', '🔁 Another game'], ['🔁 Pedir revancha', '🔁 Demanar la revenja', '🔁 Ask for a rematch'],
+    ['=Avisos', 'Avisos', 'Notifications'], ['=Menú', 'Menú', 'Menu'],
+    ['🧪 Entrar como prueba', '🧪 Entra com a prova', '🧪 Log in as test'], ['=Correo', 'Correu', 'Email'], ['=Contraseña (mín. 8)', 'Contrasenya (mín. 8)', 'Password (min. 8)'],
+    ['=Alias (solo para crear cuenta)', 'Àlies (només per crear el compte)', 'Alias (only when creating an account)'], ['=Nombre', 'Nom', 'Name'],
+    ['=Entrar', 'Entra', 'Log in'], ['=Crear cuenta', 'Crea un compte', 'Create account'], ['💰 Cobrar {n} ratos', '💰 Cobra {1} estones', '💰 Collect {1} moments'], ['=💰 Cobrar', '💰 Cobra', '💰 Collect'],
+    ['paga semanal lista', 'paga setmanal a punt', 'weekly pay ready'], ['próxima paga en {n} d {n} h', 'propera paga d\'aquí a {1} d {2} h', 'next pay in {1} d {2} h'], ['próxima paga en {n} h', 'propera paga d\'aquí a {1} h', 'next pay in {1} h'],
+    ['🏘️ Lugares', '🏘️ Llocs', '🏘️ Places'], ['=Clínica', 'Clínica', 'Clinic'], ['=Accesorios', 'Accessoris', 'Accessories'], ['=Peluquería', 'Perruqueria', 'Groomer'], ['=Escuela', 'Escola', 'School'], ['=pronto', 'aviat', 'soon'],
+    ['🏛️ Plaza', '🏛️ Plaça', '🏛️ Square'], ['{n} amigas', '{1} amigues', '{1} friends'], ['{n} amiga', '{1} amiga', '{1} friend'],
+    ['=Adoptar', 'Adopta', 'Adopt'], ['Cuidados cada día:', 'Cures cada dia:', 'Daily care:'], ['=Sexo', 'Sexe', 'Sex'], ['=Edad', 'Edat', 'Age'],
+    ['🧪 Pruebas', '🧪 Proves', '🧪 Tests'], ['Reloj adelantado:', 'Rellotge avançat:', 'Clock moved forward:'], ['h. ⚠️ El reloj es de', 'h. ⚠️ El rellotge és de', 'h. ⚠️ The clock belongs to'],
+    ['=todos', 'tots', 'all'], ['los jugadores y no se puede atrasar. Después de avanzar, recarga la otra cuenta.', 'els jugadors i no es pot endarrerir. Després d\'avançar, recarrega l\'altre compte.', 'players and cannot be moved back. After moving forward, reload the other account.'],
+    ['=+1 día', '+1 dia', '+1 day'], ['=+3 días', '+3 dies', '+3 days'], ['=+7 días', '+7 dies', '+7 days'], ['=Empezar de cero', 'Començar de zero', 'Start over'], ['📨 Aviso al otro jugador', '📨 Avís a l\'altre jugador', '📨 Notify the other player'],
+    ['=Aceptar', 'Accepta', 'Accept'], ['=Jugar', 'Juga', 'Play'], ['=Guardar', 'Desa', 'Save'], ['=Quitar', 'Treu', 'Take off'], ['=Poner', 'Posa', 'Put on'], ['=Cancelar', 'Cancel·la', 'Cancel'],
+    ['ratos', 'estones', 'moments'], ['rato', 'estona', 'moment'], ['Cariño', 'Afecte', 'Affection'], ['cariño', 'afecte', 'affection'], ['{n} ratos', '{1} estones', '{1} moments'], ['{n} rato', '{1} estona', '{1} moment'],
+    // ---- Menú ----
+    ['📖 Diario de {s}', '📖 Diari de {1}', '📖 {1}\'s diary'], ['📲 Avisos en este dispositivo: sí', '📲 Avisos en aquest dispositiu: sí', '📲 Notifications on this device: yes'],
+    ['📲 Avisos en este dispositivo: no (bloqueados)', '📲 Avisos en aquest dispositiu: no (bloquejats)', '📲 Notifications on this device: no (blocked)'],
+    ['📲 Avisos en este dispositivo: instalar la app', '📲 Avisos en aquest dispositiu: instal·la l\'app', '📲 Notifications on this device: install the app'],
+    ['📲 Avisos en este dispositivo: no', '📲 Avisos en aquest dispositiu: no', '📲 Notifications on this device: no'],
+    ['Sonido de avisos: sí', 'So dels avisos: sí', 'Notification sound: yes'], ['Sonido de avisos: no', 'So dels avisos: no', 'Notification sound: no'],
+    ['🐾 Adoptar una mascota', '🐾 Adopta una mascota', '🐾 Adopt a pet'], ['⚙️ Valores (ratos y precios)', '⚙️ Valors (estones i preus)', '⚙️ Values (moments and prices)'],
+    ['📜 Normas del juego', '📜 Normes del joc', '📜 Game rules'], ['🚪 Salir', '🚪 Surt', '🚪 Log out'],
+    ['🌐 Idioma:', '🌐 Idioma:', '🌐 Language:'],
+    // ---- Tarjeta de la mascota ----
+    ['Aún no tienes mascota', 'Encara no tens cap mascota', 'You don\'t have a pet yet'],
+    ['Ya no está. Se perdió para siempre.', 'Ja no hi és. Es va perdre per sempre.', 'It is gone. It was lost forever.'],
+    ['🏠 Está en la protectora desde hace {n} días.', '🏠 És a la protectora des de fa {1} dies.', '🏠 It has been at the shelter for {1} days.'],
+    ['Tiene xip: no se perderá.', 'Té xip: no es perdrà.', 'It has a chip: it won\'t be lost.'], ['Si pasan 14 días, se pierde.', 'Si passen 14 dies, es perd.', 'After 14 days, it is lost.'],
+    ['Recuperarla ({n} ratos)', 'Recuperar-la ({1} estones)', 'Get it back ({1} moments)'],
+    ['🏥 Está en la clínica desde hace {n} días. Si pasan 7 días, irá a la protectora.', '🏥 És a la clínica des de fa {1} dies. Si passen 7 dies, anirà a la protectora.', '🏥 It has been at the clinic for {1} days. After 7 days, it goes to the shelter.'],
+    ['Sacarla de la clínica ({n} ratos)', 'Treure-la de la clínica ({1} estones)', 'Take it out of the clinic ({1} moments)'],
+    ['🤒 Está mala: {s}.', '🤒 Està malalta: {1}.', '🤒 It is ill: {1}.'], ['💊 Tratamiento ({n} ratos)', '💊 Tractament ({1} estones)', '💊 Treatment ({1} moments)'],
+    ['🍽️ Comiendo', '🍽️ Menjant', '🍽️ Eating'], ['💧 Bebiendo', '💧 Bevent', '💧 Drinking'], ['🧼 Limpiando', '🧼 Netejant', '🧼 Cleaning'], ['🏃 Moviéndose', '🏃 Movent-se', '🏃 Moving'], ['🤗 Acariciando', '🤗 Acaronant', '🤗 Petting'],
+    ['🍽️ Comer', '🍽️ Menjar', '🍽️ Eat'], ['💧 Beber', '💧 Beure', '💧 Drink'], ['🧼 Limpiar', '🧼 Netejar', '🧼 Clean'], ['🏃 Mover', '🏃 Moure', '🏃 Move'],
+    ['💗 Cariño', '💗 Afecte', '💗 Affection'], ['· con compañía', '· amb companyia', '· with company'], ['👥 {n} amigas', '👥 {1} amigues', '👥 {1} friends'], ['👥 {n} amiga', '👥 {1} amiga', '👥 {1} friend'],
+    ['😢 Está triste: no da el rato del paseo hasta que le des cariño.', '😢 Està trista: no dona l\'estona del passeig fins que li donis afecte.', '😢 It is sad: no walk reward until you give it affection.'],
+    ['🤗 Caricias', '🤗 Carícies', '🤗 Petting'], ['🎾 Pelota ({n} partidas)', '🎾 Pilota ({1} partides)', '🎾 Ball ({1} games)'],
+    ['🦠 Ha llegado {s}. Las mascotas sin vacuna pueden enfermar.', '🦠 Ha arribat {1}. Les mascotes sense vacuna poden emmalaltir.', '🦠 There is {1} going around. Pets without a vaccine can get ill.'],
+    ['=un virus', 'un virus', 'a virus'], ['=una epidemia', 'una epidèmia', 'an epidemic'],
+    ['=empacho', 'indigestió', 'indigestion'], ['=hinchazón', 'inflor', 'bloating'], ['=irritación', 'irritació', 'irritation'], ['=sobreesfuerzo', 'sobreesforç', 'overexertion'], ['=descuido', 'descuit', 'neglect'], ['=intoxicación', 'intoxicació', 'poisoning'], ['=virus', 'virus', 'virus'], ['=epidemia', 'epidèmia', 'epidemic'],
+    ['=gato', 'gat', 'cat'], ['=perro', 'gos', 'dog'], ['=conejo', 'conill', 'rabbit'], ['=hembra', 'femella', 'female'], ['=macho', 'mascle', 'male'],
+    ['=cría', 'cria', 'baby'], ['=joven', 'jove', 'young'], ['=adulto', 'adult', 'adult'], ['=cria', 'cria', 'baby'],
+    ['=Gato', 'Gat', 'Cat'], ['=Perro', 'Gos', 'Dog'], ['=Conejo', 'Conill', 'Rabbit'], ['=Hembra', 'Femella', 'Female'], ['=Macho', 'Mascle', 'Male'], ['=Cría', 'Cria', 'Baby'], ['=Joven', 'Jove', 'Young'], ['=Adulto', 'Adult', 'Adult'],
+    ['Independiente y limpio. Necesita comer, beber, limpiar y moverse una vez al día.', 'Independent i net. Necessita menjar, beure, netejar i moure\'s una vegada al dia.', 'Independent and clean. Needs to eat, drink, clean and move once a day.'],
+    ['Cariñoso y activo. Come y bebe una vez al día, pero necesita limpieza y ejercicio dos veces al día.', 'Afectuós i actiu. Menja i beu una vegada al dia, però necessita neteja i exercici dues vegades al dia.', 'Affectionate and active. Eats and drinks once a day, but needs cleaning and exercise twice a day.'],
+    ['Tranquilo y delicado. Come dos veces al día (heno y pienso); beber, limpiar y moverse, una vez al día.', 'Tranquil i delicat. Menja dues vegades al dia (fenc i pinso); beure, netejar i moure\'s, una vegada al dia.', 'Calm and delicate. Eats twice a day (hay and pellets); drinks, cleans and moves once a day.'],
+    [' (adulto en {n} días)', ' (adult d\'aquí a {1} dies)', ' (adult in {1} days)'], [' (ya es adulto)', ' (ja és adult)', ' (already adult)'],
+    ['Hasta que sea adulto ({n} días) no podrás adoptar otra mascota.', 'Fins que sigui adult ({1} dies) no podràs adoptar una altra mascota.', 'Until it is an adult ({1} days) you can\'t adopt another pet.'],
+    ['Al ser adulto, podrás adoptar otra mascota enseguida.', 'En ser adult, podràs adoptar una altra mascota de seguida.', 'Once it is an adult, you can adopt another pet right away.'],
+    ['Elige primero una especie.', 'Tria primer una espècie.', 'Choose a species first.'],
+    ['¡Adoptada! Has cobrado tu primera paga: +{n} ratos.', 'Adoptada! Has cobrat la teva primera paga: +{1} estones.', 'Adopted! You collected your first pay: +{1} moments.'], ['¡Adoptada!', 'Adoptada!', 'Adopted!'],
+    // ---- Invitaciones ----
+    ['🟢 ', '🟢 ', '🟢 '], ['(de {s}) te invita a una quedada en línea con {s}.', '(de {1}) et convida a una quedada en línia amb {2}.', '(from {1}) invites you to an online meetup with {2}.'],
+    ['(de {s}) te invita a jugar al ping-pong con {s}.', '(de {1}) et convida a jugar a ping-pong amb {2}.', '(from {1}) invites you to play ping-pong with {2}.'],
+    ['(de {s}) quiere ser amiga de {s}.', '(de {1}) vol ser amiga de {2}.', '(from {1}) wants to be friends with {2}.'],
+    ['Invitación rechazada.', 'Invitació rebutjada.', 'Invitation declined.'], ['Petición rechazada.', 'Petició rebutjada.', 'Request declined.'], ['Petición enviada.', 'Petició enviada.', 'Request sent.'], ['🎉 ¡Ya sois amigas!', '🎉 Ja sou amigues!', '🎉 You are friends now!'],
+    ['📨 Invitación enviada: en cuanto acepte, empieza la partida.', '📨 Invitació enviada: tan bon punt accepti, comença la partida.', '📨 Invitation sent: the game starts as soon as they accept.'],
+    ['📨 Invitación enviada: tiene 5 minutos para aceptar. Cuando acepte, empieza la partida.', '📨 Invitació enviada: té 5 minuts per acceptar. Quan accepti, comença la partida.', '📨 Invitation sent: they have 5 minutes to accept. The game starts when they do.'],
+    ['📨 Invitación enviada: tiene 5 minutos para aceptar.', '📨 Invitació enviada: té 5 minuts per acceptar.', '📨 Invitation sent: they have 5 minutes to accept.'],
+    ['☕ ¡Quedada hecha! Cariño +{n}, ratos +{n}.', '☕ Quedada feta! Afecte +{1}, estones +{2}.', '☕ Meetup done! Affection +{1}, moments +{2}.'],
+    ['🟢 ¡Quedada en línea! Cariño +{n}, ratos +{n}.', '🟢 Quedada en línia! Afecte +{1}, estones +{2}.', '🟢 Online meetup! Affection +{1}, moments +{2}.'],
+    // ---- Plaza ----
+    ['🐾 Todas', '🐾 Totes', '🐾 All'], ['=amiga', 'amiga', 'friend'], ['=petición', 'petició', 'request'],
+    ['Ahora mismo no hay más mascotas con xip en la plaza.', 'Ara mateix no hi ha més mascotes amb xip a la plaça.', 'There are no more chipped pets in the square right now.'],
+    ['No hay mascotas de esa especie en la plaza.', 'No hi ha mascotes d\'aquesta espècie a la plaça.', 'There are no pets of that species in the square.'],
+    ['Quitar amistad', 'Treure l\'amistat', 'Remove friendship'], ['Petición enviada: espera su respuesta.', 'Petició enviada: espera la resposta.', 'Request sent: wait for the answer.'],
+    ['Te ha pedido amistad: mira arriba.', 'T\'ha demanat amistat: mira a dalt.', 'They asked to be friends: look above.'], ['🤝 Pedir amistad', '🤝 Demanar amistat', '🤝 Ask to be friends'],
+    ['☕ Quedada virtual', '☕ Quedada virtual', '☕ Virtual meetup'], ['🟢 Quedada en línea', '🟢 Quedada en línia', '🟢 Online meetup'], ['🏓 Ping-pong en directo', '🏓 Ping-pong en directe', '🏓 Live ping-pong'],
+    ['dos tiempos · cariño y ratos', 'dues parts · afecte i estones', 'two halves · affection and moments'], ['· dueño:', '· amo:', '· owner:'], ['· 🤝 amiga de {s}', '· 🤝 amiga de {1}', '· 🤝 friends with {1}'],
+    ['🔖 {s} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.', '🔖 {1} necessita el xip per fer vida social. Compra\'n un al Súper (💊 Farmàcia) i aplica\'l a la seva 🏥 Clínica.', '🔖 {1} needs a chip to socialise. Buy one at the Supermarket (💊 Pharmacy) and apply it at its 🏥 Clinic.'],
+    ['{s} no puede ir a la plaza ahora mismo.', '{1} no pot anar a la plaça ara mateix.', '{1} can\'t go to the square right now.'],
+    // ---- Súper y despensa ----
+    ['🍽️ Alimentación', '🍽️ Alimentació', '🍽️ Food'], ['🧼 Limpieza', '🧼 Neteja', '🧼 Cleaning'], ['💊 Farmacia', '💊 Farmàcia', '💊 Pharmacy'], ['🧸 Juguetes', '🧸 Joguines', '🧸 Toys'], ['🎀 Accesorios', '🎀 Accessoris', '🎀 Accessories'],
+    ['Pienso para gatos', 'Pinso per a gats', 'Cat food'], ['Pienso para perros', 'Pinso per a gossos', 'Dog food'], ['Heno y pienso para conejos', 'Fenc i pinso per a conills', 'Hay and pellets for rabbits'], ['Agua fresca', 'Aigua fresca', 'Fresh water'],
+    ['Tableta de chocolate', 'Rajola de xocolata', 'Chocolate bar'], ['Pizza familiar', 'Pizza familiar', 'Family pizza'], ['Bandeja de uvas', 'Safata de raïm', 'Tray of grapes'], ['Arena para gatos', 'Sorra per a gats', 'Cat litter'],
+    ['Bolsas y limpieza para perros', 'Bosses i neteja per a gossos', 'Bags and cleaning for dogs'], ['Lecho para conejos', 'Llit per a conills', 'Bedding for rabbits'], ['Lejía', 'Lleixiu', 'Bleach'], ['Limpiador de suelos', 'Netejador de terres', 'Floor cleaner'],
+    ['Xip (microchip)', 'Xip (microxip)', 'Chip (microchip)'], ['Vacuna', 'Vacuna', 'Vaccine'], ['Licencia', 'Llicència', 'Licence'], ['{n} partidas', '{1} partides', '{1} games'], ['{n} partida', '{1} partida', '{1} game'], ['Pelota de juego (partidas)', 'Pilota de joc (partides)', 'Game ball (games)'], ['Pelota de juego', 'Pilota de joc', 'Game ball'],
+    ['Collar', 'Collaret', 'Collar'], ['Jaula', 'Gàbia', 'Cage'], ['Sombrero', 'Barret', 'Hat'], ['Abrigo', 'Abric', 'Coat'], ['=gratis', 'gratis', 'free'],
+    ['🧺 {n} artículos = {n} ratos', '🧺 {1} articles = {2} estones', '🧺 {1} items = {2} moments'], ['🧺 {n} artículo = {n} ratos', '🧺 {1} article = {2} estones', '🧺 {1} item = {2} moments'],
+    ['🛒 Compra pagada', '🛒 Compra pagada', '🛒 Purchase paid'], ['ya está en tu despensa.', 'ja és al teu rebost.', 'it is now in your pantry.'],
+    ['Está vacía. Ve al Súper a llenarla.', 'És buida. Ves al Súper a omplir-lo.', 'It is empty. Go to the Supermarket to fill it.'], ['=Dar a {s}', 'Dona a {1}', 'Give to {1}'],
+    ['¿Seguro que quieres dárselo a {s}? Si no es apto, se pondrá mala.', 'Segur que vols donar-ho a {1}? Si no és apte, es posarà malalta.', 'Are you sure you want to give it to {1}? If it is not suitable, it will get ill.'],
+    ['🤢 {s} ha comido «{s}» y se ha puesto mala.', '🤢 {1} ha menjat «{2}» i s\'ha posat malalta.', '🤢 {1} ate «{2}» and got ill.'],
+    ['💰 Has cobrado {n} ratos.', '💰 Has cobrat {1} estones.', '💰 You collected {1} moments.'],
+    ['¿Comprar ahora una ración de emergencia?', 'Comprar ara una ració d\'emergència?', 'Buy an emergency portion now?'],
+    ['🤒 Te has pasado: {s} se ha puesto malo ({s}).', '🤒 T\'has passat: {1} s\'ha posat malalt ({2}).', '🤒 You overdid it: {1} got ill ({2}).'], ['🏥 Te has pasado otra vez: {s} ha acabado en la clínica.', '🏥 T\'has passat una altra vegada: {1} ha acabat a la clínica.', '🏥 You overdid it again: {1} ended up at the clinic.'],
+    // ---- Clínica y accesorios ----
+    ['=🏥 Clínica de {s}', '🏥 Clínica de {1}', '🏥 {1}\'s clinic'], ['Lo que pagas en el 🛒 Súper (💊 Farmacia) llega aquí y se aplica desde aquí.', 'El que pagues al 🛒 Súper (💊 Farmàcia) arriba aquí i s\'aplica des d\'aquí.', 'What you pay for at the 🛒 Supermarket (💊 Pharmacy) arrives here and is applied from here.'],
+    ['=🔖 Xip', '🔖 Xip', '🔖 Chip'], ['=💉 Vacuna', '💉 Vacuna', '💉 Vaccine'], ['=📄 Licencia', '📄 Llicència', '📄 Licence'],
+    ['Una vez en la vida. Con xip nunca se pierde del todo.', 'Un cop a la vida. Amb xip mai no es perd del tot.', 'Once in a lifetime. With a chip it is never fully lost.'],
+    ['Vale para su etapa actual ({s}). Protege de virus y epidemias.', 'Val per a la seva etapa actual ({1}). Protegeix de virus i epidèmies.', 'Valid for its current stage ({1}). Protects against viruses and epidemics.'],
+    ['Concedida.', 'Concedida.', 'Granted.'], ['Una vez en la vida. Hace falta para adoptar más mascotas.', 'Un cop a la vida. Cal per adoptar més mascotes.', 'Once in a lifetime. Needed to adopt more pets.'],
+    ['Aplicar (tienes {n})', 'Aplica (en tens {1})', 'Apply (you have {1})'], ['Se compra en el Súper, 💊 Farmacia ({n} ratos)', 'Es compra al Súper, 💊 Farmàcia ({1} estones)', 'Buy it at the Supermarket, 💊 Pharmacy ({1} moments)'],
+    ['=🎀 Accesorios de {s}', '🎀 Accessoris de {1}', '🎀 {1}\'s accessories'], ['frena {n} de cariño al día', 'frena {1} d\'afecte al dia', 'slows {1} affection per day'], ['No lleva ningún accesorio.', 'No porta cap accessori.', 'It is not wearing any accessory.'],
+    ['no es para su especie', 'no és per a la seva espècie', 'not for its species'], ['No tienes accesorios en la despensa. Se compran en el 🛒 Súper (pasillo 🎀).', 'No tens accessoris al rebost. Es compren al 🛒 Súper (passadís 🎀).', 'You have no accessories in your pantry. Buy them at the 🛒 Supermarket (🎀 aisle).'],
+    ['Lleva ({n}/{n})', 'Porta ({1}/{2})', 'Wearing ({1}/{2})'], ['En tu despensa', 'Al teu rebost', 'In your pantry'], ['💗 En total, su cariño baja {n} puntos menos al día.', '💗 En total, el seu afecte baixa {1} punts menys al dia.', '💗 In total, its affection drops {1} points less per day.'],
+    // ---- Avisos, diario, ajustes ----
+    ['🔔 Avisos', '🔔 Avisos', '🔔 Notifications'], ['Marcar leídos', 'Marca com a llegits', 'Mark as read'], ['No hay avisos.', 'No hi ha avisos.', 'No notifications.'], ['Aún no hay nada escrito.', 'Encara no hi ha res escrit.', 'Nothing written yet.'],
+    ['Por defecto {n} · de {n} a {n}', 'Per defecte {1} · de {2} a {3}', 'Default {1} · from {2} to {3}'], ['Valor guardado.', 'Valor desat.', 'Value saved.'], ['=Hecho.', 'Fet.', 'Done.'],
+    ['Reloj adelantado: {s}.', 'Rellotge avançat: {1}.', 'Clock moved forward: {1}.'], ['📨 Aviso de prueba enviado ({n}). Mira la 🔔 del otro jugador y su móvil.', '📨 Avís de prova enviat ({1}). Mira la 🔔 de l\'altre jugador i el seu mòbil.', '📨 Test notification sent ({1}). Check the other player\'s 🔔 and phone.'], ['Empezamos de cero.', 'Comencem de zero.', 'Starting over.'],
+    ['Avisos quitados en este dispositivo.', 'Avisos retirats en aquest dispositiu.', 'Notifications turned off on this device.'], ['📲 Avisos activados en este dispositivo.', '📲 Avisos activats en aquest dispositiu.', '📲 Notifications turned on for this device.'],
+    ['Sin permiso no podemos avisarte.', 'Sense permís no et podem avisar.', 'Without permission we can\'t notify you.'], ['Los avisos al móvil aún no están activados en el servidor.', 'Els avisos al mòbil encara no estan activats al servidor.', 'Phone notifications are not enabled on the server yet.'],
+    ['No se pudo activar.', 'No s\'ha pogut activar.', 'Could not turn it on.'],
+    ['Para activarlos: pulsa el candado 🔒 junto a la dirección de la web → Permisos (o Configuración del sitio) → Notificaciones → Permitir. Luego recarga la página y vuelve a pulsar aquí.', 'Per activar-los: prem el cadenat 🔒 al costat de l\'adreça web → Permisos (o Configuració del lloc) → Notificacions → Permet. Després recarrega la pàgina i torna a prémer aquí.', 'To turn them on: tap the padlock 🔒 next to the web address → Permissions (or Site settings) → Notifications → Allow. Then reload the page and tap here again.'],
+    ['En iPhone los avisos solo funcionan con la app instalada: pulsa Compartir ⬆️ (abajo, en Safari) → «Añadir a pantalla de inicio» → Añadir. Abre Mascotas 2 desde el nuevo icono, entra en el menú ☰ y pulsa «Avisos en este dispositivo». Hace falta iOS 16.4 o más.', 'A l\'iPhone els avisos només funcionen amb l\'app instal·lada: prem Comparteix ⬆️ (a baix, a Safari) → «Afegeix a la pantalla d\'inici» → Afegeix. Obre Mascotes 2 des de la nova icona, entra al menú ☰ i prem «Avisos en aquest dispositiu». Cal iOS 16.4 o més.', 'On iPhone, notifications only work with the installed app: tap Share ⬆️ (bottom, in Safari) → «Add to Home Screen» → Add. Open Mascotas 2 from the new icon, go to the ☰ menu and tap «Notifications on this device». Requires iOS 16.4 or later.'],
+    // ---- Pelota ----
+    ['🎾 ¡Lanzar!', '🎾 Llança!', '🎾 Throw!'], ['🎾 Lanza la pelota a {s}', '🎾 Llança la pilota a {1}', '🎾 Throw the ball to {1}'], ['No hemos podido validar esta partida.', 'No hem pogut validar aquesta partida.', 'We could not validate this game.'],
+    ['{s} ha recogido la pelota', '{1} ha recollit la pilota', '{1} caught the ball'], ['de {n} veces. Cariño +{n}.', 'de {1} vegades. Afecte +{2}.', 'out of {1} times. Affection +{2}.'],
+    ['Lanzamientos {n}/{n} · Recogidas {n}', 'Llançaments {1}/{2} · Recollides {3}', 'Throws {1}/{2} · Caught {3}'], ['¡La recoge! 🐾', 'La recull! 🐾', 'Caught it! 🐾'], ['Se le escapó', 'Se li va escapar', 'It got away'],
+    ['🤗 Le encantan los mimos.', '🤗 Li encanten les carícies.', '🤗 It loves the cuddles.'], ['🎾 ¡Qué rato de juego!', '🎾 Quina estona de joc!', '🎾 What a fun time!'],
+    // ---- Ping-pong ----
+    ['🏓 Tiempo {n}/2', '🏓 Part {1}/2', '🏓 Half {1}/2'], ['· tiempos {n}-{n} · a {n}', '· parts {1}-{2} · a {3}', '· halves {1}-{2} · to {3}'], ['¡Saca {s}! Prepárate…', 'Serveix {1}! Prepara\'t…', '{1} serves! Get ready…'], ['Saca {s}…', 'Serveix {1}…', '{1} serves…'],
+    ['Mueve el dedo (o el ratón) a izquierda y derecha.', 'Mou el dit (o el ratolí) a esquerra i dreta.', 'Move your finger (or mouse) left and right.'], ['Preparando la partida…', 'Preparant la partida…', 'Getting the game ready…'],
+    ['La partida se ha cerrado: nadie jugaba.', 'La partida s\'ha tancat: ningú jugava.', 'The game was closed: nobody was playing.'], ['🤝 Empate ({n}-{n}).', '🤝 Empat ({1}-{2}).', '🤝 Draw ({1}-{2}).'],
+    ['🏆 ¡Has ganado {n}-{n}!', '🏆 Has guanyat {1}-{2}!', '🏆 You won {1}-{2}!'], ['😅 Has perdido {n}-{n}.', '😅 Has perdut {1}-{2}.', '😅 You lost {1}-{2}.'], ['Se fue de la partida.', 'Se\'n va anar de la partida.', 'They left the game.'], ['Dejaste la partida.', 'Has deixat la partida.', 'You left the game.'],
+    ['💗 +{n} cariño · +{n} ratos', '💗 +{1} afecte · +{2} estones', '💗 +{1} affection · +{2} moments'], ['Sin premio esta vez.', 'Sense premi aquesta vegada.', 'No prize this time.'], ['(no cuenta entre las partidas del día)', '(no compta entre les partides del dia)', '(does not count toward the day\'s games)'],
+    ['Si sales ahora pierdes la partida. ¿Salir?', 'Si surts ara perds la partida. Sortir?', 'If you leave now you lose the game. Leave?'], ['¿Quitar esta amistad?', 'Treure aquesta amistat?', 'Remove this friendship?'],
+    ['Fin del tiempo 1', 'Final de la part 1', 'End of half 1'], ['🏆 Es para ti', '🏆 És per a tu', '🏆 It is yours'], ['Es para {s}', 'És per a {1}', 'It goes to {1}'], ['Tiempo 2: saca {s}', 'Part 2: serveix {1}', 'Half 2: {1} serves'],
+    ['🏓 Tiempo 1', '🏓 Part 1', '🏓 Half 1'], ['Saca {s}', 'Serveix {1}', '{1} serves'], ['Fin de la partida', 'Final de la partida', 'End of the game'], ['Partida cerrada', 'Partida tancada', 'Game closed'], ['🤝 Empate', '🤝 Empat', '🤝 Draw'],
+    ['🏆 ¡Has ganado!', '🏆 Has guanyat!', '🏆 You won!'], ['😅 Has perdido', '😅 Has perdut', '😅 You lost'], ['Tiempos {n} - {n}', 'Parts {1} - {2}', 'Halves {1} - {2}'], ['💗 +{n} · +{n} ratos', '💗 +{1} · +{2} estones', '💗 +{1} · +{2} moments'], ['Sin premio', 'Sense premi', 'No prize'],
+  ];
+
+  const idx = lang === 'ca' ? 1 : 2;
+  const exact = new Map(), anchored = [], frags = [];
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const build = (es, anchor) => {
+    let src = '', n = 0;
+    for (const p of es.split(/(\{[sn]\})/)) {
+      if (p === '{s}') { src += '([^.!?«»:()\\n]+)'; n++; }
+      else if (p === '{n}') { src += '(-?\\d+(?:[.,]\\d+)?)'; n++; }
+      else src += esc(p);
+    }
+    if (anchor) return { re: new RegExp('^' + src + '$', 'u'), n };
+    if (/\p{L}/u.test(es[0])) src = '(?<![\\p{L}\\d])' + src;
+    if (/\p{L}/u.test(es[es.length - 1])) src += '(?![\\p{L}])';
+    return { re: new RegExp(src, 'gu'), n };
+  };
+  for (const e of E) {
+    let es = e[0]; const to = e[idx];
+    if (to === undefined || to === es) continue;
+    if (es[0] === '=') {
+      es = es.slice(1);
+      if (/\{[sn]\}/.test(es)) anchored.push({ ...build(es, true), to }); else exact.set(es, to);
+    } else frags.push({ es, ...build(es, false), to });
+  }
+  frags.sort((a, b) => b.es.length - a.es.length);
+
+  const capT = c => exact.get(c.trim()) ?? c;
+  const fill = (to, caps) => to.replace(/\{(\d)\}/g, (_, k) => capT(caps[k - 1]));
+  function tr(str) {
+    if (typeof str !== 'string' || !/\p{L}/u.test(str)) return str;
+    const t = str.trim();
+    if (exact.has(t)) return str.replace(t, exact.get(t));
+    for (const a of anchored) { const m = t.match(a.re); if (m) return str.replace(t, fill(a.to, m.slice(1))); }
+    const outs = []; let s = str;
+    for (const f of frags) {
+      f.re.lastIndex = 0;
+      s = s.replace(f.re, (...m) => { outs.push(fill(f.to, m.slice(1, 1 + f.n))); return '\uE000' + (outs.length - 1) + '\uE001'; });
+    }
+    for (let i = 0; i < 3 && s.includes('\uE000'); i++) s = s.replace(/\uE000(\d+)\uE001/g, (_, k) => outs[k]);
+    return s;
+  }
+  window.tx = tr;
+  window.w = s => exact.get(String(s).trim()) ?? s;
+
+  const skip = n => { const p = n.parentElement; return !p || !!p.closest('[data-i18n-skip],script,style,textarea'); };
+  const doText = n => { if (skip(n)) return; const v = n.data, t = tr(v); if (t !== v) n.data = t; };
+  const ATTRS = ['placeholder', 'aria-label', 'title'];
+  const doAttrs = el => { for (const a of ATTRS) { const v = el.getAttribute(a); if (v) { const t = tr(v); if (t !== v) el.setAttribute(a, t); } } };
+  function walk(root) {
+    if (root.nodeType === 3) return doText(root);
+    if (root.nodeType !== 1 || root.closest('[data-i18n-skip]')) return;
+    doAttrs(root);
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let n; while ((n = tw.nextNode())) { if (n.nodeType === 3) doText(n); else doAttrs(n); }
+  }
+  const mo = new MutationObserver(recs => {
+    for (const r of recs) {
+      if (r.type === 'childList') r.addedNodes.forEach(walk);
+      else if (r.type === 'characterData') doText(r.target);
+      else if (r.type === 'attributes') doAttrs(r.target);
+    }
+    mo.takeRecords();
+  });
+  const nativeConfirm = window.confirm.bind(window);
+  window.confirm = m => nativeConfirm(tr(m));
+  const start = () => { walk(document.body); mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
