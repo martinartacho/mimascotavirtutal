@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mascotas 2</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<meta name="theme-color" content="#2e7d5b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mascotas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   :root { --accent:#2e7d5b; --ink:#1f2a24; --bg:#f4f1ea; }
   body { font-family:system-ui,sans-serif; background:var(--bg); color:var(--ink); margin:0; padding:12px; }
@@ -210,7 +217,7 @@ let lastState = null, selectedPet = null;
 function renderMenu() {
   const items = lastState ? [`<div style="padding:8px 12px;font-size:.85rem;color:#666;border-bottom:1px solid #eee;word-break:break-all">👤 ${esc(lastState.email)}</div>`] : [];
   (lastState ? lastState.pets : []).forEach(p => items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`));
-  if (lastState && pushStatus !== 'unsupported') items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPush">📲 Avisos en este dispositivo: ${pushStatus === 'on' ? 'sí' : pushStatus === 'denied' ? 'no (bloqueados)' : 'no'}</button>`);
+  if (lastState && pushStatus !== 'unsupported') items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPush">📲 Avisos en este dispositivo: ${pushStatus === 'on' ? 'sí' : pushStatus === 'denied' ? 'no (bloqueados)' : pushStatus === 'ios-install' ? 'instalar la app' : 'no'}</button>`);
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
@@ -288,6 +295,8 @@ function drawClinic() {
 function openAdopt() { $('menu').hidden = true; $('adoptDlg').showModal(); }
 $('adoptClose').onclick = () => $('adoptDlg').close();
 let pushStatus = 'off', pushTried = false;
+const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const urlB64 = t => Uint8Array.from(atob((t + '='.repeat((4 - t.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function subscribePush(cfg) {
   const reg = await navigator.serviceWorker.register('/sw.js');
@@ -297,6 +306,7 @@ async function subscribePush(cfg) {
   await api('/push/subscribe', 'POST', { endpoint: j.endpoint, keys: j.keys });
 }
 async function refreshPushStatus() {
+  if (isIos && !isStandalone) { pushStatus = 'ios-install'; return; }
   if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) { pushStatus = 'unsupported'; return; }
   if (Notification.permission === 'denied') { pushStatus = 'denied'; return; }
   const reg = await navigator.serviceWorker.getRegistration('/');
@@ -310,6 +320,7 @@ async function refreshPushStatus() {
   }
 }
 async function togglePush() {
+  if (pushStatus === 'ios-install') return say('En iPhone los avisos solo funcionan con la app instalada: pulsa Compartir ⬆️ (abajo, en Safari) → «Añadir a pantalla de inicio» → Añadir. Abre Mascotas 2 desde el nuevo icono, entra en el menú ☰ y pulsa «Avisos en este dispositivo». Hace falta iOS 16.4 o más.', false, 30000);
   if (pushStatus === 'denied') return say('Para activarlos: pulsa el candado 🔒 junto a la dirección de la web → Permisos (o Configuración del sitio) → Notificaciones → Permitir. Luego recarga la página y vuelve a pulsar aquí.', true, 20000);
   if (pushStatus === 'on') {
     const reg = await navigator.serviceWorker.getRegistration('/'), sub = reg && await reg.pushManager.getSubscription();

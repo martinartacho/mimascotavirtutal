@@ -1108,5 +1108,16 @@ class WardrobeTest(Base):
         self.assertEqual((pets_[b]["affection"], pets_[a]["affection"]), (54, 57))
 
 
+class ManifestTest(Base):
+    def test_manifest_and_icons_are_served_for_installing_the_app(self):
+        r = self.client.get("/manifest.webmanifest")
+        self.assertEqual(r.status_code, 200)
+        m = r.json()
+        self.assertEqual((m["display"], m["start_url"]), ("standalone", "/"))
+        for icon in m["icons"]:
+            self.assertEqual(self.client.get(icon["src"]).status_code, 200)
+        self.assertEqual(self.client.get("/static/icons/icon-180.png").status_code, 200)
+
+
 if __name__ == "__main__":
     unittest.main()
