@@ -5,3 +5,4 @@ pymysql
 cryptography
 itsdangerous
 httpx
+pywebpush

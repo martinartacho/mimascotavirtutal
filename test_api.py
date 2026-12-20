@@ -1,8 +1,10 @@
 import secrets
 import unittest
+from datetime import datetime
 
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 import db
 import pets
@@ -19,7 +21,7 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         with self.engine.begin() as c:
-            for table in ("events", "acts", "pantry", "outbreaks", "invitations", "pets", "users", "kv"):
+            for table in ("events", "acts", "pantry", "outbreaks", "invitations", "meetings", "notifications", "push_subs", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
             c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES ('virus', '2099-01-01 00:00:00')"))
         pets.CFG.update({k: v[1] for k, v in pets.SETTINGS.items()})
@@ -635,7 +637,7 @@ class LoveTest(Base):
         self.assertEqual(self.client.get("/api/state").json()["ratos"], before)
 
 
-class PlazaTest(Base):
+class PlazaBase(Base):
     def other_player(self):
         b = TestClient(self.client.app)
         self.assertEqual(b.post("/api/register", json={"email": "bea@example.com", "password": PW, "alias": "bea"}).status_code, 201)
@@ -647,6 +649,9 @@ class PlazaTest(Base):
         self.assertEqual(client.post(f"/api/pets/{pet['id']}/clinic/chip").status_code, 200)
         return pet["id"]
 
+
+
+class PlazaTest(PlazaBase):
     def test_only_chipped_pets_appear_and_need_chip_to_ask(self):
         b = self.other_player()
         mine = self.adopt(name="Misi")["id"]
@@ -695,6 +700,141 @@ class PlazaTest(Base):
         self.assertEqual(b.post(f"/api/pets/{theirs}/plaza/invite", json={"to": mine}).json()["result"], "sent")
         r = self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
         self.assertEqual(r.json()["result"], "accepted")
+
+
+class MeetingTest(PlazaBase):
+    def friends(self):
+        b = self.other_player()
+        mine = self.chipped_pet(self.client, "Misi")
+        theirs = self.chipped_pet(b, "Luna")
+        for c, pid in ((self.client, mine), (b, theirs)):
+            c.post("/api/shop/checkout", json={"items": {"vaccine": 1}})
+            self.assertEqual(c.post(f"/api/pets/{pid}/clinic/vaccine").status_code, 200)
+        self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
+        inv = b.get(f"/api/pets/{theirs}/plaza").json()["received"][0]["id"]
+        b.post(f"/api/plaza/invitations/{inv}/accept")
+        return b, mine, theirs
+
+    def test_virtual_meeting_gives_affection_to_both_and_one_rato_to_the_asker(self):
+        b, mine, theirs = self.friends()
+        ratos_a, ratos_b = self.client.get("/api/state").json()["ratos"], b.get("/api/state").json()["ratos"]
+        r = self.client.post(f"/api/pets/{mine}/meet/virtual", json={"to": theirs})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual((r.json()["gain"], r.json()["earned"]), (5, 1))
+        self.assertEqual(r.json()["pets"][-1]["affection"], 65)
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], ratos_a + 1)
+        self.assertEqual(b.get("/api/state").json()["ratos"], ratos_b)
+        self.assertEqual(b.get("/api/state").json()["pets"][-1]["affection"], 65)
+        again = self.client.post(f"/api/pets/{mine}/meet/virtual", json={"to": theirs})
+        self.assertEqual(again.status_code, 409)
+        self.assertIn("hoy", again.json()["detail"])
+        self.advance(25)
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/meet/virtual", json={"to": theirs}).status_code, 200)
+
+    def test_meeting_needs_vaccine(self):
+        b = self.other_player()
+        mine = self.chipped_pet(self.client, "Misi")
+        theirs = self.chipped_pet(b, "Luna")
+        r = self.client.post(f"/api/pets/{mine}/meet/virtual", json={"to": theirs})
+        self.assertEqual(r.status_code, 409)
+
+    def test_online_meeting_invitation_accept_gives_both_players_ratos(self):
+        b, mine, theirs = self.friends()
+        b.get("/api/state")
+        ra, rb = self.client.get("/api/state").json()["ratos"], b.get("/api/state").json()["ratos"]
+        plaza = self.client.get(f"/api/pets/{mine}/plaza").json()
+        self.assertTrue(plaza["friends"][0]["online"])
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/meet/online", json={"to": theirs}).json()["done"], False)
+        inv = b.get("/api/state").json()["meet_invites"]
+        self.assertEqual((len(inv), inv[0]["from"]["name"]), (1, "Misi"))
+        r = b.post(f"/api/meetings/{inv[0]['id']}/accept")
+        self.assertEqual((r.status_code, r.json()["gain"], r.json()["earned"]), (200, 15, 10))
+        self.assertEqual(b.get("/api/state").json()["ratos"], rb + 10)
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], ra + 10)
+        self.assertEqual(self.client.get("/api/state").json()["pets"][-1]["affection"], 75)
+        self.assertEqual(b.get("/api/state").json()["meet_invites"], [])
+
+    def test_online_meeting_needs_the_friend_online_and_expires(self):
+        b, mine, theirs = self.friends()
+        self.advance(1)
+        r = self.client.post(f"/api/pets/{mine}/meet/online", json={"to": theirs})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("en línea", r.json()["detail"])
+        b.get("/api/state")
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/meet/online", json={"to": theirs}).status_code, 200)
+        inv = b.get("/api/state").json()["meet_invites"][0]["id"]
+        self.advance(0.1)
+        self.assertEqual(b.post(f"/api/meetings/{inv}/accept").status_code, 404)
+
+
+class NotificationTest(PlazaBase):
+    def test_friend_request_and_meeting_leave_notifications(self):
+        b = self.other_player()
+        mine = self.chipped_pet(self.client, "Misi")
+        theirs = self.chipped_pet(b, "Luna")
+        self.assertEqual(b.get("/api/state").json()["unread"], 0)
+        self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
+        st = b.get("/api/state").json()
+        self.assertEqual(st["unread"], 1)
+        items = b.get("/api/notifications").json()["items"]
+        self.assertIn("quiere ser amiga de Luna", items[0]["text"])
+        self.assertEqual(self.client.get("/api/state").json()["unread"], 0)
+        r = b.post("/api/notifications/read").json()
+        self.assertEqual((r["unread"], r["items"][0]["read"]), (0, True))
+        self.assertEqual(b.get("/api/state").json()["unread"], 0)
+
+    def test_neglect_while_away_notifies_the_owner(self):
+        self.adopt(name="Misi")
+        self.assertEqual(self.client.get("/api/state").json()["unread"], 0)
+        self.advance(24 * 4)
+        st = self.client.get("/api/state").json()
+        self.assertGreaterEqual(st["unread"], 1)
+        self.assertTrue(any("Misi:" in n["text"] for n in self.client.get("/api/notifications").json()["items"]))
+
+    def test_notifications_are_private_and_limited(self):
+        b = self.other_player()
+        self.adopt(name="Misi")
+        import notify as nf
+        with self.engine.begin() as c:
+            uid = c.execute(text("SELECT id FROM users ORDER BY id LIMIT 1")).scalar()
+        with Session(self.engine) as s:
+            for i in range(nf.KEEP + 10):
+                nf.send(s, uid, "x", f"n{i}", datetime(2026, 1, 1))
+            s.commit()
+        self.assertEqual(len(self.client.get("/api/notifications").json()["items"]), nf.KEEP)
+        self.assertEqual(b.get("/api/notifications").json()["items"], [])
+
+
+class PushTest(Base):
+    SUB = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc123", "keys": {"p256dh": "B" * 40, "auth": "a" * 20}}
+
+    def test_service_worker_is_served_from_the_root(self):
+        r = self.client.get("/sw.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("javascript", r.headers["content-type"])
+        self.assertIn("showNotification", r.text)
+
+    def test_push_is_off_until_the_server_has_keys(self):
+        cfg = self.client.get("/api/push/config").json()
+        self.assertEqual((cfg["enabled"], cfg["devices"]), (False, 0))
+        self.assertEqual(self.client.post("/api/push/subscribe", json=self.SUB).status_code, 409)
+
+    def test_subscribe_validates_and_limits_devices(self):
+        import os
+        os.environ.update({"MASCOTAS2_VAPID_PRIVATE": "x", "MASCOTAS2_VAPID_PUBLIC": "pub", "MASCOTAS2_VAPID_SUB": "mailto:a@example.com"})
+        try:
+            self.assertEqual(self.client.get("/api/push/config").json()["key"], "pub")
+            bad = {**self.SUB, "endpoint": "https://evil.example.com/x"}
+            self.assertEqual(self.client.post("/api/push/subscribe", json=bad).status_code, 422)
+            self.assertEqual(self.client.post("/api/push/subscribe", json=self.SUB).json()["devices"], 1)
+            self.assertEqual(self.client.post("/api/push/subscribe", json=self.SUB).json()["devices"], 1)
+            for i in range(7):
+                self.client.post("/api/push/subscribe", json={**self.SUB, "endpoint": f"https://fcm.googleapis.com/fcm/send/n{i}"})
+            self.assertEqual(self.client.get("/api/push/config").json()["devices"], 5)
+            self.assertEqual(self.client.post("/api/push/unsubscribe", json={"endpoint": "https://fcm.googleapis.com/fcm/send/n6"}).json()["devices"], 4)
+        finally:
+            for k in ("MASCOTAS2_VAPID_PRIVATE", "MASCOTAS2_VAPID_PUBLIC", "MASCOTAS2_VAPID_SUB"):
+                os.environ.pop(k, None)
 
 
 if __name__ == "__main__":

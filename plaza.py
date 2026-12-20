@@ -6,9 +6,13 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 import db
+import notify
 import pets
 
 INVITATION_TTL = timedelta(days=7)
+MEETING_TTL = timedelta(minutes=5)
+ONLINE_WINDOW = timedelta(minutes=2)
+MEETING_DAY = timedelta(hours=24)
 MAX_PENDING_SENT = 5
 PLAZA_LIMIT = 100
 
@@ -42,6 +46,106 @@ def pending_received(s: Session, user_id: int, now: datetime) -> list[db.Invitat
     return s.scalars(select(db.Invitation).where(db.Invitation.status == "pending", db.Invitation.created_at > now - INVITATION_TTL, db.Invitation.to_pet_id.in_(mine)).order_by(db.Invitation.id)).all()
 
 
+def owner_online(s: Session, user_id: int, now: datetime) -> bool:
+    seen = s.scalar(select(db.User.last_seen_at).where(db.User.id == user_id))
+    return seen is not None and seen > now - ONLINE_WINDOW
+
+
+def meetings_today(s: Session, pet_id: int, kind: str, now: datetime) -> int:
+    return s.scalar(select(func.count()).select_from(db.Meeting).where(
+        db.Meeting.kind == kind, db.Meeting.status == "done", db.Meeting.done_at > now - MEETING_DAY, or_(db.Meeting.from_pet_id == pet_id, db.Meeting.to_pet_id == pet_id)))
+
+
+def meet_blocker(s: Session, a: db.Pet, b: db.Pet, kind: str, now: datetime) -> str:
+    """Why these two friends cannot meet right now (empty text = they can)."""
+    for p in (a, b):
+        if p.chip_at is None:
+            return f"{p.name} necesita el xip."
+        if p.state != "ok":
+            return f"{p.name} no está en condiciones de salir."
+        if not pets.vaccinated(p, now):
+            return f"{p.name} necesita la vacuna de su etapa."
+    if b.id not in friend_ids(s, a.id):
+        return "No sois amigas."
+    for p in (a, b):
+        if meetings_today(s, p.id, kind, now):
+            return f"{p.name} ya ha tenido una quedada {'virtual' if kind == 'virtual' else 'en línea'} hoy."
+    if kind == "online" and not owner_online(s, b.user_id, now):
+        return "Su dueño no está en línea ahora mismo."
+    return ""
+
+
+def _finish(s: Session, a: db.Pet, b: db.Pet, kind: str, now: datetime, both_players: bool) -> dict:
+    key = "virtual" if kind == "virtual" else "online"
+    gain = pets.CFG[f"meet_{key}_affection"]
+    ratos = pets.CFG[f"meet_{key}_ratos"]
+    pets.add_affection(s, a, gain, now)
+    pets.add_affection(s, b, gain, now)
+    ua, ub = s.get(db.User, a.user_id), s.get(db.User, b.user_id)
+    ua.ratos += ratos
+    if both_players:
+        ub.ratos += ratos
+    how = "virtual" if kind == "virtual" else "en línea"
+    pets.log(s, a, now, "meet", f"Quedada {how} con {b.name} ({ub.alias}): cariño +{gain}" + (f", +{ratos} ratos para su dueño." if ratos else "."))
+    pets.log(s, b, now, "meet", f"Quedada {how} con {a.name} ({ua.alias}): cariño +{gain}" + (f", +{ratos} ratos para su dueño." if ratos and both_players else "."))
+    return {"gain": gain, "earned": ratos}
+
+
+def meet(s: Session, user: db.User, pet: db.Pet, to_id: int, kind: str, now: datetime) -> dict:
+    if kind not in ("virtual", "online"):
+        raise pets.GameError("esa quedada no existe", 404)
+    pets.tick(s, pet, now)
+    other = s.get(db.Pet, to_id)
+    if other is None or other.user_id == user.id:
+        raise pets.GameError("Esa mascota no está en la plaza.", 404)
+    pets.tick(s, other, now)
+    reason = meet_blocker(s, pet, other, kind, now)
+    if reason:
+        raise pets.GameError(reason)
+    if kind == "virtual":
+        s.add(db.Meeting(kind=kind, from_pet_id=pet.id, to_pet_id=other.id, status="done", created_at=now, done_at=now))
+        result = _finish(s, pet, other, kind, now, both_players=False)
+        notify.send(s, other.user_id, "meet", f"☕ {pet.name} ({user.alias}) quedó con {other.name}: cariño +{result['gain']}.", now)
+        return {"done": True, **result}
+    if s.scalar(select(func.count()).select_from(db.Meeting).where(db.Meeting.kind == "online", db.Meeting.status == "pending", db.Meeting.created_at > now - MEETING_TTL, db.Meeting.from_pet_id == pet.id)):
+        raise pets.GameError("Ya has invitado: espera su respuesta unos minutos.")
+    s.add(db.Meeting(kind=kind, from_pet_id=pet.id, to_pet_id=other.id, status="pending", created_at=now))
+    notify.send(s, other.user_id, "meet", f"🟢 {pet.name} ({user.alias}) te invita a una quedada en línea con {other.name}. Tienes 5 minutos.", now)
+    return {"done": False}
+
+
+def pending_meetings(s: Session, user_id: int, now: datetime) -> list[dict]:
+    mine = select(db.Pet.id).where(db.Pet.user_id == user_id)
+    out = []
+    for m in s.scalars(select(db.Meeting).where(db.Meeting.status == "pending", db.Meeting.created_at > now - MEETING_TTL, db.Meeting.to_pet_id.in_(mine)).order_by(db.Meeting.id)).all():
+        fp, tp = s.get(db.Pet, m.from_pet_id), s.get(db.Pet, m.to_pet_id)
+        out.append({"id": m.id, "from": {"name": fp.name, "species": fp.species, "owner": s.get(db.User, fp.user_id).alias}, "to_pet": {"id": tp.id, "name": tp.name},
+                    "seconds_left": int((m.created_at + MEETING_TTL - now).total_seconds())})
+    return out
+
+
+def meeting_answer(s: Session, user: db.User, meeting_id: int, accept: bool, now: datetime) -> dict:
+    m = s.get(db.Meeting, meeting_id)
+    to = s.get(db.Pet, m.to_pet_id) if m else None
+    if m is None or to is None or to.user_id != user.id or m.status != "pending" or m.created_at <= now - MEETING_TTL:
+        raise pets.GameError("Esa invitación ya no existe.", 404)
+    if not accept:
+        m.status = "declined"
+        return {"done": False}
+    frm = s.get(db.Pet, m.from_pet_id)
+    pets.tick(s, frm, now)
+    pets.tick(s, to, now)
+    reason = meet_blocker(s, frm, to, "online", now)
+    if reason:
+        raise pets.GameError(reason)
+    if not owner_online(s, frm.user_id, now):
+        raise pets.GameError("Su dueño ya no está en línea.")
+    m.status, m.done_at = "done", now
+    result = _finish(s, frm, to, "online", now, both_players=True)
+    notify.send(s, frm.user_id, "meet", f"🟢 {to.name} ({user.alias}) aceptó la quedada en línea: cariño +{result['gain']}, ratos +{result['earned']}.", now)
+    return {"done": True, **result}
+
+
 def _entry(s: Session, pet: db.Pet, alias: str, now: datetime, relation: str = "none", invitation_id: int | None = None) -> dict:
     age = (now - pet.born_at).days
     return {"id": pet.id, "name": pet.name, "species": pet.species, "sex": pet.sex, "stage": pets.stage_of(age), "mood": mood(s, pet, now),
@@ -61,18 +165,24 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
     for fid in friend_ids(s, pet.id):
         fp = s.get(db.Pet, fid)
         if fp is not None and fp.state != "lost":
-            friends.append(_entry(s, fp, s.get(db.User, fp.user_id).alias, now, "friends", rel.get(fid, ("", None))[1]))
+            entry = _entry(s, fp, s.get(db.User, fp.user_id).alias, now, "friends", rel.get(fid, ("", None))[1])
+            entry["online"] = owner_online(s, fp.user_id, now)
+            entry["meet"] = {k: meet_blocker(s, pet, fp, k, now) for k in ("virtual", "online")}
+            friends.append(entry)
     received = []
     for inv in pending_received(s, user.id, now):
         fp, tp = s.get(db.Pet, inv.from_pet_id), s.get(db.Pet, inv.to_pet_id)
         received.append({"id": inv.id, "from": _entry(s, fp, s.get(db.User, fp.user_id).alias, now, "received", inv.id), "to_pet": {"id": tp.id, "name": tp.name}})
     return {"pet": {"id": pet.id, "name": pet.name, "social": can_socialize(pet), "chipped": pet.chip_at is not None},
-            "plaza": [e for e in entries if e["relation"] != "friends"], "friends": friends, "received": received}
+            "plaza": [e for e in entries if e["relation"] != "friends"], "friends": friends, "received": received,
+            "meet_cfg": {"va": pets.CFG["meet_virtual_affection"], "vr": pets.CFG["meet_virtual_ratos"], "oa": pets.CFG["meet_online_affection"], "or": pets.CFG["meet_online_ratos"]}}
 
 
 def _link(s: Session, a: db.Pet, b: db.Pet, now: datetime) -> None:
     pets.log(s, a, now, "friend", f"Ahora es amiga de {b.name} ({s.get(db.User, b.user_id).alias}).".replace("amiga", "amiga" if a.sex == "f" else "amigo"))
     pets.log(s, b, now, "friend", f"Ahora es amiga de {a.name} ({s.get(db.User, a.user_id).alias}).".replace("amiga", "amiga" if b.sex == "f" else "amigo"))
+    for x, y in ((a, b), (b, a)):
+        notify.send(s, x.user_id, "friend", f"🤝 {x.name} y {y.name} ({s.get(db.User, y.user_id).alias}) ya son amigas.", now)
 
 
 def invite(s: Session, user: db.User, pet: db.Pet, to_id: int, now: datetime) -> str:
@@ -99,6 +209,7 @@ def invite(s: Session, user: db.User, pet: db.Pet, to_id: int, now: datetime) ->
         raise pets.GameError(f"{pet.name} ya tiene {MAX_PENDING_SENT} peticiones sin responder.")
     s.add(db.Invitation(from_pet_id=pet.id, to_pet_id=other.id, status="pending", created_at=now))
     pets.log(s, pet, now, "friend", f"Pidió amistad a {other.name}.")
+    notify.send(s, other.user_id, "friend", f"📨 {pet.name} ({user.alias}) quiere ser amiga de {other.name}. Respóndele en la Plaza.", now)
     return "sent"
 
 

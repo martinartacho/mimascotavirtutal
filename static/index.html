@@ -50,7 +50,9 @@
 <main>
   <div class="row" style="margin-bottom:6px">
     <h1 style="margin:4px 0">🐾 Mascotas 2</h1>
-    <div style="position:relative">
+    <div style="position:relative;display:flex;gap:6px;align-items:center">
+      <button class="alt" id="bellBtn" aria-label="Avisos" style="font-size:1.3rem;padding:4px 10px;position:relative" hidden>🔔<span id="bellBadge" hidden style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:.7rem;padding:1px 6px;font-weight:700"></span></button>
+      <div id="bellPanel" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:8px;width:min(340px,86vw);max-height:60vh;overflow:auto;z-index:6"></div>
       <button class="alt" id="menuBtn" aria-label="Menú" aria-expanded="false" style="font-size:1.4rem;padding:4px 12px">☰</button>
       <div id="menu" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:6px;min-width:220px;z-index:5"></div>
     </div>
@@ -68,6 +70,7 @@
   <div id="game" hidden>
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="alt" id="shopBtn">🛒 Súper</button><button class="alt" id="pantryBtn">🥫 Despensa</button></div>
+    <div id="meetInv"></div>
     <div id="outbreak" class="banner" hidden></div>
     <div id="petTabs"></div>
     <div id="pets"></div>
@@ -106,7 +109,8 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const ICON = { cat: '🐱', dog: '🐶', rabbit: '🐰' };
 const NEED = { food: '🍽️ Comer', water: '💧 Beber', clean: '🧼 Limpiar', move: '🏃 Mover' };
 let dev = false;
-const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? '#c0392b' : 'var(--accent)'; };
+let sayTimer = null;
+const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? '#c0392b' : 'var(--accent)'; clearTimeout(sayTimer); if (t) sayTimer = setTimeout(() => { $('msg').textContent = ''; }, 8000); };
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
@@ -179,6 +183,8 @@ let lastState = null, selectedPet = null;
 function renderMenu() {
   const items = lastState ? [`<div style="padding:8px 12px;font-size:.85rem;color:#666;border-bottom:1px solid #eee;word-break:break-all">👤 ${esc(lastState.email)}</div>`] : [];
   (lastState ? lastState.pets : []).forEach(p => items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`));
+  if (lastState && pushStatus !== 'unsupported') items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPush">📲 Avisos en este dispositivo: ${pushStatus === 'on' ? 'activados (pulsa para quitar)' : pushStatus === 'denied' ? 'bloqueados en el navegador' : 'activar'}</button>`);
+  if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
   items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
@@ -204,6 +210,8 @@ function render(s) {
   lastState = s; renderMenu();
   const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
   $('pantryBtn').textContent = `🥫 Despensa ${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}`;
+  drawBell(s);
+  $('meetInv').innerHTML = (s.meet_invites || []).map(m => `<div class="banner info">🟢 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a una quedada en línea con ${esc(m.to_pet.name)}. <button data-meeting="${m.id}" data-ans="accept">Aceptar</button> <button class="alt" data-meeting="${m.id}" data-ans="decline">No</button></div>`).join('');
   $('outbreak').hidden = !s.outbreak;
   if (s.outbreak) $('outbreak').textContent = `🦠 Ha llegado ${s.outbreak.name}. Las mascotas sin vacuna pueden enfermar.`;
   const live = s.pets.filter(p => p.state !== 'lost' || true);
@@ -219,7 +227,7 @@ function render(s) {
   $('adoptWait').textContent = s.adoption.reason;
 }
 function show(s) {
-  $('auth').hidden = !!s; $('game').hidden = !s;
+  $('auth').hidden = !!s; $('game').hidden = !s; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
   if (s) { render(s); $('dev').hidden = !dev; }
 }
 async function load() { const s = await go(() => api('/state')); if (s) show(s); }
@@ -240,6 +248,60 @@ function drawClinic() {
 }
 function openAdopt() { $('menu').hidden = true; $('adoptDlg').showModal(); }
 $('adoptClose').onclick = () => $('adoptDlg').close();
+let pushStatus = 'off';
+const urlB64 = t => Uint8Array.from(atob((t + '='.repeat((4 - t.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function refreshPushStatus() {
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) { pushStatus = 'unsupported'; return; }
+  if (Notification.permission === 'denied') { pushStatus = 'denied'; return; }
+  const reg = await navigator.serviceWorker.getRegistration('/');
+  const sub = reg && await reg.pushManager.getSubscription();
+  pushStatus = sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+async function togglePush() {
+  if (pushStatus === 'denied') return say('Los avisos están bloqueados: actívalos en los ajustes del navegador para este sitio.', true);
+  if (pushStatus === 'on') {
+    const reg = await navigator.serviceWorker.getRegistration('/'), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { const ep = sub.endpoint; await sub.unsubscribe(); await go(() => api('/push/unsubscribe', 'POST', { endpoint: ep })); }
+    pushStatus = 'off'; say('Avisos quitados en este dispositivo.'); return renderMenu();
+  }
+  const cfg = await go(() => api('/push/config'));
+  if (!cfg) return;
+  if (!cfg.enabled) return say('Los avisos al móvil aún no están activados en el servidor.', true);
+  if (await Notification.requestPermission() !== 'granted') { await refreshPushStatus(); renderMenu(); return say('Sin permiso no podemos avisarte.', true); }
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(cfg.key) });
+    const j = sub.toJSON();
+    await api('/push/subscribe', 'POST', { endpoint: j.endpoint, keys: j.keys });
+    pushStatus = 'on'; say('📲 Avisos activados en este dispositivo.');
+  } catch (e) { say(e.message || 'No se pudo activar.', true); }
+  renderMenu();
+}
+const soundOn = () => localStorage.getItem('sound') === '1';
+function beep() {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(880, ac.currentTime); o.frequency.setValueAtTime(1175, ac.currentTime + 0.12);
+    g.gain.setValueAtTime(0.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.4);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.4);
+  } catch (e) { /* sin audio */ }
+}
+let lastUnread = null;
+function drawBell(s) {
+  $('bellBtn').hidden = false;
+  $('bellBadge').hidden = !s.unread; $('bellBadge').textContent = s.unread > 9 ? '9+' : s.unread;
+  if (lastUnread !== null && s.unread > lastUnread && soundOn()) beep();
+  lastUnread = s.unread;
+}
+async function openBell() {
+  if (!$('bellPanel').hidden) { $('bellPanel').hidden = true; return; }
+  $('menu').hidden = true;
+  const d = await go(() => api('/notifications'));
+  if (!d) return;
+  $('bellPanel').innerHTML = (d.items.length ? `<div class="row" style="margin-bottom:6px"><b>🔔 Avisos</b><button class="alt" id="bellRead" style="padding:4px 8px;font-size:.85rem">Marcar leídos</button></div>` + d.items.map(n => `<div style="padding:6px 4px;border-bottom:1px solid #eee;${n.read ? 'opacity:.6' : 'font-weight:600'}"><small style="opacity:.7">${esc(n.at.slice(5, 16))}</small><div>${esc(n.text)}</div></div>`).join('') : '<div class="meta">No hay avisos.</div>');
+  $('bellPanel').hidden = false;
+}
 let plazaData = null, plazaSel = null, plazaFor = null;
 const STAGE = { cria: 'cría', joven: 'joven', adulto: 'adulto' };
 async function refreshPlaza() {
@@ -254,7 +316,7 @@ async function refreshPlaza() {
 }
 function plazaTile(e) {
   const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
-  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}</span></button>`;
+  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
 }
 function drawPlaza() {
   const d = plazaData; if (!d) return;
@@ -266,7 +328,8 @@ function drawPlaza() {
     const btn = !d.pet.social ? '' : o.relation === 'friends' ? `<button class="alt" data-punfriend="${o.id}">Quitar amistad</button>`
       : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
       : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
-    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${o.mood}</div><div class="meta">${STAGE[o.stage]} · ${o.sex === 'f' ? 'hembra' : 'macho'} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}</div>`;
+    const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`]].map(([k, t, g]) => `<div style="margin:6px 0"><button ${o.meet[k] ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${o.meet[k] ? esc(o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
+    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${o.mood}</div><div class="meta">${STAGE[o.stage]} · ${o.sex === 'f' ? 'hembra' : 'macho'} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
   }
   $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
     + recv
@@ -333,6 +396,19 @@ $('ballClose').onclick = () => $('ballDlg').close();
 document.addEventListener('click', async e => {
   const pz = e.target.closest('[data-pz]');
   if (pz) { plazaSel = Number(pz.dataset.pz) === plazaSel ? null : Number(pz.dataset.pz); return drawPlaza(); }
+  if (e.target.closest('#bellBtn')) return openBell();
+  if (e.target.closest('#bellRead')) { const d = await go(() => api('/notifications/read', 'POST')); if (d) { $('bellPanel').hidden = true; lastUnread = 0; $('bellBadge').hidden = true; load(); } return; }
+  if (e.target.closest('#menuPush')) return togglePush();
+  if (e.target.closest('#menuSound')) { localStorage.setItem('sound', soundOn() ? '0' : '1'); if (soundOn()) beep(); renderMenu(); return; }
+  if (!e.target.closest('#bellPanel')) $('bellPanel').hidden = true;
+  const mt = e.target.closest('[data-meet]');
+  if (mt) {
+    const r = await go(() => api(`/pets/${selectedPet}/meet/${mt.dataset.meet}`, 'POST', { to: Number(mt.dataset.to) }));
+    if (r) { say(mt.dataset.meet === 'online' ? '📨 Invitación enviada: tiene 5 minutos para aceptar.' : `☕ ¡Quedada hecha! Cariño +${r.gain}, ratos +${r.earned}.`); show(r); }
+    return;
+  }
+  const ma = e.target.closest('[data-meeting]');
+  if (ma) { const r = await go(() => api(`/meetings/${ma.dataset.meeting}/${ma.dataset.ans}`, 'POST')); if (r) { say(r.done ? `🟢 ¡Quedada en línea! Cariño +${r.gain}, ratos +${r.earned}.` : 'Invitación rechazada.'); show(r); } return; }
   const pi = e.target.closest('[data-pinvite]');
   if (pi) { const r = await go(() => api(`/pets/${selectedPet}/plaza/invite`, 'POST', { to: Number(pi.dataset.pinvite) })); if (r) { say(r.result === 'accepted' ? '🎉 ¡Ya sois amigas!' : 'Petición enviada.'); show(r); } return; }
   const pu = e.target.closest('[data-punfriend]');
@@ -426,7 +502,9 @@ $('adoptBtn').onclick = async () => {
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
 loadCatalog();
 loadDev().then(load);
-setInterval(() => { if (!$('game').hidden) load(); }, 30000);
+setInterval(() => { if (!$('game').hidden && !document.hidden) load(); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('game').hidden) load(); });
+refreshPushStatus().then(() => { if (lastState) renderMenu(); });
 </script>
 </body>
 </html>
