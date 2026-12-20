@@ -49,6 +49,9 @@
   .fold { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; }
   .fold .chev { transition:transform .15s; }
   .card.shut > :not(.fold) { display:none; } .card.shut .fold { margin:0; } .card.shut .fold .chev { transform:rotate(-90deg); }
+  .places { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .places button { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.85rem; padding:8px 4px; }
+  .places button i { font-style:normal; font-size:1.6rem; line-height:1.2; } .places button small { font-size:.7rem; opacity:.7; }
   .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
 </style>
 </head>
@@ -82,12 +85,20 @@
 
   <div id="game" hidden>
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
-    <div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="alt" id="shopBtn">🛒 Súper</button><button class="alt" id="pantryBtn">🥫 Despensa</button></div>
     <div id="meetInv"></div>
     <div id="pongInv"></div>
     <div id="outbreak" class="banner" hidden></div>
     <div id="petTabs"></div>
     <div id="pets"></div>
+    <div class="card" id="placesCard"><h2 class="fold" data-fold="places"><span>🏘️ Lugares</span><span class="chev">▾</span></h2>
+      <div class="places">
+        <button class="alt" id="clinicBtn" disabled><i>🏥</i>Clínica</button>
+        <button class="alt" id="shopBtn"><i>🛒</i>Súper</button>
+        <button class="alt" id="pantryBtn"><i>🥫</i>Despensa</button>
+        <button class="alt" id="accBtn" disabled><i>🎀</i>Accesorios<small>pronto</small></button>
+        <button class="alt" disabled><i>✂️</i>Peluquería<small>pronto</small></button>
+        <button class="alt" disabled><i>🎓</i>Escuela<small>pronto</small></button>
+      </div></div>
     <div class="card" id="plazaCard" hidden><h2 class="fold" data-fold="plaza"><span id="plazaTitle">🏛️ Plaza</span><span class="chev">▾</span></h2><div id="plazaBody"></div></div>
     <dialog id="adoptDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px">
       <h2>Adoptar</h2>
@@ -221,8 +232,7 @@ function petHtml(p) {
     ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER[n]}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amiga' : 'amigas'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está triste: no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px">${b && b.need === 'pet' ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt ${b ? 'off' : ''}" ${b ? 'disabled' : ''} data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}<button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
-  const clinicBtn = `<button class="alt" data-clinic="${p.id}" style="margin-top:8px">🏥 Clínica ${p.chipped ? '🔖' : ''}${p.vaccinated ? '💉' : ''}${p.licensed ? '📄' : ''}</button>`;
-  return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${bar}${clinicBtn}</div>`;
+  return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
 }
 function render(s) {
   $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
@@ -230,7 +240,7 @@ function render(s) {
   $('payInfo').textContent = s.pay.ready ? 'paga semanal lista' : `próxima paga en ${s.pay.in_hours >= 24 ? Math.floor(s.pay.in_hours / 24) + ' d ' + Math.round(s.pay.in_hours % 24) + ' h' : Math.round(s.pay.in_hours) + ' h'}`;
   lastState = s; renderMenu();
   const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
-  $('pantryBtn').textContent = `🥫 Despensa ${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}`;
+  $('pantryBtn').innerHTML = `<i>🥫</i>Despensa<small>${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}</small>`;
   drawBell(s);
   $('meetInv').innerHTML = (s.meet_invites || []).map(m => `<div class="banner info">🟢 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a una quedada en línea con ${esc(m.to_pet.name)}. <button data-meeting="${m.id}" data-ans="accept">Aceptar</button> <button class="alt" data-meeting="${m.id}" data-ans="decline">No</button></div>`).join('');
   $('pongInv').innerHTML = (s.pong_invites || []).map(m => `<div class="banner info">🏓 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a jugar al ping-pong con ${esc(m.to_pet.name)}. <button data-pongans="accept" data-gid="${m.id}">Jugar</button> <button class="alt" data-pongans="decline" data-gid="${m.id}">No</button></div>`).join('');
@@ -242,6 +252,9 @@ function render(s) {
   $('petTabs').hidden = live.length < 1;
   $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).join('');
   const cur = live.find(p => p.id === selectedPet);
+  const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
+  cb.disabled = !clinicOk; cb.dataset.clinic = cur ? cur.id : '';
+  cb.innerHTML = `<i>🏥</i>Clínica<small>${cur && clinicOk ? `${cur.chipped ? '🔖' : ''}${cur.vaccinated ? '💉' : ''}${cur.licensed ? '📄' : ''}` : ''}</small>`;
   $('pets').innerHTML = cur ? petHtml(cur) : `<div class="card"><h2>Aún no tienes mascota</h2><button id="firstAdopt">🐾 Adoptar una mascota</button></div>`;
   if ($('clinicDlg').open) drawClinic();
   refreshPlaza();
@@ -340,6 +353,7 @@ async function openBell() {
 let plazaData = null, plazaSel = null, plazaFor = null;
 const STAGE = { cria: 'cría', joven: 'joven', adulto: 'adulto' };
 function applyFold() {
+  $('placesCard').classList.toggle('shut', localStorage.getItem('foldPlaces') === '1');
   const open = localStorage.getItem('fold') || '';
   $('plazaCard').classList.toggle('shut', open !== 'plaza');
   $('dev').classList.toggle('shut', open !== 'dev');
@@ -516,6 +530,7 @@ document.addEventListener('click', async e => {
   const sp = e.target.closest('[data-psp]');
   if (sp) { plazaSp = sp.dataset.psp; localStorage.setItem('plazaSp', plazaSp); plazaSel = null; return drawPlaza(); }
   const fd = e.target.closest('[data-fold]');
+  if (fd && fd.dataset.fold === 'places') { localStorage.setItem('foldPlaces', localStorage.getItem('foldPlaces') === '1' ? '0' : '1'); applyFold(); return; }
   if (fd) { const k = fd.dataset.fold; localStorage.setItem('fold', (localStorage.getItem('fold') || '') === k ? '' : k); applyFold(); if (k === 'plaza') drawPlaza(); return; }
   const pz = e.target.closest('[data-pz]');
   if (pz) { plazaSel = Number(pz.dataset.pz) === plazaSel ? null : Number(pz.dataset.pz); return drawPlaza(); }
