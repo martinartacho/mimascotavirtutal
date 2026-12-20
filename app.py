@@ -18,7 +18,9 @@ from starlette.middleware.sessions import SessionMiddleware
 
 import db
 import pets
+import notify
 import plaza
+import push
 import shop
 
 STATIC = Path(__file__).parent / "static"
@@ -62,6 +64,9 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <li>Con cariño a cero está <b>triste</b>: no da el rato del paseo.</li></ul>
 <h2>🏛️ Plaza y amistades</h2><ul><li>En la Plaza (menú ☰) aparecen las mascotas de otros jugadores que tienen <b>xip</b>, con el alias de su dueño. Sin xip, una mascota no hace vida social.</li>
 <li>La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los {int(plaza.INVITATION_TTL.total_seconds() // 3600)} horas.</li></ul>
+<h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo cada 24 horas.</li>
+<li><b>Virtual</b>, cuando quieras: cada mascota gana {p.CFG["meet_virtual_affection"]} de cariño y quien la propone, {p.CFG["meet_virtual_ratos"]} rato.</li>
+<li><b>En línea</b>, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana {p.CFG["meet_online_affection"]} de cariño y cada jugador, {p.CFG["meet_online_ratos"]} ratos.</li></ul>
 <h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
 <li>Se compran en el <b>Súper, pasillo 💊 Farmacia</b>, y se aplican desde el botón «Clínica» de la mascota.</li>
 <li><b>Xip</b> ({p.CFG["price_chip"]} ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los {p.SHELTER_TO_LOST.days} días.</li>
@@ -105,6 +110,20 @@ class SettingEdit(BaseModel):
     value: int
 
 
+class PushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscription(BaseModel):
+    endpoint: str
+    keys: PushKeys
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str
+
+
 class PlazaTarget(BaseModel):
     to: int
 
@@ -120,6 +139,7 @@ class Advance(BaseModel):
 def create_app(engine=None, secret: str | None = None) -> FastAPI:
     engine = engine or db.make_engine(os.environ.get("MASCOTAS2_DB_URL", "mysql+pymysql://root@127.0.0.1:3306/mascotas2"))
     Session_ = db.make_session_factory(engine)
+    push.configure(Session_)
     app = FastAPI(title="Mascotas 2")
     with Session_() as boot:
         pets.backfill_diary(boot)
@@ -173,6 +193,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         now = now_(s)
         if user.last_pay_at is None:
             user.last_pay_at = now
+        user.last_seen_at = now
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
         s.commit()
@@ -181,7 +202,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now))}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "unread": notify.unread(s, user.id)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -336,6 +357,63 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         guarded(lambda: plaza.unfriend(s, user, pet, body.to, now_(s)))
         s.commit()
         return state(s, user)
+
+    @app.get("/api/push/config")
+    def push_config(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        cfg = push.config()
+        return {"enabled": cfg is not None, "key": cfg["public"] if cfg else "", "devices": push.count(s, user.id)}
+
+    @app.post("/api/push/subscribe")
+    def push_subscribe(body: PushSubscription, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        if push.config() is None:
+            raise HTTPException(409, "los avisos al móvil no están activados en el servidor")
+        try:
+            push.subscribe(s, user.id, body.endpoint, body.keys.p256dh, body.keys.auth, request.headers.get("user-agent", ""))
+        except push.PushError as e:
+            raise HTTPException(422, str(e))
+        s.commit()
+        return {"devices": push.count(s, user.id)}
+
+    @app.post("/api/push/unsubscribe")
+    def push_unsubscribe(body: PushEndpoint, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        push.unsubscribe(s, user.id, body.endpoint)
+        s.commit()
+        return {"devices": push.count(s, user.id)}
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        return FileResponse(STATIC / "sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/notifications")
+    def notifications(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        return {"items": notify.listing(s, user.id), "unread": notify.unread(s, user.id)}
+
+    @app.post("/api/notifications/read")
+    def notifications_read(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        notify.mark_read(s, user.id, now_(s))
+        s.commit()
+        return {"items": notify.listing(s, user.id), "unread": 0}
+
+    @app.post("/api/pets/{pet_id}/meet/{kind}")
+    def plaza_meet(pet_id: int, kind: str, body: PlazaTarget, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = guarded(lambda: plaza.meet(s, user, pet, body.to, kind, now_(s)))
+        s.commit()
+        return {**result, **state(s, user)}
+
+    @app.post("/api/meetings/{meeting_id}/{answer}")
+    def plaza_meeting_answer(meeting_id: int, answer: str, request: Request, s: Session = Depends(session)):
+        if answer not in ("accept", "decline"):
+            raise HTTPException(404, "no existe")
+        user = me(request, s)
+        result = guarded(lambda: plaza.meeting_answer(s, user, meeting_id, answer == "accept", now_(s)))
+        s.commit()
+        return {**result, **state(s, user)}
 
     @app.post("/api/plaza/invitations/{inv_id}/{answer}")
     def plaza_answer(inv_id: int, answer: str, request: Request, s: Session = Depends(session)):

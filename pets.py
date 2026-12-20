@@ -40,6 +40,12 @@ def affection_now(s: Session, pet: db.Pet, now: datetime) -> float:
     return max(0.0, pet.affection - per_day * (now - pet.affection_at).total_seconds() / 86400)
 
 
+def add_affection(s: Session, pet: db.Pet, points: int, now: datetime) -> int:
+    new = min(100, round(affection_now(s, pet, now)) + points)
+    pet.affection, pet.affection_at = new, now
+    return new
+
+
 def love(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> dict:
     import shop
     if kind not in LOVE_KINDS:
@@ -50,7 +56,7 @@ def love(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> di
     current = affection_now(s, pet, now)
     word, full = LOVE_KINDS[kind]
     said = full.replace("{o}", "a" if pet.sex == "f" else "o")
-    if current >= 100:
+    if round(current) >= 100:
         log(s, pet, now, "love", f"Exceso de {word}: «{said}»")
         return {"excess": True, "phrase": said}
     gain = CFG["affection_pet"]
@@ -65,7 +71,7 @@ def ball_start(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
     tick(s, pet, now)
     if pet.state not in ("ok", "ill"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
-    if affection_now(s, pet, now) >= 100:
+    if round(affection_now(s, pet, now)) >= 100:
         said = BALL_FULL.replace("{o}", "a" if pet.sex == "f" else "o")
         log(s, pet, now, "love", f"Exceso de juego: «{said}»")
         return {"excess": True, "phrase": said}
@@ -142,6 +148,10 @@ SETTINGS = {
     "affection_decay": ("Cariño: puntos que baja al día (de 100)", 10, 0, 100),
     "affection_decay_company": ("Cariño: puntos que baja al día si tiene compañía de otra mascota", 6, 0, 100),
     "affection_pet": ("Cariño: puntos que da una caricia", 15, 1, 100),
+    "meet_virtual_affection": ("Quedada virtual: cariño que gana cada mascota", 5, 0, 100),
+    "meet_virtual_ratos": ("Quedada virtual: ratos que gana quien la propone", 1, 0, 50),
+    "meet_online_affection": ("Quedada en línea: cariño que gana cada mascota", 15, 0, 100),
+    "meet_online_ratos": ("Quedada en línea: ratos que gana cada jugador", 10, 0, 100),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
 }
 CFG = {k: v[1] for k, v in SETTINGS.items()}
@@ -194,6 +204,13 @@ def log(s: Session, pet: db.Pet, at: datetime, kind: str, text: str) -> None:
     s.add(db.Event(pet_id=pet.id, at=at, kind=kind, text=text))
 
 
+def alert(s: Session, pet: db.Pet, at: datetime, kind: str, text: str) -> None:
+    """A diary entry that the owner must also hear about, because it happened while they were away."""
+    import notify
+    log(s, pet, at, kind, text)
+    notify.send(s, pet.user_id, kind, f"{pet.name}: {text}", at)
+
+
 def _last_care(s: Session, pet: db.Pet, need: str) -> datetime:
     last = s.scalar(select(db.Act.at).where(db.Act.pet_id == pet.id, db.Act.need == need, db.Act.excess.is_(False)).order_by(db.Act.at.desc()).limit(1))
     return max(last, pet.baseline_at) if last else pet.baseline_at
@@ -226,12 +243,12 @@ def apply_outbreaks(s: Session, pet: db.Pet, now: datetime) -> None:
             continue
         name = OUTBREAK_NAME[o.kind]
         if immune_at(pet, o.starts_at):
-            log(s, pet, o.starts_at, "immune", f"Llegó {name}: se libró gracias a la vacuna.")
+            alert(s, pet, o.starts_at, "immune", f"Llegó {name}: se libró gracias a la vacuna.")
         elif o.kind == "epidemic" or (pet.id * 7919 + o.id * 104729) % 100 < 50:
             pet.state, pet.illness, pet.state_since = "ill", o.kind, o.starts_at
-            log(s, pet, o.starts_at, "ill", f"Llegó {name} y la contagió: {ILLNESS_NAME[o.kind]}.")
+            alert(s, pet, o.starts_at, "ill", f"Llegó {name} y la contagió: {ILLNESS_NAME[o.kind]}.")
         else:
-            log(s, pet, o.starts_at, "immune", f"Llegó {name}: esta vez no se contagió.")
+            alert(s, pet, o.starts_at, "immune", f"Llegó {name}: esta vez no se contagió.")
 
 
 def current_outbreak(s: Session, now: datetime) -> dict | None:
@@ -245,22 +262,22 @@ def tick(s: Session, pet: db.Pet, now: datetime) -> None:
     apply_outbreaks(s, pet, now)
     if pet.state == "ill" and pet.illness in ("virus", "epidemic") and now >= pet.state_since + OUTBREAK_ILL_TO_CLINIC:
         pet.state, pet.state_since = "clinic", pet.state_since + OUTBREAK_ILL_TO_CLINIC
-        log(s, pet, pet.state_since, "clinic", "Ingresó en la clínica: 48 horas enferma sin tratamiento.")
+        alert(s, pet, pet.state_since, "clinic", "Ingresó en la clínica: 48 horas enferma sin tratamiento.")
     if pet.state in ("ok", "ill"):
         oldest = min(_last_care(s, pet, n) for n in NEEDS)
         idle = now - oldest
         if idle >= NEGLECT_ILL and pet.state == "ok":
             pet.state, pet.illness, pet.state_since = "ill", "neglect", oldest + NEGLECT_ILL
-            log(s, pet, pet.state_since, "ill", "Enfermó por descuido: 72 horas sin atender alguna necesidad.")
+            alert(s, pet, pet.state_since, "ill", "Enfermó por descuido: 72 horas sin atender alguna necesidad.")
         if idle >= NEGLECT_CLINIC:
             pet.state, pet.state_since = "clinic", oldest + NEGLECT_CLINIC
-            log(s, pet, pet.state_since, "clinic", "Ingresó en la clínica por descuido: 96 horas sin atender alguna necesidad.")
+            alert(s, pet, pet.state_since, "clinic", "Ingresó en la clínica por descuido: 96 horas sin atender alguna necesidad.")
     if pet.state == "clinic" and now >= pet.state_since + CLINIC_TO_SHELTER:
         pet.state, pet.state_since = "shelter", pet.state_since + CLINIC_TO_SHELTER
-        log(s, pet, pet.state_since, "shelter", "Pasó a la protectora tras 7 días en la clínica.")
+        alert(s, pet, pet.state_since, "shelter", "Pasó a la protectora tras 7 días en la clínica.")
     if pet.state == "shelter" and not pet.chip_at and now >= pet.state_since + SHELTER_TO_LOST:
         pet.state, pet.state_since = "lost", pet.state_since + SHELTER_TO_LOST
-        log(s, pet, pet.state_since, "lost", "Se perdió para siempre tras 14 días en la protectora.")
+        alert(s, pet, pet.state_since, "lost", "Se perdió para siempre tras 14 días en la protectora.")
 
 
 def spend(user: db.User, cost: int, essential: bool = True) -> None:
