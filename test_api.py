@@ -1062,5 +1062,51 @@ class PongTest(PlazaBase):
         self.assertEqual(c.post(f"/api/pong/{gid}/move", json={"x": 0.5}).status_code, 404)
 
 
+class WardrobeTest(Base):
+    def buy(self, *items):
+        r = self.client.post("/api/shop/checkout", json={"items": {i: 1 for i in items}})
+        self.assertEqual(r.status_code, 200, r.text)
+
+    def test_wear_and_take_off_moves_the_item_between_pantry_and_pet(self):
+        pid = self.adopt(species="dog")["id"]
+        self.buy("collar", "coat", "hat")
+        r = self.client.post(f"/api/pets/{pid}/wear", json={"item": "collar"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["pets"][-1]["worn"], ["🦮"])
+        w = self.client.get(f"/api/pets/{pid}/wardrobe").json()
+        self.assertEqual(([x["key"] for x in w["worn"]], w["slows"], sorted(x["key"] for x in w["available"])), (["collar"], 2, ["coat", "hat"]))
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/wear", json={"item": "collar"}).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/wear", json={"item": "coat"}).status_code, 200)
+        third = self.client.post(f"/api/pets/{pid}/wear", json={"item": "hat"})
+        self.assertEqual(third.status_code, 409)
+        self.assertIn("2 accesorios", third.json()["detail"])
+        r = self.client.post(f"/api/pets/{pid}/unwear", json={"item": "collar"})
+        self.assertEqual(r.json()["pets"][-1]["worn"], ["🧥"])
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/unwear", json={"item": "collar"}).status_code, 409)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/wear", json={"item": "hat"}).status_code, 200)
+
+    def test_only_fitting_accessories_and_only_from_the_pantry(self):
+        pid = self.adopt(species="cat")["id"]
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/wear", json={"item": "collar"}).status_code, 409)
+        self.buy("coat", "cage")
+        for item in ("coat", "cage"):
+            r = self.client.post(f"/api/pets/{pid}/wear", json={"item": item})
+            self.assertEqual(r.status_code, 409)
+            self.assertIn("no es para", r.json()["detail"])
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/wear", json={"item": "nope"}).status_code, 404)
+        left = {x["key"]: x["fits"] for x in self.client.get(f"/api/pets/{pid}/wardrobe").json()["available"]}
+        self.assertEqual(left, {"coat": False, "cage": False})
+
+    def test_accessories_slow_down_the_loss_of_affection(self):
+        a = self.adopt(species="dog", name="Rex")["id"]
+        b = self.adopt(species="dog", name="Tom")["id"]
+        self.buy("collar", "hat")
+        self.client.post(f"/api/pets/{a}/wear", json={"item": "collar"})
+        self.client.post(f"/api/pets/{a}/wear", json={"item": "hat"})
+        self.advance(24)
+        pets_ = {p["id"]: p for p in self.client.get("/api/state").json()["pets"]}
+        self.assertEqual((pets_[b]["affection"], pets_[a]["affection"]), (54, 57))
+
+
 if __name__ == "__main__":
     unittest.main()

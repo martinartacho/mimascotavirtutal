@@ -33,12 +33,25 @@ BALL = {"throws": 5, "speed": 150, "size": 1.2, "min_seconds": 2}
 BALL_FULL = "¡Estoy agotad{o} de jugar!"
 
 
+ACC_SPECIES = {"collar": ("cat", "dog"), "cage": ("rabbit",), "hat": ("cat", "dog", "rabbit"), "coat": ("dog",)}
+MAX_WORN = 2
+
+
+def worn(pet: db.Pet) -> list[str]:
+    return [k for k in (pet.accessories or "").split(",") if k in ACC_SPECIES]
+
+
+def acc_slows(key: str) -> int:
+    return CFG["acc_decay_hat"] if key == "hat" else CFG["acc_decay_own"]
+
+
 def affection_now(s: Session, pet: db.Pet, now: datetime) -> float:
     if pet.affection_at is None:
         pet.affection_at = now
         return float(pet.affection)
     company = s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0
     per_day = CFG["affection_decay_company"] if company else CFG["affection_decay"]
+    per_day = max(0, per_day - sum(acc_slows(k) for k in worn(pet)))
     return max(0.0, pet.affection - per_day * (now - pet.affection_at).total_seconds() / 86400)
 
 
@@ -173,6 +186,8 @@ SETTINGS = {
     "pong_win_ratos": ("Ping-pong (premio completo): ratos extra de quien gana la partida", 5, 0, 100),
     "pong_round_affection": ("Ping-pong (partidas extra): cariño por cada tiempo ganado", 3, 0, 100),
     "pong_round_ratos": ("Ping-pong (partidas extra): ratos por cada tiempo ganado", 2, 0, 100),
+    "acc_decay_own": ("Accesorios: puntos de cariño al día que frena cada accesorio de su especie (collar, jaula, abrigo)", 2, 0, 20),
+    "acc_decay_hat": ("Accesorios: puntos de cariño al día que frena el sombrero", 1, 0, 20),
     "action_pause_seconds": ("Pausa entre dos cuidados de una misma mascota (segundos, 0 = sin pausa)", 30, 0, 300),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
 }
@@ -415,7 +430,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
         "affection": round(affection), "sad": sad, "toys": __import__("shop").qty(s, pet.user_id, "toy:ball"),
         "company": s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0,
-        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
+        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "worn": [__import__("shop").PRODUCTS[k]["icon"] for k in worn(pet)], "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
     }
 
 
@@ -529,7 +544,7 @@ def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> st
     if pet.state in ("clinic", "shelter", "lost"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     if item.startswith("acc:"):
-        raise GameError("Eso es un accesorio: todavía no se puede poner.")
+        raise GameError("Eso es un accesorio: se pone desde 🏘️ Lugares → 🎀 Accesorios.")
     if item.startswith("toy:"):
         raise GameError("Eso es un juguete: se usa con el botón 🎾 Juego.")
     if item.startswith("med:"):

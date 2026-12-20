@@ -21,6 +21,7 @@ import pets
 import notify
 import plaza
 import pong
+import wardrobe
 import push
 import shop
 
@@ -53,7 +54,7 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <h2>Necesidades (cada día)</h2><ul>{targets}</ul><p>El día cambia a las <b>00:00 (hora de Madrid)</b>, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de {p.CFG["action_pause_seconds"]} segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
 <h2>🛒 Súper y despensa</h2><ul><li>Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso {p.CFG["price_food"]} ratos, higiene {p.CFG["price_clean"]}, agua {p.CFG["price_water"]}.</li>
 <li>El agua es gratis, pero hay que ir a cargarla.</li><li>Si te quedas sin comida o limpieza, hay una <b>ración de emergencia</b> por {p.CFG["emergency_price"]} ratos.</li>
-<li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): por ahora solo se guardan en la despensa.</li></ul>
+<li>⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).</li><li>También hay accesorios (collar, jaula, sombrero, abrigo): se compran aquí y se ponen en 🏘️ Lugares → 🎀 Accesorios.</li></ul>
 <p>🏃 Por el tiempo dedicado a pasear a tu mascota ganas <b>{p.CFG["reward_move"]} rato</b>, como máximo una vez al día por mascota. Si te pasas paseando, se te restan <b>{p.CFG["penalty_move"]}</b>.</p>
 <h2>Si te pasas</h2><p>Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:</p>
 <ol><li>«¡Ya estoy llena!», sin consecuencias.</li><li>Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta {p.CFG["treat_cost"]} ratos.</li><li>Va a la clínica.</li></ol>
@@ -68,6 +69,10 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.</li>
 <li><b>Virtual</b>, cuando quieras: cada mascota gana {p.CFG["meet_virtual_affection"]} de cariño y quien la propone, {p.CFG["meet_virtual_ratos"]} rato.</li>
 <li><b>En línea</b>, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana {p.CFG["meet_online_affection"]} de cariño y cada jugador, {p.CFG["meet_online_ratos"]} ratos.</li></ul>
+<h2>Accesorios</h2><ul>
+<li>Cada mascota puede llevar hasta 2 accesorios a la vez, y solo los de su especie: collar (gatos y perros), jaula (conejos), abrigo (perros) y sombrero (todas).</li>
+<li>Con un accesorio puesto, el cariño baja más despacio: {p.CFG["acc_decay_own"]} puntos menos al día con collar, jaula o abrigo, y {p.CFG["acc_decay_hat"]} con el sombrero.</li>
+<li>Se ven junto a su nombre, también en la Plaza. Al quitarlo vuelve a tu despensa.</li></ul>
 <h2>Ping-pong</h2><ul>
 <li>Entre dos mascotas amigas, con los dos dueños en línea. Uno invita y el otro tiene 5 minutos para aceptar.</li>
 <li>Se juega en dos tiempos de {p.CFG["pong_points"]} puntos: en el primero saca una mascota y en el segundo, la otra. Gana la partida quien gana más tiempos; si cada uno gana uno, es empate.</li>
@@ -133,6 +138,10 @@ class PushEndpoint(BaseModel):
 
 class PlazaTarget(BaseModel):
     to: int
+
+
+class WardrobeItem(BaseModel):
+    item: str
 
 
 class PongMove(BaseModel):
@@ -443,6 +452,27 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         result = guarded(lambda: plaza.meet(s, user, pet, body.to, kind, now_(s)))
         s.commit()
         return {**result, **state(s, user)}
+
+    @app.get("/api/pets/{pet_id}/wardrobe")
+    def wardrobe_list(pet_id: int, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = wardrobe.listing(s, user, pet, now_(s))
+        s.commit()
+        return result
+
+    @app.post("/api/pets/{pet_id}/wear")
+    def wardrobe_wear(pet_id: int, body: WardrobeItem, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        guarded(lambda: wardrobe.wear(s, user, pet, body.item, now_(s)))
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/pets/{pet_id}/unwear")
+    def wardrobe_unwear(pet_id: int, body: WardrobeItem, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        guarded(lambda: wardrobe.unwear(s, user, pet, body.item, now_(s)))
+        s.commit()
+        return state(s, user)
 
     @app.post("/api/pets/{pet_id}/pong")
     def pong_invite(pet_id: int, body: PlazaTarget, request: Request, s: Session = Depends(session)):

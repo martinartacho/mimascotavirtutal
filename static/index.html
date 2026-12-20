@@ -61,6 +61,7 @@
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
+<dialog id="accDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2 id="accTitle">🎀 Accesorios</h2><div id="accBody"></div><div style="margin-top:10px"><button class="alt" id="accClose">Cerrar</button></div></dialog>
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
@@ -95,7 +96,7 @@
         <button class="alt" id="clinicBtn" disabled><i>🏥</i>Clínica</button>
         <button class="alt" id="shopBtn"><i>🛒</i>Súper</button>
         <button class="alt" id="pantryBtn"><i>🥫</i>Despensa</button>
-        <button class="alt" id="accBtn" disabled><i>🎀</i>Accesorios<small>pronto</small></button>
+        <button class="alt" id="accBtn" disabled><i>🎀</i>Accesorios</button>
         <button class="alt" disabled><i>✂️</i>Peluquería<small>pronto</small></button>
         <button class="alt" disabled><i>🎓</i>Escuela<small>pronto</small></button>
       </div></div>
@@ -220,7 +221,7 @@ function renderMenu() {
 }
 let busyTimer = null;
 function petHtml(p) {
-  const head = `<h2><span class="${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span> ${esc(p.name)} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
+  const head = `<h2><span class="${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''} <small>(${esc(p.species_name)} ${esc(p.sex_name)}, ${p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría'}, ${p.age_days} d)</small></h2>`;
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
@@ -253,6 +254,7 @@ function render(s) {
   $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).join('');
   const cur = live.find(p => p.id === selectedPet);
   const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
+  const ab = $('accBtn'); ab.disabled = !clinicOk; ab.dataset.acc = cur ? cur.id : ''; ab.innerHTML = `<i>🎀</i>Accesorios<small>${cur && clinicOk ? (cur.worn || []).join('') : ''}</small>`;
   cb.disabled = !clinicOk; cb.dataset.clinic = cur ? cur.id : '';
   cb.innerHTML = `<i>🏥</i>Clínica<small>${cur && clinicOk ? `${cur.chipped ? '🔖' : ''}${cur.vaccinated ? '💉' : ''}${cur.licensed ? '📄' : ''}` : ''}</small>`;
   $('pets').innerHTML = cur ? petHtml(cur) : `<div class="card"><h2>Aún no tienes mascota</h2><button id="firstAdopt">🐾 Adoptar una mascota</button></div>`;
@@ -375,7 +377,7 @@ async function refreshPlaza() {
 }
 function plazaTile(e) {
   const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
-  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
+  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${(e.worn || []).join('')} ${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
 }
 let plazaSp = localStorage.getItem('plazaSp') || 'all';
 function drawPlaza() {
@@ -393,7 +395,7 @@ function drawPlaza() {
       : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
       : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
     const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`], ['pong', '🏓 Ping-pong en directo', 'dos tiempos · cariño y ratos']].map(([k, t, g]) => `<div style="margin:6px 0"><button ${(k === 'pong' ? o.pong : o.meet[k]) ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${(k === 'pong' ? o.pong : o.meet[k]) ? esc(k === 'pong' ? o.pong : o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
-    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${o.mood}</div><div class="meta">${STAGE[o.stage]} · ${o.sex === 'f' ? 'hembra' : 'macho'} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
+    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div><div class="meta">${STAGE[o.stage]} · ${o.sex === 'f' ? 'hembra' : 'macho'} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
   }
   $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
     + recv
@@ -577,6 +579,10 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#menuAdopt') || e.target.closest('#firstAdopt')) return openAdopt();
   const lv = e.target.closest('[data-love]');
   if (lv) { const r = await go(() => api(`/pets/${lv.dataset.id}/love/${lv.dataset.love}`, 'POST')); if (r) { say(r.excess ? `«${r.phrase}»` : (lv.dataset.love === 'pet' ? '🤗 Le encantan los mimos.' : '🎾 ¡Qué rato de juego!')); show(r); } return; }
+  const aw = e.target.closest('[data-wear],[data-unwear]');
+  if (aw && $('accDlg').contains(aw)) { const un = aw.dataset.unwear; const r = await go(() => api(`/pets/${accPet}/${un ? 'unwear' : 'wear'}`, 'POST', { item: un || aw.dataset.wear })); if (r) { show(r); drawAcc(); } return; }
+  const ac = e.target.closest('[data-acc]');
+  if (ac) { accPet = Number(ac.dataset.acc); await drawAcc(); $('accDlg').showModal(); return; }
   const cl = e.target.closest('[data-clinic]');
   if (cl) { clinicPet = Number(cl.dataset.clinic); drawClinic(); $('clinicDlg').showModal(); return; }
   const svc = e.target.closest('[data-svc]');
@@ -620,6 +626,16 @@ document.addEventListener('click', async e => {
   const a = e.target.closest('[data-adv]');
   if (a) { const r = await go(() => api('/test/advance', 'POST', { hours: Number(a.dataset.adv) })); if (r) { show(r); say(`Reloj adelantado: ${a.textContent}.`); } }
 });
+let accPet = null;
+async function drawAcc() {
+  const d = await go(() => api(`/pets/${accPet}/wardrobe`));
+  if (!d) return;
+  $('accTitle').textContent = `🎀 Accesorios de ${d.pet.name}`;
+  const worn = d.worn.length ? d.worn.map(x => `<div class="row" style="margin:6px 0"><span>${x.icon} <b>${esc(x.name)}</b> <span class="meta">frena ${x.slows} de cariño al día</span></span><button class="alt" data-unwear="${x.key}">Quitar</button></div>`).join('') : '<div class="meta">No lleva ningún accesorio.</div>';
+  const mine = d.available.length ? d.available.map(x => `<div class="row" style="margin:6px 0"><span>${x.icon} <b>${esc(x.name)}</b> ×${x.have} <span class="meta">${x.fits ? `frena ${x.slows} de cariño al día` : 'no es para su especie'}</span></span><button ${x.fits && d.worn.length < d.max ? '' : 'disabled'} data-wear="${x.key}">Poner</button></div>`).join('') : '<div class="meta">No tienes accesorios en la despensa. Se compran en el 🛒 Súper (pasillo 🎀).</div>';
+  $('accBody').innerHTML = `<div><b>Lleva (${d.worn.length}/${d.max})</b>${worn}</div><div style="margin-top:10px"><b>En tu despensa</b>${mine}</div>${d.slows ? `<div class="banner info">💗 En total, su cariño baja ${d.slows} puntos menos al día.</div>` : ''}`;
+}
+$('accClose').onclick = () => $('accDlg').close();
 $('clinicClose').onclick = () => $('clinicDlg').close();
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
