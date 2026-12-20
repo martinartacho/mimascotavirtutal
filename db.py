@@ -44,6 +44,7 @@ class Pet(Base):
     affection: Mapped[int] = mapped_column(Integer, default=60, server_default="60")
     affection_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     outbreak_seen: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    accessories: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 class Invitation(Base):
@@ -171,6 +172,8 @@ def make_engine(url: str):
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'chip_at'")).first():
             for col in ("chip_at DATETIME NULL", "vaccine_stage VARCHAR(6) NULL", "vaccine_at DATETIME NULL", "licensed_at DATETIME NULL", "outbreak_seen INT NOT NULL DEFAULT 0"):
                 conn.execute(text("ALTER TABLE pets ADD COLUMN " + col))
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'accessories'")).first():
+            conn.execute(text("ALTER TABLE pets ADD COLUMN accessories VARCHAR(40) NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'is_tester'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN is_tester TINYINT(1) NOT NULL DEFAULT 0"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'last_seen_at'")).first():
