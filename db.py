@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import text, Boolean, DateTime, ForeignKey, Index, Integer, String, create_engine
+from sqlalchemy import text, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -64,6 +64,38 @@ class Meeting(Base):
     status: Mapped[str] = mapped_column(String(8), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime)
     done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class PongGame(Base):
+    __tablename__ = "pong_games"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
+    to_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(8), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    round: Mapped[int] = mapped_column(Integer, default=1)
+    pts_a: Mapped[int] = mapped_column(Integer, default=0)
+    pts_b: Mapped[int] = mapped_column(Integer, default=0)
+    rounds_a: Mapped[int] = mapped_column(Integer, default=0)
+    rounds_b: Mapped[int] = mapped_column(Integer, default=0)
+    ball_x: Mapped[float] = mapped_column(Float(53), default=0.5)
+    ball_y: Mapped[float] = mapped_column(Float(53), default=0.5)
+    vx: Mapped[float] = mapped_column(Float(53), default=0.0)
+    vy: Mapped[float] = mapped_column(Float(53), default=0.0)
+    pad_a: Mapped[float] = mapped_column(Float(53), default=0.5)
+    pad_b: Mapped[float] = mapped_column(Float(53), default=0.5)
+    tick_t: Mapped[float] = mapped_column(Float(53), default=0.0)
+    freeze_until: Mapped[float] = mapped_column(Float(53), default=0.0)
+    last_a: Mapped[float] = mapped_column(Float(53), default=0.0)
+    last_b: Mapped[float] = mapped_column(Float(53), default=0.0)
+    winner: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    walkover: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    counted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    gain_a: Mapped[int] = mapped_column(Integer, default=0)
+    gain_b: Mapped[int] = mapped_column(Integer, default=0)
+    ratos_a: Mapped[int] = mapped_column(Integer, default=0)
+    ratos_b: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class Notification(Base):

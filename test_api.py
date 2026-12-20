@@ -1,4 +1,5 @@
 import secrets
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -937,6 +938,128 @@ class TestPingTest(PlazaBase):
         items = b.get("/api/notifications").json()["items"]
         self.assertEqual((len(items), "Aviso de prueba" in items[0]["text"]), (1, True))
         self.assertEqual(self.client.get("/api/notifications").json()["items"], [])
+
+
+class PongTest(PlazaBase):
+    friends = MeetingTest.friends
+
+    def setUp(self):
+        super().setUp()
+        import pong
+        self.pong = pong
+        self.t = 1000.0
+        pong.clock = lambda: self.t
+        self.addCleanup(setattr, pong, "clock", time.time)
+        self.saved_cfg = dict(pets.CFG)
+        pets.CFG["pong_points"] = 2
+        self.addCleanup(lambda: (pets.CFG.clear(), pets.CFG.update(self.saved_cfg)))
+
+    def start(self):
+        b, mine, theirs = self.friends()
+        self.client.get("/api/state")
+        b.get("/api/state")
+        return b, mine, theirs, *self.open_game(b, mine, theirs)
+
+    def open_game(self, b, mine, theirs):
+        r = self.client.post(f"/api/pets/{mine}/pong", json={"to": theirs})
+        self.assertEqual(r.status_code, 200, r.text)
+        invites = b.get("/api/state").json()["pong_invites"]
+        self.assertEqual(len(invites), 1)
+        gid = invites[0]["id"]
+        self.assertEqual(b.post(f"/api/pong/{gid}/accept").status_code, 200)
+        return gid, b.get("/api/state").json()["pong_game"]
+
+    def play(self, gid, b, a_policy, b_policy, steps=2000):
+        va = vb = {"ball": {"x": 0.5}, "round": 1}
+        for _ in range(steps):
+            self.t += 0.12
+            va = self.client.post(f"/api/pong/{gid}/move", json={"x": a_policy(va)}).json()
+            vb = b.post(f"/api/pong/{gid}/move", json={"x": b_policy(vb)}).json()
+            if va["status"] == "done":
+                return va, vb
+        self.fail("the game never ended")
+
+    @staticmethod
+    def track(v):
+        return v["ball"]["x"]
+
+    @staticmethod
+    def dodge(v):
+        return 0.0 if v["ball"]["x"] > 0.5 else 1.0
+
+    def balances(self, b):
+        return self.client.get("/api/state").json(), b.get("/api/state").json()
+
+    def test_physics_bounce_and_miss(self):
+        g = db.PongGame(id=1, from_pet_id=1, to_pet_id=2, ball_x=0.5, ball_y=0.99, vx=0.0, vy=0.55, pad_a=0.5, pad_b=0.5)
+        self.assertIsNone(self.pong.step(g, 0.05))
+        self.assertLess(g.vy, 0)
+        g = db.PongGame(id=1, from_pet_id=1, to_pet_id=2, ball_x=0.9, ball_y=0.99, vx=0.0, vy=0.55, pad_a=0.1, pad_b=0.5)
+        self.assertEqual(self.pong.step(g, 0.05), "b")
+        g = db.PongGame(id=1, from_pet_id=1, to_pet_id=2, ball_x=0.9, ball_y=0.01, vx=0.0, vy=-0.55, pad_a=0.5, pad_b=0.1)
+        self.assertEqual(self.pong.step(g, 0.05), "a")
+
+    def test_invitation_needs_friends(self):
+        b = self.other_player()
+        mine = self.chipped_pet(self.client, "Misi")
+        theirs = self.chipped_pet(b, "Luna")
+        r = self.client.post(f"/api/pets/{mine}/pong", json={"to": theirs})
+        self.assertEqual(r.status_code, 409)
+
+    def test_decline_and_no_double_invitation(self):
+        b, mine, theirs = self.friends()
+        self.client.get("/api/state")
+        b.get("/api/state")
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/pong", json={"to": theirs}).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/pong", json={"to": theirs}).status_code, 409)
+        gid = b.get("/api/state").json()["pong_invites"][0]["id"]
+        self.assertEqual(self.client.post(f"/api/pong/{gid}/accept").status_code, 404)
+        self.assertEqual(b.post(f"/api/pong/{gid}/decline").status_code, 200)
+        self.assertEqual(b.get("/api/state").json()["pong_invites"], [])
+
+    def test_full_game_pays_everyone_and_winner_extra(self):
+        b, mine, theirs, gid, playing = self.start()
+        self.assertEqual(playing, gid)
+        ra, rb = [x["ratos"] for x in self.balances(b)]
+        va, vb = self.play(gid, b, self.track, self.dodge)
+        self.assertEqual((va["rounds"], va["result"]["winner"], vb["result"]["winner"]), ({"me": 2, "opp": 0}, "me", "opp"))
+        self.assertEqual((va["result"]["gain"], va["result"]["ratos"], vb["result"]["gain"], vb["result"]["ratos"]), (15, 10, 10, 5))
+        sa, sb = self.balances(b)
+        self.assertEqual((sa["ratos"], sb["ratos"]), (ra + 10, rb + 5))
+        self.assertIsNone(sa["pong_game"])
+
+    def test_draw_pays_by_rounds_and_does_not_use_up_a_game(self):
+        b, mine, theirs, gid, _ = self.start()
+        round_policy = lambda lazy_round: (lambda v: self.dodge(v) if v["round"] == lazy_round else self.track(v))  # noqa: E731
+        va, vb = self.play(gid, b, round_policy(2), round_policy(1))
+        self.assertEqual((va["result"]["winner"], va["result"]["counted"], va["result"]["gain"], va["result"]["ratos"]), ("draw", False, 3, 2))
+        self.assertEqual((vb["result"]["gain"], vb["result"]["ratos"]), (3, 2))
+
+    def test_games_after_the_free_ones_pay_only_per_round_won(self):
+        pets.CFG["pong_free_games"] = 1
+        b, mine, theirs, gid, _ = self.start()
+        self.play(gid, b, self.track, self.dodge)
+        ra, rb = [x["ratos"] for x in self.balances(b)]
+        gid2, _ = self.open_game(b, mine, theirs)
+        va, vb = self.play(gid2, b, self.track, self.dodge)
+        self.assertEqual((va["result"]["gain"], va["result"]["ratos"], vb["result"]["gain"], vb["result"]["ratos"]), (6, 4, 0, 0))
+        self.assertEqual([x["ratos"] for x in self.balances(b)], [ra + 4, rb])
+
+    def test_leaving_gives_the_other_player_the_base_prize(self):
+        b, mine, theirs, gid, _ = self.start()
+        self.t += 1
+        self.client.post(f"/api/pong/{gid}/move", json={"x": 0.5})
+        self.t += 11
+        va = self.client.post(f"/api/pong/{gid}/move", json={"x": 0.5}).json()
+        self.assertEqual((va["status"], va["result"]["winner"], va["result"]["walkover"], va["result"]["gain"], va["result"]["ratos"]), ("done", "me", True, 10, 5))
+        vb = b.post(f"/api/pong/{gid}/move", json={}).json()
+        self.assertEqual((vb["result"]["winner"], vb["result"]["gain"], vb["result"]["ratos"]), ("opp", 0, 0))
+
+    def test_stranger_cannot_move(self):
+        b, mine, theirs, gid, _ = self.start()
+        c = TestClient(self.client.app)
+        c.post("/api/register", json={"email": "cris@example.com", "password": PW, "alias": "cris"})
+        self.assertEqual(c.post(f"/api/pong/{gid}/move", json={"x": 0.5}).status_code, 404)
 
 
 if __name__ == "__main__":

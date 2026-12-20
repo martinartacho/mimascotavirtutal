@@ -20,6 +20,7 @@ import db
 import pets
 import notify
 import plaza
+import pong
 import push
 import shop
 
@@ -67,6 +68,12 @@ main{{max-width:560px;margin:0 auto;background:#fff;border-radius:14px;padding:1
 <h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.</li>
 <li><b>Virtual</b>, cuando quieras: cada mascota gana {p.CFG["meet_virtual_affection"]} de cariño y quien la propone, {p.CFG["meet_virtual_ratos"]} rato.</li>
 <li><b>En línea</b>, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana {p.CFG["meet_online_affection"]} de cariño y cada jugador, {p.CFG["meet_online_ratos"]} ratos.</li></ul>
+<h2>Ping-pong</h2><ul>
+<li>Entre dos mascotas amigas, con los dos dueños en línea. Uno invita y el otro tiene 5 minutos para aceptar.</li>
+<li>Se juega en dos tiempos de {p.CFG["pong_points"]} puntos: en el primero saca una mascota y en el segundo, la otra. Gana la partida quien gana más tiempos; si cada uno gana uno, es empate.</li>
+<li>Las primeras {p.CFG["pong_free_games"]} partidas del día de cada pareja (los empates no cuentan): cada mascota gana {p.CFG["pong_affection"]} de cariño y cada jugador, {p.CFG["pong_ratos"]} ratos. Quien gana la partida, {p.CFG["pong_win_affection"]} de cariño y {p.CFG["pong_win_ratos"]} ratos más.</li>
+<li>Se puede seguir jugando todo lo que se quiera, y el que pierde puede pedir la revancha, pero a partir de ahí solo se premia cada tiempo ganado: {p.CFG["pong_round_affection"]} de cariño y {p.CFG["pong_round_ratos"]} ratos.</li>
+<li>Si alguien deja la partida más de 10 segundos, pierde y quien se queda cobra el premio base.</li></ul>
 <h2>🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)</h2><ul>
 <li>Se compran en el <b>Súper, pasillo 💊 Farmacia</b>, y se aplican desde el botón «Clínica» de la mascota.</li>
 <li><b>Xip</b> ({p.CFG["price_chip"]} ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los {p.SHELTER_TO_LOST.days} días.</li>
@@ -126,6 +133,10 @@ class PushEndpoint(BaseModel):
 
 class PlazaTarget(BaseModel):
     to: int
+
+
+class PongMove(BaseModel):
+    x: float | None = None
 
 
 class BallResult(BaseModel):
@@ -202,7 +213,7 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "unread": notify.unread(s, user.id)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -432,6 +443,35 @@ def create_app(engine=None, secret: str | None = None) -> FastAPI:
         result = guarded(lambda: plaza.meet(s, user, pet, body.to, kind, now_(s)))
         s.commit()
         return {**result, **state(s, user)}
+
+    @app.post("/api/pets/{pet_id}/pong")
+    def pong_invite(pet_id: int, body: PlazaTarget, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = guarded(lambda: pong.invite(s, user, pet, body.to, now_(s), pong.clock()))
+        s.commit()
+        return {**result, **state(s, user)}
+
+    @app.post("/api/pong/{game_id}/accept")
+    def pong_accept(game_id: int, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        result = guarded(lambda: pong.answer(s, user, game_id, True, now_(s), pong.clock()))
+        s.commit()
+        return {**result, **state(s, user)}
+
+    @app.post("/api/pong/{game_id}/decline")
+    def pong_decline(game_id: int, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        result = guarded(lambda: pong.answer(s, user, game_id, False, now_(s), pong.clock()))
+        s.commit()
+        return {**result, **state(s, user)}
+
+    @app.post("/api/pong/{game_id}/move")
+    def pong_move(game_id: int, body: PongMove, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        user.last_seen_at = now_(s)
+        result = guarded(lambda: pong.move(s, user, game_id, body.x, now_(s), pong.clock()))
+        s.commit()
+        return result
 
     @app.post("/api/meetings/{meeting_id}/{answer}")
     def plaza_meeting_answer(meeting_id: int, answer: str, request: Request, s: Session = Depends(session)):
