@@ -1914,3 +1914,73 @@ class InviteTest(Base):
                 b = c.execute(text("SELECT ratos FROM users WHERE email = :m"), {"m": mail}).scalar()
             self.assertEqual(self.ratos(f), b + pets.CFG["invite_reward"])
         self.assertEqual(self.ratos(self.client), mine + pets.CFG["invite_reward"])
+
+
+class GuideTest(Base):
+    def guide(self):
+        return self.client.get("/api/state").json()["guide"]
+
+    def test_steps_follow_what_the_player_does(self):
+        self.assertEqual(self.guide(), {"step": 1, "of": 8, "closed": False})
+        pid = self.adopt()["id"]
+        self.assertEqual(self.guide()["step"], 2)
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"food_cat": 1}}).status_code, 200)
+        self.assertEqual(self.guide()["step"], 3)
+        for need in ("food", "water", "clean"):
+            self.act(pid, need)
+        self.assertEqual(self.guide()["step"], 3)
+        self.act(pid, "move")
+        self.assertEqual(self.guide()["step"], 4)
+
+    def test_it_can_be_closed_and_reopened_and_it_expires(self):
+        self.assertTrue(self.client.post("/api/guide/close").json()["guide"]["closed"])
+        self.assertFalse(self.client.post("/api/guide/open").json()["guide"]["closed"])
+        self.assertEqual(self.client.post("/api/guide/other").status_code, 404)
+        self.advance(24 * 15)
+        self.assertIsNone(self.guide())
+
+
+class AdoptReminderTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = :n, last_seen_at = NULL, created_at = :n"), {"n": self.gnow()})
+
+    def scan(self) -> int:
+        import reminders
+        from sqlalchemy.orm import Session
+
+        with Session(self.engine) as s:
+            return reminders.scan_adopt(s, self.gnow(), datetime.now(timezone.utc).replace(tzinfo=None), lambda *a: self.sent.append(a), "https://x.test")
+
+    def test_two_emails_at_most_to_someone_without_a_pet(self):
+        self.assertEqual(self.scan(), 0)
+        self.advance(25)
+        self.assertEqual(self.scan(), 1)
+        self.assertEqual(self.scan(), 0)
+        self.assertEqual(self.sent[0][0], "ana@example.com")
+        self.assertIn("https://x.test/", self.sent[0][2])
+        self.advance(24 * 2)
+        self.assertEqual(self.scan(), 0)
+        self.advance(24 * 2)
+        self.assertEqual(self.scan(), 1)
+        self.advance(24 * 3)
+        self.assertEqual(self.scan(), 0)
+
+    def test_not_when_there_is_a_pet_or_opted_out_or_unverified_or_old(self):
+        self.advance(25)
+        self.client.post("/api/account/reminders", json={"on": False})
+        self.assertEqual(self.scan(), 0)
+        self.client.post("/api/account/reminders", json={"on": True})
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = NULL"))
+        self.assertEqual(self.scan(), 0)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = :n"), {"n": self.gnow()})
+        self.adopt()
+        self.assertEqual(self.scan(), 0)
+
+    def test_an_old_account_is_left_alone(self):
+        self.advance(24 * 15)
+        self.assertEqual(self.scan(), 0)

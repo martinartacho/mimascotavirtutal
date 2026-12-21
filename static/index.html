@@ -60,6 +60,13 @@
   .legend { font-size:.85rem; opacity:.8; margin:4px 0; } .legend i { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin:0 3px 0 8px; border:3px solid; }
   .plazaDetail { border-top:1px solid #eee; padding-top:10px; margin-top:6px; }
   #topbar { position:sticky; top:0; z-index:20; background:var(--bg); margin:0 -12px 6px; padding:6px 12px 0; }
+  #guide[hidden] { display:none; }
+  #guide { display:flex; align-items:flex-end; gap:10px; margin:0 0 10px; }
+  #guide .gpet { font-size:2.6rem; line-height:1; }
+  #guide .bubble { position:relative; flex:1; background:#fff; border:2px solid #2c3e50; border-radius:18px; padding:10px 34px 10px 14px; }
+  #guide .bubble::before { content:""; position:absolute; left:-12px; bottom:14px; border:8px solid transparent; border-right-color:#2c3e50; border-left:0; }
+  #guide .bubble::after { content:""; position:absolute; left:-8px; bottom:16px; border:6px solid transparent; border-right-color:#fff; border-left:0; }
+  #guide .gx { position:absolute; top:2px; right:4px; background:none; border:0; font-size:1.1rem; padding:4px 8px; color:#555; cursor:pointer; }
   .fold { cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center; }
   .fold .chev { transition:transform .15s; }
   .card.shut > :not(.fold) { display:none; } .card.shut .fold { margin:0; } .card.shut .fold .chev { transform:rotate(-90deg); }
@@ -91,7 +98,7 @@
 <main>
   <div id="updateBar" hidden style="background:#fff3cd;padding:8px 12px;text-align:center;border-radius:10px;margin-bottom:8px">🔄 Hay una versión nueva del juego. <button id="updateBtn" style="margin-left:6px">Actualizar</button></div>
   <div id="topbar"><div class="row" style="margin-bottom:6px">
-    <h1 style="margin:4px 0">🐾 Mascotas</h1>
+    <h1 style="margin:4px 0"><span id="pawBtn" role="button" aria-label="Ayuda para empezar" style="cursor:pointer">🐾</span> Mascotas</h1>
     <div style="position:relative;display:flex;gap:6px;align-items:center">
       <button class="alt" id="bellBtn" aria-label="Avisos" style="font-size:1.3rem;padding:4px 10px;position:relative" hidden>🔔<span id="bellBadge" hidden style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:.7rem;padding:1px 6px;font-weight:700"></span></button>
       <div id="bellPanel" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:8px;width:min(340px,86vw);max-height:60vh;overflow:auto;z-index:6"></div>
@@ -143,6 +150,7 @@
   </div>
 
   <div id="game" hidden>
+    <div id="guide" hidden><div class="gpet" id="guidePet">🐾</div><div class="bubble"><button class="gx" id="guideX" aria-label="Cerrar">✕</button><div class="meta" id="guideStep" style="display:flex;align-items:center;gap:8px"><button class="alt" id="guidePrev" aria-label="Anterior" style="padding:2px 10px">‹</button><span id="guideLabel"></span><button class="alt" id="guideNext" aria-label="Siguiente" style="padding:2px 10px">›</button></div><div id="guideText"></div><button id="guideOk" hidden style="margin-top:8px">Entendido</button></div></div>
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div id="meetInv"></div>
     <div id="pongInv"></div>
@@ -310,6 +318,7 @@ function renderMenu() {
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuMail">📧 Avisos por correo: ${lastState.mail_reminders ? 'sí' : 'no'}</button>`);
+  if (lastState && lastState.guide && lastState.guide.closed) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuGuide">🗨️ Ayuda para empezar</button>');
   items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShare">📣 Invitar a un amigo</button>');
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
@@ -319,7 +328,7 @@ function renderMenu() {
 }
 let busyTimer = null;
 function petHtml(p) {
-  const head = `<h2><span class="${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''}${p.groomed ? ' ✂️' : ''}${p.diploma ? ' 🎓' : ''} <small>(${esc(w(p.species_name))} ${esc(w(p.sex_name))}, ${w(p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría')}, ${p.age_days} d)</small></h2>`;
+  const head = `<h2><span>${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''}${p.groomed ? ' ✂️' : ''}${p.diploma ? ' 🎓' : ''} <small>(${esc(w(p.species_name))} ${esc(w(p.sex_name))}, ${w(p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría')}, ${p.age_days} d)</small></h2>`;
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
@@ -327,18 +336,45 @@ function petHtml(p) {
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
   const b = p.busy;
   if (b) { clearTimeout(busyTimer); busyTimer = setTimeout(() => load(), b.seconds_left * 1000 + 300); }
-  const GER = { food: '🍽️ Comiendo', water: '💧 Bebiendo', clean: '🧼 Limpiando', move: '🏃 Moviéndose', pet: '🤗 Acariciando' };
+  const GER = { food: ['🍽️', 'Comiendo'], water: ['💧', 'Bebiendo'], clean: ['🧼', 'Limpiando'], move: ['🏃', 'Moviéndose'], pet: ['🤗', 'Acariciando'] };
   const needs = Object.entries(p.needs).map(([n, i]) => b && b.need === n
-    ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER[n]}…</span><i class="fill"></i></button>`
+    ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">${GER[n][0]}</span> ${tx(GER[n][1])}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amiga' : 'amigas'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está triste: no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px">${b && b.need === 'pet' ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt ${b ? 'off' : ''}" ${b ? 'disabled' : ''} data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}<button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
   return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
 }
+const GUIDE = [
+  n => `¡Hola! Tienes ${n} ratos: es el dinero del juego, no es dinero real. Adopta tu primera mascota.`,
+  () => '¡Bien! Ve al 🛒 Súper (en 🏘️ Lugares) y haz tu primera compra: comida e higiene. El agua es gratis, pero hay que cargarla.',
+  () => 'Ahora cuídala: dale de comer 🍖 y de beber 💧, límpiala 🧼 y sácala a mover 🏃.',
+  () => '¡Genial! Ya sabes lo básico: vuelve cada día y cuídala. Cada semana cobras ratos nuevos.',
+  () => 'Dale también cariño 💗: usa 🤗 Caricias o 🎾 Pelota, y deja que otras mascotas sean sus amigas. Si pasan los días sin atenderla, el cariño baja.',
+  () => 'En 🏘️ Lugares tienes: 🏥 Clínica (xip, vacuna y licencia), 🛒 Súper, 🥫 Despensa, 🎀 Accesorios, ✂️ Peluquería, 🎓 Escuela, 🏖️ Vacaciones y 🏠 Protectora.',
+  () => 'En la 🏛️ Plaza ves las mascotas de otros jugadores. Para entrar, la tuya necesita el xip (🏥 Clínica). Pide amistad y haced quedadas ☕ o ping-pong 🏓.',
+  () => 'Y ya está. Si me necesitas, llámame pulsando mis huellas 🐾. Más ideas en ☰ → 📜 Normas del juego. ¡A jugar!',
+];
+let guideView = null, guideAt = 0;
+function drawGuide(s) {
+  const g = s.guide, box = $('guide');
+  if (!g || g.closed) { box.hidden = true; guideView = null; return; }
+  if (guideAt !== g.step) { guideAt = g.step; guideView = null; }
+  const shown = guideView || g.step;
+  const live = (s.pets || []).find(p => ICON[p.species] && p.state !== 'lost');
+  $('guidePet').textContent = live ? ICON[live.species] : '🐾';
+  $('guideLabel').textContent = tx('Paso') + ` ${shown} / ${g.of}`;
+  $('guidePrev').disabled = shown <= 1; $('guideNext').disabled = shown >= g.of;
+  $('guideText').textContent = tx(GUIDE[shown - 1](s.ratos));
+  $('guideOk').hidden = shown !== 4;
+  box.hidden = false;
+}
+const guideGo = d => { if (!lastState || !lastState.guide) return; guideView = Math.min(lastState.guide.of, Math.max(1, (guideView || lastState.guide.step) + d)); drawGuide(lastState); };
+$('guidePrev').onclick = () => guideGo(-1); $('guideNext').onclick = () => guideGo(1);
+$('guideX').onclick = $('guideOk').onclick = async () => { const d = await go(() => api('/guide/close', 'POST')); if (d && lastState) { lastState.guide = d.guide; drawGuide(lastState); renderMenu(); } };
 function render(s) {
   $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
   $('payBtn').hidden = !s.pay.ready; $('payBtn').textContent = `💰 Cobrar ${s.pay.amount} ratos`;
   $('payInfo').textContent = s.pay.ready ? 'paga semanal lista' : `próxima paga en ${s.pay.in_hours >= 24 ? Math.floor(s.pay.in_hours / 24) + ' d ' + Math.round(s.pay.in_hours % 24) + ' h' : Math.round(s.pay.in_hours) + ' h'}`;
-  lastState = s; renderMenu();
+  lastState = s; renderMenu(); drawGuide(s);
   const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
   $('pantryBtn').innerHTML = `<i>🥫</i>Despensa<small>${dot}${pb.days === null ? '' : ' ' + pb.days + ' d'}</small>`;
   drawBell(s);
@@ -351,7 +387,7 @@ function render(s) {
   const live = s.pets.filter(p => p.state !== 'lost' || true);
   if (!live.some(p => p.id === selectedPet)) selectedPet = live.length ? live[0].id : null;
   $('petTabs').hidden = live.length < 1;
-  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).join('');
+  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).join('');
   const cur = live.find(p => p.id === selectedPet);
   const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
   const ab = $('accBtn'); ab.disabled = !clinicOk; ab.dataset.acc = cur ? cur.id : ''; ab.innerHTML = `<i>🎀</i>Accesorios<small>${cur && clinicOk ? (cur.worn || []).join('') : ''}</small>`;
@@ -800,6 +836,8 @@ document.addEventListener('click', async e => {
   }
   if (e.target.closest('#menuShop')) return openShop();
   if (e.target.closest('#menuPantry')) return openPantry();
+  if (e.target.closest('#pawBtn')) { if (lastState && lastState.guide) go(async () => { if (lastState.guide.closed) { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; } guideView = null; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
+  if (e.target.closest('#menuGuide')) { $('menu').hidden = true; go(async () => { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
   if (e.target.closest('#menuShare')) { $('menu').hidden = true; return shareGame(); }
   if (e.target.closest('#openActivity')) { $('menu').hidden = true; return openActivity(); }
   if (e.target.closest('#openSettings')) { $('menu').hidden = true; return openSettings(); }
