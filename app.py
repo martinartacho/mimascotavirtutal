@@ -845,7 +845,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
 
     @app.get("/")
     def index():
-        page = (STATIC / "index.html").read_text(encoding="utf-8").replace("__BUILD__", VERSION)
+        page = (STATIC / "index.html").read_text(encoding="utf-8").replace("__BUILD__", VERSION).replace("__BASE__", base_url)
         return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/version")

@@ -6,6 +6,13 @@
 <title>Mascotas</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<meta name="description" content="Cuida de tu propia mascota virtual: gatos, perros y conejos que dependen de ti.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mascotas">
+<meta property="og:title" content="Mascotas">
+<meta property="og:description" content="Cuida de tu propia mascota virtual: gatos, perros y conejos que dependen de ti.">
+<meta property="og:url" content="__BASE__">
+<meta property="og:image" content="__BASE__/static/icons/icon-512.png">
 <meta name="theme-color" content="#2e7d5b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -163,7 +170,7 @@
 </main>
 <script src="/static/i18n.js"></script>
 <script>
-const BUILD = '__BUILD__';
+const BUILD = '__BUILD__', SHARE_URL = '__BASE__';
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON = { cat: '🐱', dog: '🐶', rabbit: '🐰' };
@@ -193,6 +200,12 @@ function drawSettings(list) {
   $('settingsBody').innerHTML = list.map(x => `<div data-key="${esc(x.key)}" style="padding:8px 0;border-bottom:1px solid #eee"><div>${esc(x.label)}</div><div class="meta">Por defecto ${x.default} · de ${x.min} a ${x.max}</div><div class="row"><input type="number" min="${x.min}" max="${x.max}" value="${x.value}" style="margin:0"><button data-save-setting>Guardar</button></div></div>`).join('');
 }
 async function openSettings() { const d = await go(() => api('/admin/settings')); if (d) { drawSettings(d.settings); $('settingsDlg').showModal(); } }
+async function shareGame() {
+  const url = SHARE_URL.startsWith('http') ? SHARE_URL : location.origin;
+  const data = { title: 'Mascotas', text: tx('Estoy jugando a Mascotas: cuida de tu propia mascota virtual. ¿Te animas?'), url };
+  if (navigator.share) { try { await navigator.share(data); } catch (e) { /* el jugador cerró el menú de compartir */ } return; }
+  try { await navigator.clipboard.writeText(url); say('Enlace copiado. Pégalo donde quieras.'); } catch (e) { say(url); }
+}
 async function openActivity() {
   const d = await go(() => api('/admin/activity'));
   const u = await go(() => api('/admin/usage'));
@@ -263,6 +276,7 @@ function renderMenu() {
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
+  items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShare">📣 Invitar a un amigo</button>');
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
   if (lastState && !lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="delAccount">🗑️ Borrar mi cuenta</button>');
@@ -664,6 +678,7 @@ document.addEventListener('click', async e => {
   }
   if (e.target.closest('#menuShop')) return openShop();
   if (e.target.closest('#menuPantry')) return openPantry();
+  if (e.target.closest('#menuShare')) { $('menu').hidden = true; return shareGame(); }
   if (e.target.closest('#openActivity')) { $('menu').hidden = true; return openActivity(); }
   if (e.target.closest('#openSettings')) { $('menu').hidden = true; return openSettings(); }
   const sv = e.target.closest('[data-save-setting]');

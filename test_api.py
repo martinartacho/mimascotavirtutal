@@ -1514,3 +1514,30 @@ class UsageTest(Base):
         row = self.client.get("/api/admin/usage").json()["users"][0]
         self.assertEqual((row["alias"], row["today_min"], row["streak"], row["flag"]), ("ana", 2, 2, True))
         self.assertGreater(row["avg7_min"], 0)
+
+
+class RulesFileTest(Base):
+    def test_reglas_md_is_generated_from_the_rules_page(self):
+        import rules
+        from pathlib import Path
+
+        on_disk = (Path(__file__).parent / "REGLAS.md").read_text(encoding="utf-8").replace("\r\n", "\n")
+        self.assertEqual(on_disk, rules.markdown("es"), "REGLAS.md está desfasado: ejecuta `python rules.py`")
+        self.assertNotIn("{", on_disk)
+
+    def test_new_sections_are_in_the_three_languages(self):
+        for lang, words in (("es", ("Vecindario", "Tu cuenta", "Lugares")), ("ca", ("Veïnat", "El teu compte", "Llocs")), ("en", ("Neighbourhood", "Your account", "Places"))):
+            page = self.client.get(f"/normas?lang={lang}").text
+            for word in words:
+                self.assertIn(word, page, (lang, word))
+            self.assertNotIn("{residents_max}", page)
+
+
+class ShareTest(Base):
+    def test_page_has_a_preview_for_shared_links_and_a_share_button(self):
+        page = self.client.get("/").text
+        self.assertIn('<meta property="og:title" content="Mascotas">', page)
+        self.assertRegex(page, r'<meta property="og:image" content="https?://[^"]+/static/icons/icon-512\.png">')
+        self.assertNotIn("__BASE__", page)
+        self.assertIn("menuShare", page)
+        self.assertEqual(self.client.get("/static/icons/icon-512.png").status_code, 200)

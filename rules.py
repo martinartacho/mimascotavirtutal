@@ -1,8 +1,13 @@
 """Página de normas en español, catalán e inglés. Los números salen de los valores reales del juego."""
 from __future__ import annotations
 
+import html as _html
+import re
+from pathlib import Path
+
 import plaza
 import pets
+import residents
 
 HEAD = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>body{{font-family:system-ui,sans-serif;background:#f4f1ea;color:#1f2a24;margin:0;padding:12px}}
@@ -15,7 +20,7 @@ TEXT = {
     "es": {
         "title": "Normas · Mascotas", "back": "← Volver al juego", "h1": "📜 Normas del juego",
         "species": {"cat": "Gato", "dog": "Perro", "rabbit": "Conejo"}, "needs": {"food": "comer", "water": "beber", "clean": "limpiar", "move": "mover"},
-        "body": """<p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. No hay avisos que te protejan: solo el color de los puntos te informa.</p>
+        "body": """<p>El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. Te avisamos de lo importante (tienes el buzón 🔔), pero el juego no decide por ti.</p>
 <h2>Adoptar</h2><ul><li>Eliges especie, sexo, edad y nombre. Una cría tarda {adult_days} días en ser adulta.</li>
 <li>Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.</li><li>Para adoptar otra, tus mascotas deben tener la licencia.</li></ul>
 <h2>Necesidades (cada día)</h2><ul>{targets}</ul><p>El día cambia a las <b>00:00 (hora de Madrid)</b>, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de {action_pause_seconds} segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu <b>despensa</b>, también cuando te pasas.</p>
@@ -32,6 +37,7 @@ TEXT = {
 <li>Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.</li>
 <li>Con cariño a cero está <b>triste</b>: no da el rato del paseo.</li></ul>
 <h2>🏛️ Plaza y amistades</h2><ul><li>En la Plaza aparecen las mascotas de otros jugadores que tienen <b>xip</b>, con el alias de su dueño. Sin xip, una mascota no hace vida social.</li>
+<li>🏘️ El <b>Vecindario</b> son mascotas fijas que siempre están en la Plaza: aceptan tu amistad al momento (hasta {residents_max} amistades contigo cada una), pero no juegan ni quedan.</li>
 <li>La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los {invitation_hours} horas.</li></ul>
 <h2>☕ Quedadas entre amigas</h2><ul><li>Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.</li>
 <li><b>Virtual</b>, cuando quieras: cada mascota gana {meet_virtual_affection} de cariño y quien la propone, {meet_virtual_ratos} rato.</li>
@@ -54,12 +60,12 @@ TEXT = {
 <h2>🦠 Virus y epidemias</h2><p>Cada {outbreak_min_days} a {outbreak_max_days} días llega un brote al juego. Un <b>virus</b> contagia a la mitad de las mascotas sin vacuna; una <b>epidemia</b>, a todas. Las vacunadas son inmunes. Una mascota enferma de virus o epidemia que pasa {outbreak_clinic_hours} horas sin tratamiento ingresa en la clínica.</p>
 <h2>Clínica</h2><p>No sale sola: hay que pagar <b>{clinic_base} ratos + {clinic_per_day} por cada día entero</b> dentro. A los {clinic_to_shelter_days} días pasa a la protectora.</p>
 <h2>Protectora</h2><p>Se recupera pagando <b>{shelter_base} ratos + {shelter_per_day} por cada día entero</b>. A los {shelter_lost_days} días se pierde para siempre.</p><p>Aparte, en 🏘️ Lugares → 🏠 Protectora esperan casa las mascotas cuyo cuidador se fue del juego: se cuidan solas hasta que alguien las adopta (gratis, con las mismas reglas de adopción).</p>
-<h2>Bienestar</h2><p>El juego mide cuánto tiempo lo tienes abierto, solo para cuidar de ti: si llevas mucho rato, te lo diremos con un aviso amable. Esa información solo la ve la administración y no cambia nada de tu mascota.</p><h2>Ratos</h2><p>Empiezas con {start_ratos}. Al adoptar tu primera mascota cobras una paga de {pay_weekly} ratos, y después otra cada 7 días. Puedes llegar a −{overdraft} ratos para lo esencial (tratamiento, clínica, protectora).</p>""",
+<h2>🏘️ Lugares</h2><p>Clínica, Súper, Despensa, Accesorios y Protectora. Pronto llegarán la Peluquería y la Escuela de adiestramiento.</p><h2>Tu cuenta</h2><p>Puedes borrar tu cuenta desde el menú ☰: escribes el nombre de una de tus mascotas y confirmas con un enlace que te llega al correo. Se borran tus datos y tus mascotas pasan a la protectora, donde otros jugadores pueden adoptarlas.</p><h2>Bienestar</h2><p>El juego mide cuánto tiempo lo tienes abierto, solo para cuidar de ti: si llevas mucho rato, te lo diremos con un aviso amable. Esa información solo la ve la administración y no cambia nada de tu mascota.</p><h2>Ratos</h2><p>Empiezas con {start_ratos}. Al adoptar tu primera mascota cobras una paga de {pay_weekly} ratos, y después otra cada 7 días. Puedes llegar a −{overdraft} ratos para lo esencial (tratamiento, clínica, protectora).</p>""",
     },
     "ca": {
         "title": "Normes · Mascotes", "back": "← Torna al joc", "h1": "📜 Normes del joc",
         "species": {"cat": "Gat", "dog": "Gos", "rabbit": "Conill"}, "needs": {"food": "menjar", "water": "beure", "clean": "netejar", "move": "moure"},
-        "body": """<p>L'amo pot equivocar-se, passar-se o descuidar-se, i la mascota en pateix les conseqüències. No hi ha avisos que et protegeixin: només el color dels punts t'informa.</p>
+        "body": """<p>L'amo pot equivocar-se, passar-se o descuidar-se, i la mascota en pateix les conseqüències. T'avisem del que és important (tens la bústia 🔔), però el joc no decideix per tu.</p>
 <h2>Adoptar</h2><ul><li>Tries espècie, sexe, edat i nom. Una cria triga {adult_days} dies a ser adulta.</li>
 <li>Mentre tinguis una mascota que no sigui adulta, no en pots adoptar una altra. Màxim 3 mascotes.</li><li>Per adoptar-ne una altra, les teves mascotes han de tenir la llicència.</li></ul>
 <h2>Necessitats (cada dia)</h2><ul>{targets}</ul><p>El dia canvia a les <b>00:00 (hora de Madrid)</b>, sense importar a quina hora hagis atès la teva mascota ahir. Entre una cura i la següent, la mascota necessita una pausa de {action_pause_seconds} segons (menjant, bevent, netejant…). Menjar, beure i netejar gasten una ració del teu <b>rebost</b>, també quan te'n passes.</p>
@@ -76,6 +82,7 @@ TEXT = {
 <li>Si ja és al màxim, es queixa («Ja estic plena de carícies!») i no passa res més.</li>
 <li>Amb l'afecte a zero està <b>trista</b>: no dona l'estona del passeig.</li></ul>
 <h2>🏛️ Plaça i amistats</h2><ul><li>A la Plaça apareixen les mascotes d'altres jugadors que tenen <b>xip</b>, amb l'àlies del seu amo. Sense xip, una mascota no fa vida social.</li>
+<li>🏘️ El <b>Veïnat</b> són mascotes fixes que sempre són a la Plaça: accepten la teva amistat a l'instant (fins a {residents_max} amistats amb tu cadascuna), però no juguen ni queden.</li>
 <li>L'amistat és entre mascotes: demanes amistat a una i el seu amo accepta o rebutja. Les peticions caduquen a les {invitation_hours} hores.</li></ul>
 <h2>☕ Quedades entre amigues</h2><ul><li>Les mascotes amigues poden quedar si totes dues tenen xip i la vacuna de la seva etapa i no estan malaltes ni a la clínica. Cada mascota, una quedada de cada tipus al dia.</li>
 <li><b>Virtual</b>, quan vulguis: cada mascota guanya {meet_virtual_affection} d'afecte i qui la proposa, {meet_virtual_ratos} estona.</li>
@@ -98,12 +105,12 @@ TEXT = {
 <h2>🦠 Virus i epidèmies</h2><p>Cada {outbreak_min_days} a {outbreak_max_days} dies arriba un brot al joc. Un <b>virus</b> contagia la meitat de les mascotes sense vacuna; una <b>epidèmia</b>, totes. Les vacunades són immunes. Una mascota malalta de virus o epidèmia que passa {outbreak_clinic_hours} hores sense tractament ingressa a la clínica.</p>
 <h2>Clínica</h2><p>No en surt sola: cal pagar <b>{clinic_base} estones + {clinic_per_day} per cada dia sencer</b> a dins. Als {clinic_to_shelter_days} dies passa a la protectora.</p>
 <h2>Protectora</h2><p>Es recupera pagant <b>{shelter_base} estones + {shelter_per_day} per cada dia sencer</b>. Als {shelter_lost_days} dies es perd per sempre.</p><p>A banda, a 🏘️ Llocs → 🏠 Protectora esperen casa les mascotes el cuidador de les quals ha marxat del joc: es cuiden soles fins que algú les adopta (gratis, amb les mateixes regles d'adopció).</p>
-<h2>Benestar</h2><p>El joc mesura quant de temps el tens obert, només per cuidar de tu: si portes molta estona, t'ho direm amb un avís amable. Aquesta informació només la veu l'administració i no canvia res de la teva mascota.</p><h2>Estones</h2><p>Comences amb {start_ratos}. En adoptar la teva primera mascota cobres una paga de {pay_weekly} estones, i després una altra cada 7 dies. Pots arribar a −{overdraft} estones per al que és essencial (tractament, clínica, protectora).</p>""",
+<h2>🏘️ Llocs</h2><p>Clínica, Súper, Rebost, Accessoris i Protectora. Aviat arribaran la Perruqueria i l'Escola d'ensinistrament.</p><h2>El teu compte</h2><p>Pots esborrar el teu compte des del menú ☰: escrius el nom d'una de les teves mascotes i ho confirmes amb un enllaç que et ve al correu. S'esborren les teves dades i les teves mascotes passen a la protectora, on altres jugadors les poden adoptar.</p><h2>Benestar</h2><p>El joc mesura quant de temps el tens obert, només per cuidar de tu: si portes molta estona, t'ho direm amb un avís amable. Aquesta informació només la veu l'administració i no canvia res de la teva mascota.</p><h2>Estones</h2><p>Comences amb {start_ratos}. En adoptar la teva primera mascota cobres una paga de {pay_weekly} estones, i després una altra cada 7 dies. Pots arribar a −{overdraft} estones per al que és essencial (tractament, clínica, protectora).</p>""",
     },
     "en": {
         "title": "Rules · Mascotas", "back": "← Back to the game", "h1": "📜 Game rules",
         "species": {"cat": "Cat", "dog": "Dog", "rabbit": "Rabbit"}, "needs": {"food": "eat", "water": "drink", "clean": "clean", "move": "move"},
-        "body": """<p>The owner can make mistakes, overdo it or neglect, and the pet suffers the consequences. There are no warnings to protect you: only the colour of the dots tells you.</p>
+        "body": """<p>The owner can make mistakes, overdo it or neglect, and the pet suffers the consequences. We warn you about what matters (you have the 🔔 inbox), but the game does not decide for you.</p>
 <h2>Adopting</h2><ul><li>You choose species, sex, age and name. A baby takes {adult_days} days to become an adult.</li>
 <li>While you have a pet that is not an adult, you cannot adopt another. Maximum 3 pets.</li><li>To adopt another, your pets must have the licence.</li></ul>
 <h2>Needs (every day)</h2><ul>{targets}</ul><p>The day changes at <b>00:00 (Madrid time)</b>, no matter what time you cared for your pet yesterday. Between one care and the next, the pet needs a pause of {action_pause_seconds} seconds (eating, drinking, cleaning…). Eating, drinking and cleaning use up a portion from your <b>pantry</b>, even when you overdo it.</p>
@@ -120,6 +127,7 @@ TEXT = {
 <li>If it is already at the maximum, it complains («I've had enough cuddles!») and nothing else happens.</li>
 <li>With zero affection it is <b>sad</b>: it gives no walk reward.</li></ul>
 <h2>🏛️ Square and friendships</h2><ul><li>The Square shows other players' pets that have a <b>chip</b>, with their owner's alias. Without a chip, a pet has no social life.</li>
+<li>🏘️ The <b>Neighbourhood</b> pets always live in the Square: they accept your friendship at once (up to {residents_max} friendships with you each), but they do not play or meet up.</li>
 <li>Friendship is between pets: you ask one to be friends and its owner accepts or declines. Requests expire after {invitation_hours} hours.</li></ul>
 <h2>☕ Meetups between friends</h2><ul><li>Friend pets can meet up if both have a chip and the vaccine for their stage and are neither ill nor at the clinic. Each pet can have one meetup of each type per day.</li>
 <li><b>Virtual</b>, whenever you like: each pet earns {meet_virtual_affection} affection and whoever proposes it earns {meet_virtual_ratos} moment.</li>
@@ -142,19 +150,42 @@ TEXT = {
 <h2>🦠 Viruses and epidemics</h2><p>Every {outbreak_min_days} to {outbreak_max_days} days an outbreak arrives in the game. A <b>virus</b> infects half of the unvaccinated pets; an <b>epidemic</b>, all of them. Vaccinated pets are immune. A pet ill with a virus or epidemic that goes {outbreak_clinic_hours} hours without treatment is admitted to the clinic.</p>
 <h2>Clinic</h2><p>It does not come out on its own: you have to pay <b>{clinic_base} moments + {clinic_per_day} for each full day</b> inside. After {clinic_to_shelter_days} days it moves to the shelter.</p>
 <h2>Shelter</h2><p>It is recovered by paying <b>{shelter_base} moments + {shelter_per_day} for each full day</b>. After {shelter_lost_days} days it is lost forever.</p><p>Separately, in 🏘️ Places → 🏠 Shelter, pets whose keeper left the game wait for a home: they look after themselves until someone adopts them (free, with the same adoption rules).</p>
-<h2>Wellbeing</h2><p>The game measures how long you keep it open, only to look after you: if you have been playing for a long time, we will tell you with a friendly notice. Only the administration sees this, and it changes nothing about your pet.</p><h2>Moments</h2><p>You start with {start_ratos}. When you adopt your first pet you collect a pay of {pay_weekly} moments, and another every 7 days. You can go down to −{overdraft} moments for essentials (treatment, clinic, shelter).</p>""",
+<h2>🏘️ Places</h2><p>Clinic, Supermarket, Pantry, Accessories and Shelter. The Groomer and the Training school are coming soon.</p><h2>Your account</h2><p>You can delete your account from the ☰ menu: you type the name of one of your pets and confirm with a link sent to your email. Your data is deleted and your pets go to the shelter, where other players can adopt them.</p><h2>Wellbeing</h2><p>The game measures how long you keep it open, only to look after you: if you have been playing for a long time, we will tell you with a friendly notice. Only the administration sees this, and it changes nothing about your pet.</p><h2>Moments</h2><p>You start with {start_ratos}. When you adopt your first pet you collect a pay of {pay_weekly} moments, and another every 7 days. You can go down to −{overdraft} moments for essentials (treatment, clinic, shelter).</p>""",
     },
 }
 
 
-def _values() -> dict:
+def _values(cfg: dict | None = None) -> dict:
     p = pets
     hours = lambda td: int(td.total_seconds() // 3600)  # noqa: E731
-    v = dict(p.CFG)
+    v = dict(p.CFG if cfg is None else cfg)
+    v["residents_max"] = residents.MAX_FRIENDSHIPS_PER_PLAYER
     v.update(adult_days=p.ADULT_DAYS, ball_throws=p.BALL["throws"], late=hours(p.LATE), very_late=hours(p.VERY_LATE), neglect_ill=hours(p.NEGLECT_ILL), neglect_clinic=hours(p.NEGLECT_CLINIC),
              invitation_hours=int(plaza.INVITATION_TTL.total_seconds() // 3600), outbreak_clinic_hours=hours(p.OUTBREAK_ILL_TO_CLINIC), clinic_to_shelter_days=p.CLINIC_TO_SHELTER.days,
              shelter_lost_days=p.SHELTER_TO_LOST.days)
     return v
+
+
+def _body(lang: str, cfg: dict | None = None) -> tuple[dict, str]:
+    t = TEXT.get(lang) or TEXT["es"]
+    values = _values(cfg)
+    values["targets"] = "".join(f"<li><b>{t['species'][k]}</b>: " + ", ".join(f"{t['needs'][n]} {v}" for n, v in needs.items()) + "</li>" for k, needs in pets.TARGETS.items())
+    return t, t["body"].format(**values)
+
+
+def markdown(lang: str = "es") -> str:
+    """The same rules as plain Markdown, with the default values of the game. REGLAS.md is generated from this."""
+    t, body = _body(lang, {k: v[1] for k, v in pets.SETTINGS.items()})
+    body = re.sub(r"<ol>(.*?)</ol>", lambda m: "\n".join(f"{n}. {x.strip()}" for n, x in enumerate(re.findall(r"<li>(.*?)</li>", m.group(1), re.S), 1)) + "\n", body, flags=re.S)
+    body = re.sub(r"<h2>(.*?)</h2>", r"\n## \1\n", body)
+    body = re.sub(r"<li>(.*?)</li>", lambda m: "\n- " + m.group(1).strip() + "\n", body, flags=re.S)
+    body = re.sub(r"</?(?:ul)>", "\n", body)
+    body = re.sub(r"<p>(.*?)</p>", r"\n\1\n", body, flags=re.S)
+    body = re.sub(r"</?b>", "**", body)
+    body = _html.unescape(re.sub(r"<[^>]+>", "", body))
+    body = re.sub(r"\n{2,}(?=- |\d+\. )", "\n", re.sub(r"\n{3,}", "\n\n", body))
+    body = re.sub(r"(?<=\n)(- [^\n]*)\n\n(?=- )", r"\1\n", body).strip()
+    return f"# {t['h1'].replace('📜 ', '')}\n\n> Generado desde `rules.py` (la página /normas del juego). No se edita a mano: `python rules.py`.\n\n{body}\n"
 
 
 def render(lang: str) -> str:
@@ -165,3 +196,7 @@ def render(lang: str) -> str:
     langs = " ".join(f'<a href="/normas?lang={code}">{code.upper()}</a>' if code != lang else f"<b>{code.upper()}</b>" for code in TEXT)
     head = HEAD.format(lang=lang, title=t["title"], back=t["back"], h1=t["h1"], langs=langs)
     return head + t["body"].format(**values) + "\n</main></body></html>"
+
+
+if __name__ == "__main__":
+    Path(__file__).with_name("REGLAS.md").write_text(markdown("es"), encoding="utf-8", newline="\n")
