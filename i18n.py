@@ -12,6 +12,18 @@ from typing import Any
 LANGS = ("es", "ca", "en")
 
 ENTRIES: list[tuple[str, str, str]] = [
+    ("{s} tiene que estar sana y en casa para ir a la escuela.", "{1} ha d'estar sana i a casa per anar a l'escola.", "{1} must be healthy and at home to go to school."),
+    ("{s} está triste: dale cariño antes de llevarla a la escuela.", "{1} està trista: dóna-li afecte abans de portar-la a l'escola.", "{1} is sad: give it some affection before taking it to school."),
+    ("{s} ya ha tenido su clase de hoy: mañana, más.", "{1} ja ha tingut la seva classe d'avui: demà, més.", "{1} has already had today's class: more tomorrow."),
+    ("Esa orden todavía no se puede practicar.", "Aquesta ordre encara no es pot practicar.", "That command cannot be practised yet."),
+    ("{s} ya sabe «{s}».", "{1} ja sap «{2}».", "{1} already knows “{2}”."),
+    ("Primero compra una «Clase de adiestramiento» en el 🛒 Súper (🎟️ Servicios): {n} ratos.", "Primer compra una «Classe d'ensinistrament» al 🛒 Súper (🎟️ Serveis): {1} estones.", "First buy a “Training class” at the 🛒 Supermarket (🎟️ Services): {1} moments."),
+    ("No hay ninguna clase empezada.", "No hi ha cap classe començada.", "No class has been started."),
+    ("Clase de «{s}»: no estaban atentos. Cariño {n}.", "Classe de «{1}»: no estaven atents. Afecte {2}.", "Class “{1}”: they were not paying attention. Affection {2}."),
+    ("Aprendió la orden «{s}».", "Va aprendre l'ordre «{1}».", "Learned the command “{1}”."),
+    ("¡Se diplomó en la escuela de adiestramiento!", "Es va diplomar a l'escola d'ensinistrament!", "Graduated from the training school!"),
+    ("Clase de «{s}»: bien. Cariño {n}.", "Classe de «{1}»: bé. Afecte {2}.", "Class “{1}”: well done. Affection {2}."),
+    ("Clase de «{s}»: hoy no ha salido. Cariño {n}.", "Classe de «{1}»: avui no ha sortit. Afecte {2}.", "Class “{1}”: it did not work today. Affection {2}."),
     ("{s} tiene que estar sana y en casa para ir a la peluquería.", "{1} ha d'estar sana i a casa per anar a la perruqueria.", "{1} must be healthy and at home to go to the groomer."),
     ("{s} podrá volver a la peluquería dentro de {n} días.", "{1} podrà tornar a la perruqueria d'aquí a {2} dies.", "{1} can go back to the groomer in {2} days."),
     ("Baño y corte en la peluquería ({n} ratos). Cariño +{n}.", "Bany i tall a la perruqueria ({1} estones). Afecte +{2}.", "Wash and cut at the groomer ({1} moments). Affection +{2}."),

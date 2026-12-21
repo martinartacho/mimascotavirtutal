@@ -87,7 +87,11 @@ Aparte, en 🏘️ Lugares → 🏠 Protectora esperan casa las mascotas cuyo cu
 
 ## 🏘️ Lugares
 
-Clínica, Súper, Despensa, Accesorios, Peluquería, Vacaciones y Protectora. Pronto llegará la Escuela de adiestramiento.
+Clínica, Súper, Despensa, Accesorios, Peluquería, Escuela, Vacaciones y Protectora.
+
+## 🎓 Escuela
+
+En 🏘️ Lugares → 🎓 Escuela, una mascota sana, en casa y contenta puede ir a clase una vez al día. La clase se compra antes en el 🛒 Súper (🎟️ Servicios) por **3 ratos**. Hay cuatro órdenes (Sentarse, Dar la pata, Quieto y Ven) y cada una se aprende tras **3 clases** superadas. Por ahora se practican Sentarse y Dar la pata con el juego «Imita el gesto»: miras una secuencia de gestos y la repites (se permite 1 fallo). Nunca hay castigo: si no sale, se prueba otro día, y cada clase da **5** puntos de cariño. Con las cuatro órdenes llega el diploma 🎓, que se ve en su nombre y en la Plaza y le frena **1** punto de cariño al día.
 
 ## ✂️ Peluquería
 

@@ -39,6 +39,7 @@ PRODUCTS: dict[str, dict] = {
     "license": {"icon": "📄", "sp": "🐾", "name": "Licencia", "aisle": "pharmacy", "price": "price_license", "stock": "med:license", "fits": None, "essential": False},
     "ball": {"icon": "🎾", "sp": "🐾", "name": "Pelota de juego", "aisle": "toys", "price": "price_toy", "units": "ball_games", "stock": "toy:ball", "fits": None, "essential": False},
     "groom": {"icon": "✂️", "sp": "🐾", "name": "Baño y corte", "aisle": "services", "price": "groom_cost", "stock": "svc:groom", "fits": None, "essential": False},
+    "school": {"icon": "🎓", "sp": "🐾", "name": "Clase de adiestramiento", "aisle": "services", "price": "school_cost", "stock": "svc:school", "fits": None, "essential": False},
     "holiday": {"icon": "🏖️", "sp": "🐾", "name": "Día de vacaciones", "aisle": "services", "price": "pause_cost_day", "stock": "svc:holiday", "fits": None, "essential": False},
     "collar": {"icon": "🦮", "sp": "🐱🐶", "name": "Collar", "aisle": "acc", "price": "price_accessory", "stock": "acc:collar", "fits": None, "essential": False},
     "cage": {"icon": "🏠", "sp": "🐰", "name": "Jaula", "aisle": "acc", "price": "price_accessory", "stock": "acc:cage", "fits": None, "essential": False},
