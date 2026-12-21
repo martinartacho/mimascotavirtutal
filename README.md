@@ -1,5 +1,7 @@
 # Mascotas
 
+**Cuidar también se juega.**
+
 Juego de cuidar mascotas donde el dueño puede equivocarse y la mascota sufre las consecuencias.
 Web: https://mimascotavirtual.com · Las reglas están en [REGLAS.md](REGLAS.md) y, dentro del juego, en `/normas` (castellano, catalán e inglés).
 

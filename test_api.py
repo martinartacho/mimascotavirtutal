@@ -1180,6 +1180,14 @@ class SchoolTest(Base):
         self.assertTrue(res["too_fast"] and not res["passed"])
 
 
+class LandingTest(Base):
+    def test_the_first_page_says_what_the_game_is(self):
+        page = self.client.get("/").text
+        self.assertIn('id="welcome"', page)
+        self.assertIn("Cuidar también se juega.", page)
+        self.assertIn('property="og:description" content="Cuidar también se juega.', page)
+
+
 class PauseTest(Base):
     def test_a_second_care_waits_for_the_pause_to_end(self):
         pets.CFG["action_pause_seconds"] = 30

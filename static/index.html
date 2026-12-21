@@ -6,11 +6,11 @@
 <title>Mascotas</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
-<meta name="description" content="Cuida de tu propia mascota virtual: gatos, perros y conejos que dependen de ti.">
+<meta name="description" content="Cuidar también se juega. Adopta un gato, un perro o un conejo y cuídalo de verdad.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mascotas">
 <meta property="og:title" content="Mascotas">
-<meta property="og:description" content="Cuida de tu propia mascota virtual: gatos, perros y conejos que dependen de ti.">
+<meta property="og:description" content="Cuidar también se juega. Adopta un gato, un perro o un conejo y cuídalo de verdad.">
 <meta property="og:url" content="__BASE__">
 <meta property="og:image" content="__BASE__/static/icons/icon-512.png">
 <meta name="theme-color" content="#2e7d5b">
@@ -95,6 +95,19 @@
     </div>
   </div>
   <div id="msg"></div></div>
+
+  <div class="card" id="welcome" hidden>
+    <h2 style="margin:0 0 6px">Cuidar también se juega.</h2>
+    <p style="margin:0 0 8px">Adopta un gato, un perro o un conejo y cuídalo de verdad: comida, agua, limpieza, paseo y cariño. Si lo descuidas, enferma; si lo atiendes, te lo agradece.</p>
+    <ul style="margin:0 0 8px;padding-left:20px">
+      <li>🍽️ Cada semana recibes «ratos» para comprar comida y cuidados en el Súper del juego. Nada cuesta dinero real.</li>
+      <li>🏥 Veterinario, peluquería y escuela para que esté sana y feliz.</li>
+      <li>👥 Conoce a otros jugadores en la plaza: amistades, quedadas y ping-pong.</li>
+      <li>🏖️ Si te vas de viaje, la mandas de vacaciones.</li>
+    </ul>
+    <div class="meta">Sin puntos ni competiciones: solo tú y tu mascota. Gratis, desde el móvil o el ordenador.</div>
+    <div class="meta" style="margin-top:6px"><a href="/normas" id="welcomeRules">📜 Ver las normas del juego</a></div>
+  </div>
 
   <div class="card" id="auth" hidden>
     <div id="devBox" hidden style="margin-bottom:10px"><button id="devLogin">🧪 Entrar como prueba</button></div>
@@ -346,7 +359,7 @@ function render(s) {
 }
 function show(s) {
   $('verifyCard').hidden = !(s && s.unverified); if (s && s.unverified) $('verifyEmail').textContent = s.email;
-  $('auth').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
+  $('auth').hidden = !!s; $('welcome').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
   if (s) { render(s); $('dev').hidden = !(dev || s.tester); $('reset').hidden = !dev; if (s.tester) $('offset').textContent = s.clock_offset_h; }
   if (s && !pushTried) { pushTried = true; refreshPushStatus().then(() => renderMenu()); }
 }
@@ -871,8 +884,9 @@ $('adoptBtn').onclick = async () => {
 $('pingBtn').onclick = async () => { const r = await go(() => api('/test/ping', 'POST')); if (r) say(`📨 Aviso de prueba enviado (${r.sent}). Mira la 🔔 del otro jugador y su móvil.`); };
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
 loadCatalog();
-if (location.hash.startsWith('#reset=')) { $('auth').hidden = true; $('resetCard').hidden = false; }
-else if (location.hash.startsWith('#delete=')) { $('auth').hidden = true; $('deleteCard').hidden = false; }
+$('welcomeRules').href = '/normas?lang=' + LANG;
+if (location.hash.startsWith('#reset=')) { $('auth').hidden = true; $('welcome').hidden = true; $('resetCard').hidden = false; }
+else if (location.hash.startsWith('#delete=')) { $('auth').hidden = true; $('welcome').hidden = true; $('deleteCard').hidden = false; }
 else if (location.hash.startsWith('#verify=')) { const t = location.hash.slice(8); history.replaceState(null, '', location.pathname); api('/verify', 'POST', { token: t }).then(() => say('Correo confirmado. ¡Ya puedes jugar!'), e => say(e.message, true)).then(() => loadDev().then(load)); }
 else loadDev().then(load);
 setInterval(() => { if (!$('game').hidden && !document.hidden) load(); }, 15000);
