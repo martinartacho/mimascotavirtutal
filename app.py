@@ -29,6 +29,7 @@ import pong
 import rules
 import wardrobe
 import push
+import reminders
 import residents
 import shop
 import usage
@@ -57,6 +58,14 @@ class Credentials(BaseModel):
     email: str
     password: str
     alias: str = ""
+
+
+class RemindersIn(BaseModel):
+    on: bool
+
+
+class HolidayIn(BaseModel):
+    days: int
 
 
 class TokenBody(BaseModel):
@@ -153,6 +162,12 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         pets.load_settings(boot)
         if seed_residents if seed_residents is not None else os.environ.get("MASCOTAS2_RESIDENTS", "1") == "1":
             residents.setup(boot, hash_password(secrets.token_urlsafe(32)), datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0))
+    if os.environ.get("MASCOTAS2_REMINDERS", "1") == "1":
+        def clock_hours(s: Session) -> float:
+            row = s.get(db.Kv, "clock_offset_h")
+            return float(row.value) if row else 0.0
+
+        reminders.start(Session_, mailer, base_url, clock_hours)
     app.add_middleware(SessionMiddleware, secret_key=secret or os.environ.get("MASCOTAS2_SECRET") or secrets.token_hex(24), max_age=60 * 60 * 24 * 30)
 
     @app.middleware("http")
@@ -247,7 +262,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now())}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -382,6 +397,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         pet.user_id = shelter.id
         pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at = "ok", None, now, now, now
         pet.affection, pet.affection_at, pet.accessories, pet.licensed_at, pet.outbreak_seen, pet.frozen = 100, now, None, None, 0, True
+        pet.pause_until = pet.pause_ended_at = None
         pets.log(s, pet, now, "shelter_in", "Llegó a la protectora: su cuidador se fue del juego.")
 
     def remove_account(s: Session, user: db.User) -> None:
@@ -794,6 +810,27 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def clinic_service(pet_id: int, kind: str, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
         guarded(lambda: pets.clinic_service(s, user, pet, kind, now_(s)))
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/account/reminders")
+    def set_reminders(body: RemindersIn, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        user.mail_reminders = body.on
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/pets/{pet_id}/holiday")
+    def holiday_start(pet_id: int, body: HolidayIn, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        guarded(lambda: pets.start_holiday(s, user, pet, body.days, now_(s)))
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/pets/{pet_id}/holiday/stop")
+    def holiday_stop(pet_id: int, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        guarded(lambda: pets.stop_holiday(s, user, pet, now_(s)))
         s.commit()
         return state(s, user)
 

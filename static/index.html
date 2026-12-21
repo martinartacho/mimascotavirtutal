@@ -78,6 +78,7 @@
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
 <dialog id="accDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2 id="accTitle">🎀 Accesorios</h2><div id="accBody"></div><div style="margin-top:10px"><button class="alt" id="accClose">Cerrar</button></div></dialog>
 <dialog id="shelterDlg" style="border:0;border-radius:14px;max-width:460px;width:94%;padding:14px"><h2>🏠 Protectora</h2><div class="meta">Mascotas cuyo cuidador se fue del juego. Aquí las cuidamos hasta que alguien las adopte.</div><div id="shelterBody"></div><div style="margin-top:10px"><button class="alt" id="shelterClose">Cerrar</button></div></dialog>
+<dialog id="vacDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="vacTitle"></h2><div id="vacBody"></div><div style="margin-top:10px"><button class="alt" id="vacClose">Cerrar</button></div></dialog>
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
 <main>
@@ -131,6 +132,7 @@
     <div class="card" id="placesCard"><h2 class="fold" data-fold="places"><span>🏘️ Lugares</span><span class="chev">▾</span></h2>
       <div class="places">
         <button class="alt" id="clinicBtn" disabled><i>🏥</i>Clínica</button>
+        <button class="alt" id="vacBtn" disabled><i>🏖️</i>Vacaciones</button>
         <button class="alt" id="shopBtn"><i>🛒</i>Súper</button>
         <button class="alt" id="pantryBtn"><i>🥫</i>Despensa</button>
         <button class="alt" id="accBtn" disabled><i>🎀</i>Accesorios</button>
@@ -276,6 +278,7 @@ function renderMenu() {
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
   if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
+  if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuMail">📧 Avisos por correo: ${lastState.mail_reminders ? 'sí' : 'no'}</button>`);
   items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShare">📣 Invitar a un amigo</button>');
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
@@ -289,6 +292,7 @@ function petHtml(p) {
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
+  if (p.holiday && p.holiday.on) return `<div class="card">${head}<div class="banner info">🏖️ De vacaciones: vuelve en ${p.holiday.days_left} ${p.holiday.days_left === 1 ? 'día' : 'días'}. Mientras tanto no necesita nada.</div><button data-vacstop="${p.id}">Volver ya</button></div>`;
   const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
   const b = p.busy;
   if (b) { clearTimeout(busyTimer); busyTimer = setTimeout(() => load(), b.seconds_left * 1000 + 300); }
@@ -320,7 +324,10 @@ function render(s) {
   const cur = live.find(p => p.id === selectedPet);
   const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
   const ab = $('accBtn'); ab.disabled = !clinicOk; ab.dataset.acc = cur ? cur.id : ''; ab.innerHTML = `<i>🎀</i>Accesorios<small>${cur && clinicOk ? (cur.worn || []).join('') : ''}</small>`;
-  cb.disabled = !clinicOk; cb.dataset.clinic = cur ? cur.id : '';
+  cb.disabled = !clinicOk || !!(cur && cur.holiday && cur.holiday.on); cb.dataset.clinic = cur ? cur.id : '';
+  const vb = $('vacBtn'); vb.disabled = !cur || !['ok'].includes(cur.state); vb.dataset.vac = cur ? cur.id : '';
+  vb.innerHTML = `<i>🏖️</i>Vacaciones<small>${cur && cur.holiday && cur.holiday.on ? '🏖️' : ''}</small>`;
+  if ($('vacDlg').open) drawVac();
   cb.innerHTML = `<i>🏥</i>Clínica<small>${cur && clinicOk ? `${cur.chipped ? '🔖' : ''}${cur.vaccinated ? '💉' : ''}${cur.licensed ? '📄' : ''}` : ''}</small>`;
   $('pets').innerHTML = cur ? petHtml(cur) : `<div class="card"><h2>Aún no tienes mascota</h2><button id="firstAdopt">🐾 Adoptar una mascota</button></div>`;
   if ($('clinicDlg').open) drawClinic();
@@ -343,6 +350,16 @@ async function loadDev() {
   if (d) $('offset').textContent = d.offset_h;
 }
 const MSG = { 1: (p, r) => `${p}: «${r.phrase}»`, 2: (p, r, pet) => `🤒 Te has pasado: ${p} se ha puesto malo (${pet.illness_name}).`, 3: p => `🏥 Te has pasado otra vez: ${p} ha acabado en la clínica.` };
+let vacPet = null;
+function drawVac() {
+  const p = lastState.pets.find(x => x.id === vacPet); if (!p) return;
+  const h = p.holiday;
+  $('vacTitle').textContent = `🏖️ Vacaciones de ${p.name}`;
+  $('vacBody').innerHTML = h.on
+    ? `<div class="meta">Está de vacaciones: vuelve en ${h.days_left} ${h.days_left === 1 ? 'día' : 'días'}.</div><div style="margin-top:8px"><button data-vacstop="${p.id}">Volver ya</button></div>`
+    : `<div class="meta">Durante las vacaciones tu mascota no se deteriora, pero tampoco gana cariño ni ratos, y no sale de casa. Su edad y su vacuna siguen contando. Se paga por adelantado y no se devuelve.</div><div class="meta">${h.cost_day === 1 ? 'Cuesta 1 rato por día.' : `Cuesta ${h.cost_day} ratos por día.`} Máximo de días: ${h.max_days}.</div>`
+      + (h.can ? `<div class="row" style="margin-top:10px;align-items:center"><label>Días <input type="number" id="vacDays" min="1" max="${h.max_days}" value="${Math.min(7, h.max_days)}" style="width:5em"></label><button data-vacgo="${p.id}">Irse de vacaciones</button></div>` : `<div class="banner" style="margin-top:10px">${esc(h.reason)}</div>`);
+}
 let clinicPet = null;
 function drawClinic() {
   const p = lastState.pets.find(x => x.id === clinicPet); if (!p) return;
@@ -612,6 +629,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#bellBtn')) return openBell();
   if (e.target.closest('#bellRead')) { const d = await go(() => api('/notifications/read', 'POST')); if (d) { $('bellPanel').hidden = true; lastUnread = 0; $('bellBadge').hidden = true; load(); } return; }
   if (e.target.closest('#menuPush')) return togglePush();
+  if (e.target.closest('#menuMail')) { const r = await go(() => api('/account/reminders', 'POST', { on: !lastState.mail_reminders })); if (r) { show(r); renderMenu(); } return; }
   if (e.target.closest('#menuSound')) { localStorage.setItem('sound', soundOn() ? '0' : '1'); if (soundOn()) beep(); renderMenu(); return; }
   if (!e.target.closest('#bellPanel')) $('bellPanel').hidden = true;
   const pgBtn = e.target.closest('[data-pongans]');
@@ -656,6 +674,12 @@ document.addEventListener('click', async e => {
   if (aw && $('accDlg').contains(aw)) { const un = aw.dataset.unwear; const r = await go(() => api(`/pets/${accPet}/${un ? 'unwear' : 'wear'}`, 'POST', { item: un || aw.dataset.wear })); if (r) { show(r); drawAcc(); } return; }
   const ac = e.target.closest('[data-acc]');
   if (ac) { accPet = Number(ac.dataset.acc); await drawAcc(); $('accDlg').showModal(); return; }
+  const vo = e.target.closest('[data-vac]');
+  if (vo) { vacPet = Number(vo.dataset.vac); drawVac(); $('vacDlg').showModal(); return; }
+  const vg = e.target.closest('[data-vacgo]');
+  if (vg) { const r = await go(() => api(`/pets/${vg.dataset.vacgo}/holiday`, 'POST', { days: Number($('vacDays').value) })); if (r) { say('Buen viaje.'); show(r); } return; }
+  const vs = e.target.closest('[data-vacstop]');
+  if (vs) { const r = await go(() => api(`/pets/${vs.dataset.vacstop}/holiday/stop`, 'POST')); if (r) { say('De vuelta en casa.'); show(r); } return; }
   const cl = e.target.closest('[data-clinic]');
   if (cl) { clinicPet = Number(cl.dataset.clinic); drawClinic(); $('clinicDlg').showModal(); return; }
   const svc = e.target.closest('[data-svc]');
@@ -738,6 +762,7 @@ $('shelterBody').onclick = async e => {
 };
 $('accClose').onclick = () => $('accDlg').close();
 $('clinicClose').onclick = () => $('clinicDlg').close();
+$('vacClose').onclick = () => $('vacDlg').close();
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
 $('forgotLink').onclick = async e => { e.preventDefault(); if (!$('email').value.trim()) return say('Escribe tu correo arriba y pulsa de nuevo.', true); if (await go(() => api('/forgot', 'POST', { email: $('email').value }))) say('Si el correo está registrado, te hemos enviado un enlace.'); };

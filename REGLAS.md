@@ -89,6 +89,14 @@ Aparte, en 🏘️ Lugares → 🏠 Protectora esperan casa las mascotas cuyo cu
 
 Clínica, Súper, Despensa, Accesorios y Protectora. Pronto llegarán la Peluquería y la Escuela de adiestramiento.
 
+## 📧 Avisos por correo
+
+Si pasan más de dos días sin que nadie atienda a tu mascota, te mandamos un único correo antes de que enferme. Solo si tu correo está confirmado y no has entrado al juego en las últimas horas. Puedes desactivarlo en el menú ☰ → «Avisos por correo».
+
+## 🏖️ Vacaciones
+
+Si vas a estar fuera, desde 🏘️ Lugares → 🏖️ Vacaciones puedes mandar a una mascota sana de vacaciones. Cuesta **1 ratos por día**, se paga por adelantado, no se devuelve y el máximo es de **14 días**. Mientras dura, no se deteriora ni enferma, pero tampoco gana cariño ni ratos y no sale de casa. Su edad y su vacuna siguen contando. Puedes volver antes cuando quieras. Después hay que esperar **30 días** para pedir otra pausa.
+
 ## Tu cuenta
 
 Puedes borrar tu cuenta desde el menú ☰: escribes el nombre de una de tus mascotas y confirmas con un enlace que te llega al correo. Se borran tus datos y tus mascotas pasan a la protectora, donde otros jugadores pueden adoptarlas.
