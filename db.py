@@ -27,6 +27,10 @@ class User(Base):
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     mail_reminders: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     invite_code: Mapped[str | None] = mapped_column(String(12), unique=True, nullable=True)
+    adopt_reminders: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    adopt_reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    guide_bought_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    guide_closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     invited_by: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     invite_rewarded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
@@ -261,6 +265,12 @@ def make_engine(url: str):
             conn.execute(text("ALTER TABLE users ADD COLUMN invite_code VARCHAR(12) NULL, ADD COLUMN invited_by INT NULL, ADD COLUMN invite_rewarded_at DATETIME NULL"))
             conn.execute(text("CREATE UNIQUE INDEX ix_users_invite_code ON users (invite_code)"))
             conn.execute(text("CREATE INDEX ix_users_invited_by ON users (invited_by)"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'adopt_reminders'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN adopt_reminders INT NOT NULL DEFAULT 0, ADD COLUMN adopt_reminded_at DATETIME NULL"))
+            conn.execute(text("UPDATE users SET adopt_reminders = 2"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'guide_closed_at'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN guide_bought_at DATETIME NULL, ADD COLUMN guide_closed_at DATETIME NULL"))
+            conn.execute(text("UPDATE users SET guide_closed_at = created_at"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection INT NOT NULL DEFAULT 60"))
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))

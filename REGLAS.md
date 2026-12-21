@@ -14,7 +14,7 @@ El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecu
 - **Perro**: comer 1, beber 1, limpiar 2, mover 2
 - **Conejo**: comer 2, beber 1, limpiar 1, mover 1
 
-El día cambia a las **00:00 (hora de Madrid)**, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de 30 segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu **despensa**, también cuando te pasas.
+El día cambia a las **00:00 (hora de Madrid)**, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de 15 segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu **despensa**, también cuando te pasas.
 
 ## 🛒 Súper y despensa
 - Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso 1 ratos, higiene 1, agua 0.
@@ -100,6 +100,8 @@ En 🏘️ Lugares → ✂️ Peluquería, una mascota sana y en casa puede dars
 ## 📧 Avisos por correo
 
 Si pasan más de dos días sin que nadie atienda a tu mascota, te mandamos un único correo antes de que enferme. Solo si tu correo está confirmado y no has entrado al juego en las últimas horas. Puedes desactivarlo en el menú ☰ → «Avisos por correo».
+
+Si creas tu cuenta y no adoptas ninguna mascota, te escribimos como mucho dos veces (a las 24 horas y tres días después) para recordarte que una mascota espera casa.
 
 ## 🏖️ Vacaciones
 

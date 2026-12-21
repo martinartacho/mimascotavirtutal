@@ -30,6 +30,7 @@ import rules
 import wardrobe
 import push
 import reminders
+import guide
 import referrals
 import school
 import residents
@@ -274,7 +275,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders), "invite": referrals.info(s, user)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders), "invite": referrals.info(s, user), "guide": guide.view(s, user, now)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -294,8 +295,18 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def shop_checkout(body: Cart, request: Request, s: Session = Depends(session)):
         user = me(request, s)
         out = guarded(lambda: shop.checkout(s, user, body.items))
+        user.guide_bought_at = user.guide_bought_at or now_(s)
         s.commit()
         return out
+
+    @app.post("/api/guide/{action}")
+    def guide_toggle(action: str, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        if action not in ("close", "open"):
+            raise HTTPException(404, "acción desconocida")
+        user.guide_closed_at = now_(s) if action == "close" else None
+        s.commit()
+        return {"guide": guide.view(s, user, now_(s))}
 
     @app.post("/api/shop/emergency")
     def shop_emergency(body: Emergency, request: Request, s: Session = Depends(session)):
