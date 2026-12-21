@@ -26,6 +26,9 @@ class User(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     mail_reminders: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    invite_code: Mapped[str | None] = mapped_column(String(12), unique=True, nullable=True)
+    invited_by: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    invite_rewarded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class AuthToken(Base):
@@ -254,6 +257,10 @@ def make_engine(url: str):
             conn.execute(text("ALTER TABLE pets ADD COLUMN reminded_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'mail_reminders'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN mail_reminders TINYINT(1) NOT NULL DEFAULT 1"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'invite_code'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN invite_code VARCHAR(12) NULL, ADD COLUMN invited_by INT NULL, ADD COLUMN invite_rewarded_at DATETIME NULL"))
+            conn.execute(text("CREATE UNIQUE INDEX ix_users_invite_code ON users (invite_code)"))
+            conn.execute(text("CREATE INDEX ix_users_invited_by ON users (invited_by)"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection INT NOT NULL DEFAULT 60"))
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))

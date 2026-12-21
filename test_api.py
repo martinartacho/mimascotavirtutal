@@ -1841,3 +1841,76 @@ class ShareTest(Base):
         self.assertNotIn("__BASE__", page)
         self.assertIn("menuShare", page)
         self.assertEqual(self.client.get("/static/icons/icon-512.png").status_code, 200)
+
+
+class InviteTest(Base):
+    def friend(self, code: str, email="amigo@example.com", alias="amigo"):
+        friend = TestClient(create_app(self.engine, secret=secrets.token_urlsafe(24)))
+        r = friend.post("/api/register", json={"email": email, "password": PW, "alias": alias, "invite": code})
+        return friend, r
+
+    def code(self) -> str:
+        return self.client.get("/api/state").json()["invite"]["code"]
+
+    def give_care(self, client, email: str, days: int):
+        """The friend adopts a pet and has cared for it on `days` different days."""
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET licensed_at = :n WHERE licensed_at IS NULL"), {"n": self.gnow()})
+        r = client.post("/api/pets", json={"name": "Lua", "species": "cat", "age": "adulto", "sex": "f"})
+        self.assertEqual(r.status_code, 201)
+        pid = r.json()["pets"][-1]["id"]
+        with self.engine.begin() as c:
+            for d in range(days):
+                c.execute(text("INSERT INTO acts (pet_id, need, at, excess) VALUES (:p, 'food', :a, 0)"), {"p": pid, "a": self.gnow() - timedelta(days=d)})
+
+    def ratos(self, client) -> int:
+        return client.get("/api/state").json()["ratos"]
+
+    def test_everyone_gets_a_personal_code_and_a_wrong_code_is_refused(self):
+        code = self.code()
+        self.assertRegex(code, r"^ANA-[A-Z0-9]{3}$")
+        self.assertEqual(self.code(), code)
+        _, r = self.friend("NOPE-123")
+        self.assertEqual(r.status_code, 422)
+        _, r = self.friend(code.lower())
+        self.assertEqual(r.status_code, 201)
+
+    def test_both_win_when_the_friend_has_cared_for_enough_days(self):
+        code = self.code()
+        mine = self.ratos(self.client)
+        friend, _ = self.friend(code)
+        self.give_care(friend, "amigo@example.com", 2)
+        before = self.ratos(friend)
+        friend.get("/api/state")
+        self.assertEqual(self.ratos(friend), before)
+        self.assertEqual(self.ratos(self.client), mine)
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO acts (pet_id, need, at, excess) SELECT id, 'food', :a, 0 FROM pets WHERE name = 'Lua'"), {"a": self.gnow() - timedelta(days=5)})
+        friend.get("/api/state")
+        reward = pets.CFG["invite_reward"]
+        self.assertEqual(self.ratos(friend), before + reward)
+        self.assertEqual(self.ratos(self.client), mine + reward)
+        self.assertEqual(self.client.get("/api/state").json()["invite"]["rewarded"], 1)
+        friend.get("/api/state")
+        self.assertEqual(self.ratos(friend), before + reward)
+        notes = self.client.get("/api/notifications").json()
+        self.assertTrue(any("amigo" in n["text"] and "ratos" in n["text"] for n in notes["items"]))
+
+    def test_a_player_without_inviter_never_gets_the_prize(self):
+        self.give_care(self.client, "ana@example.com", 5)
+        before = self.ratos(self.client)
+        self.client.get("/api/state")
+        self.assertEqual(self.ratos(self.client), before)
+
+    def test_the_cap_stops_the_inviter_but_the_friend_still_wins(self):
+        pets.CFG["invite_cap"] = 1
+        code = self.code()
+        mine = self.ratos(self.client)
+        first, _ = self.friend(code, "uno@example.com", "uno")
+        second, _ = self.friend(code, "dos@example.com", "dos")
+        for f, mail in ((first, "uno@example.com"), (second, "dos@example.com")):
+            self.give_care(f, mail, 3)
+            with self.engine.connect() as c:
+                b = c.execute(text("SELECT ratos FROM users WHERE email = :m"), {"m": mail}).scalar()
+            self.assertEqual(self.ratos(f), b + pets.CFG["invite_reward"])
+        self.assertEqual(self.ratos(self.client), mine + pets.CFG["invite_reward"])
