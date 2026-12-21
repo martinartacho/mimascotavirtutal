@@ -12,6 +12,8 @@ KEEP = 60
 
 
 def send(s: Session, user_id: int, kind: str, text: str, at: datetime, force_push: bool = False) -> None:
+    if s.scalar(select(db.User.is_system).where(db.User.id == user_id)):
+        return
     s.add(db.Notification(user_id=user_id, kind=kind, text=text[:200], at=at))
     s.flush()
     import push

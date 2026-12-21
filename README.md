@@ -16,6 +16,9 @@ Web: https://mimascotavirtual.com · Las reglas están en [REGLAS.md](REGLAS.md)
 - **Tres idiomas:** castellano, catalán e inglés, elegidos en el menú ☰. El texto del juego se guarda en castellano y se traduce al mostrarlo (`i18n.py` en el servidor, `static/i18n.js` en la página).
 - **Cuentas:** verificación del correo, recuperar contraseña y borrar la cuenta en dos pasos (escribir el nombre de una mascota o 4 dígitos, y confirmar con un enlace enviado por correo).
 - **Protectora de adopción:** al borrar la cuenta, las mascotas pasan a un usuario del sistema (`is_system`) y esperan casa. Otro jugador puede adoptarlas gratis, con las mismas reglas de adopción.
+- **Vecindario:** 12 mascotas fijas en la Plaza (`residents.py`), congeladas en el tiempo, para que los jugadores nuevos siempre tengan con quién hacer amistad. Aceptan la amistad al momento, con un máximo de 2 por jugador, y no juegan al ping-pong ni quedan.
+- **Actividad (solo administración):** cada acción y cada movimiento de ratos se apunta (`activity.py`, tabla `activity_log`); se ve en ☰ → 📊 Actividad. Si un jugador borra su cuenta, sus datos quedan sin identificar.
+- **Bienestar:** se mide el tiempo con el juego a la vista (`usage.py`, tabla `usage_day`). Al jugador se le da un aviso amable pasado un tiempo al día; la administración ve una tabla con quién se pasa varios días seguidos. Los umbrales se cambian en ⚙️ Valores.
 - **Versión visible** en el menú, y aviso «Hay una versión nueva» si la página abierta ya no coincide con el servidor.
 
 ## Tecnología
@@ -32,6 +35,8 @@ Python / FastAPI, SQLAlchemy y MySQL (base `mascotas2`; tests en `mascotas2_test
 | `notify.py`, `push.py` | Buzón y notificaciones push |
 | `mailer.py` | Correos de verificación, recuperación y borrado |
 | `i18n.py`, `static/i18n.js`, `rules.py` | Traducciones y página de normas |
+| `residents.py` | El Vecindario (mascotas fijas de la Plaza) |
+| `activity.py`, `usage.py` | Recogida de actividad y de tiempo de uso, para administración |
 | `version.py` | Versión calculada con la fecha del último cambio |
 | `test_api.py` | Tests (usan MySQL real) |
 

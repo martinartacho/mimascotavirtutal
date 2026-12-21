@@ -146,6 +146,11 @@ def _close(s: Session, g: db.PongGame, now: datetime, walkover: str | None) -> N
 
 
 def blocker(s: Session, a: db.Pet, b: db.Pet, now: datetime, t: float, must_be_online: int) -> str:
+    import residents
+
+    for p in (a, b):
+        if residents.is_resident(s, p):
+            return f"{p.name} es del Vecindario: solo hace amistades, no juega."
     for p in (a, b):
         if p.chip_at is None:
             return f"{p.name} necesita el xip."

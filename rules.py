@@ -54,7 +54,7 @@ TEXT = {
 <h2>🦠 Virus y epidemias</h2><p>Cada {outbreak_min_days} a {outbreak_max_days} días llega un brote al juego. Un <b>virus</b> contagia a la mitad de las mascotas sin vacuna; una <b>epidemia</b>, a todas. Las vacunadas son inmunes. Una mascota enferma de virus o epidemia que pasa {outbreak_clinic_hours} horas sin tratamiento ingresa en la clínica.</p>
 <h2>Clínica</h2><p>No sale sola: hay que pagar <b>{clinic_base} ratos + {clinic_per_day} por cada día entero</b> dentro. A los {clinic_to_shelter_days} días pasa a la protectora.</p>
 <h2>Protectora</h2><p>Se recupera pagando <b>{shelter_base} ratos + {shelter_per_day} por cada día entero</b>. A los {shelter_lost_days} días se pierde para siempre.</p><p>Aparte, en 🏘️ Lugares → 🏠 Protectora esperan casa las mascotas cuyo cuidador se fue del juego: se cuidan solas hasta que alguien las adopta (gratis, con las mismas reglas de adopción).</p>
-<h2>Ratos</h2><p>Empiezas con {start_ratos}. Al adoptar tu primera mascota cobras una paga de {pay_weekly} ratos, y después otra cada 7 días. Puedes llegar a −{overdraft} ratos para lo esencial (tratamiento, clínica, protectora).</p>""",
+<h2>Bienestar</h2><p>El juego mide cuánto tiempo lo tienes abierto, solo para cuidar de ti: si llevas mucho rato, te lo diremos con un aviso amable. Esa información solo la ve la administración y no cambia nada de tu mascota.</p><h2>Ratos</h2><p>Empiezas con {start_ratos}. Al adoptar tu primera mascota cobras una paga de {pay_weekly} ratos, y después otra cada 7 días. Puedes llegar a −{overdraft} ratos para lo esencial (tratamiento, clínica, protectora).</p>""",
     },
     "ca": {
         "title": "Normes · Mascotes", "back": "← Torna al joc", "h1": "📜 Normes del joc",
@@ -98,7 +98,7 @@ TEXT = {
 <h2>🦠 Virus i epidèmies</h2><p>Cada {outbreak_min_days} a {outbreak_max_days} dies arriba un brot al joc. Un <b>virus</b> contagia la meitat de les mascotes sense vacuna; una <b>epidèmia</b>, totes. Les vacunades són immunes. Una mascota malalta de virus o epidèmia que passa {outbreak_clinic_hours} hores sense tractament ingressa a la clínica.</p>
 <h2>Clínica</h2><p>No en surt sola: cal pagar <b>{clinic_base} estones + {clinic_per_day} per cada dia sencer</b> a dins. Als {clinic_to_shelter_days} dies passa a la protectora.</p>
 <h2>Protectora</h2><p>Es recupera pagant <b>{shelter_base} estones + {shelter_per_day} per cada dia sencer</b>. Als {shelter_lost_days} dies es perd per sempre.</p><p>A banda, a 🏘️ Llocs → 🏠 Protectora esperen casa les mascotes el cuidador de les quals ha marxat del joc: es cuiden soles fins que algú les adopta (gratis, amb les mateixes regles d'adopció).</p>
-<h2>Estones</h2><p>Comences amb {start_ratos}. En adoptar la teva primera mascota cobres una paga de {pay_weekly} estones, i després una altra cada 7 dies. Pots arribar a −{overdraft} estones per al que és essencial (tractament, clínica, protectora).</p>""",
+<h2>Benestar</h2><p>El joc mesura quant de temps el tens obert, només per cuidar de tu: si portes molta estona, t'ho direm amb un avís amable. Aquesta informació només la veu l'administració i no canvia res de la teva mascota.</p><h2>Estones</h2><p>Comences amb {start_ratos}. En adoptar la teva primera mascota cobres una paga de {pay_weekly} estones, i després una altra cada 7 dies. Pots arribar a −{overdraft} estones per al que és essencial (tractament, clínica, protectora).</p>""",
     },
     "en": {
         "title": "Rules · Mascotas", "back": "← Back to the game", "h1": "📜 Game rules",
@@ -142,7 +142,7 @@ TEXT = {
 <h2>🦠 Viruses and epidemics</h2><p>Every {outbreak_min_days} to {outbreak_max_days} days an outbreak arrives in the game. A <b>virus</b> infects half of the unvaccinated pets; an <b>epidemic</b>, all of them. Vaccinated pets are immune. A pet ill with a virus or epidemic that goes {outbreak_clinic_hours} hours without treatment is admitted to the clinic.</p>
 <h2>Clinic</h2><p>It does not come out on its own: you have to pay <b>{clinic_base} moments + {clinic_per_day} for each full day</b> inside. After {clinic_to_shelter_days} days it moves to the shelter.</p>
 <h2>Shelter</h2><p>It is recovered by paying <b>{shelter_base} moments + {shelter_per_day} for each full day</b>. After {shelter_lost_days} days it is lost forever.</p><p>Separately, in 🏘️ Places → 🏠 Shelter, pets whose keeper left the game wait for a home: they look after themselves until someone adopts them (free, with the same adoption rules).</p>
-<h2>Moments</h2><p>You start with {start_ratos}. When you adopt your first pet you collect a pay of {pay_weekly} moments, and another every 7 days. You can go down to −{overdraft} moments for essentials (treatment, clinic, shelter).</p>""",
+<h2>Wellbeing</h2><p>The game measures how long you keep it open, only to look after you: if you have been playing for a long time, we will tell you with a friendly notice. Only the administration sees this, and it changes nothing about your pet.</p><h2>Moments</h2><p>You start with {start_ratos}. When you adopt your first pet you collect a pay of {pay_weekly} moments, and another every 7 days. You can go down to −{overdraft} moments for essentials (treatment, clinic, shelter).</p>""",
     },
 }
 

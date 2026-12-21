@@ -65,6 +65,7 @@
 <body>
 <dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><b id="cartInfo"></b><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
 <dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
+<dialog id="activityDlg" style="border:0;border-radius:14px;max-width:640px;width:96%;padding:14px"><h2>📊 Actividad</h2><div class="meta">Solo para administración. Se recoge desde el 21 de diciembre de 2026.</div><div id="activityBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="activityClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
@@ -116,6 +117,7 @@
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div id="meetInv"></div>
     <div id="pongInv"></div>
+    <div id="usageNotice" class="banner info" hidden>⏳ Llevas un buen rato hoy con el juego. Tu mascota está bien cuidada: puedes descansar un poco. <button id="usageAck" style="margin-left:6px">Entendido</button></div>
     <div id="outbreak" class="banner" hidden></div>
     <div id="petTabs"></div>
     <div id="pets"></div>
@@ -191,6 +193,20 @@ function drawSettings(list) {
   $('settingsBody').innerHTML = list.map(x => `<div data-key="${esc(x.key)}" style="padding:8px 0;border-bottom:1px solid #eee"><div>${esc(x.label)}</div><div class="meta">Por defecto ${x.default} · de ${x.min} a ${x.max}</div><div class="row"><input type="number" min="${x.min}" max="${x.max}" value="${x.value}" style="margin:0"><button data-save-setting>Guardar</button></div></div>`).join('');
 }
 async function openSettings() { const d = await go(() => api('/admin/settings')); if (d) { drawSettings(d.settings); $('settingsDlg').showModal(); } }
+async function openActivity() {
+  const d = await go(() => api('/admin/activity'));
+  const u = await go(() => api('/admin/usage'));
+  if (!d || !u) return;
+  const tb = (head, rows) => `<table style="border-collapse:collapse;width:100%;font-size:.85rem;margin:6px 0 14px"><tr>${head.map(h => `<th style="text-align:left;padding:3px 6px;border-bottom:1px solid #ddd">${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td style="padding:3px 6px;border-bottom:1px solid #eee">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('activityBody').innerHTML = `<div style="margin-top:8px"><b>Total:</b> ${d.totals.actions} acciones · +${d.totals.ratos_in} / −${d.totals.ratos_out} ratos</div>`
+    + '<h3>Por jugador</h3>' + tb(['Jugador', 'Días', 'Acciones', 'Excesos', 'Ratos +', 'Ratos −', 'Última'], d.users.map(u => [u.alias, u.active_days, u.actions, u.excess, u.ratos_in, u.ratos_out, (u.last || '').slice(0, 16)]))
+    + `<h3>Tiempo con el juego a la vista</h3><div class="meta">⚠️ = más de ${u.alert_min} min al día durante ${u.alert_days} días seguidos.</div>` + tb(['Jugador', 'Hoy (min)', 'Media 7 días', 'Conexiones hoy', 'Visita más larga', 'Días seguidos', ''], u.users.map(x => [x.alias, x.today_min, x.avg7_min, x.sessions_today, x.longest_today_min, x.streak, x.flag ? '⚠️' : '']))
+    + '<h3>Por día</h3>' + tb(['Día', 'Jugadores', 'Acciones', 'Ratos +', 'Ratos −'], d.days.map(x => [x.day, x.players, x.actions, x.ratos_in, x.ratos_out]))
+    + '<h3>Qué se hace</h3>' + tb(['Acción', 'Veces'], d.kinds);
+  $('activityDlg').showModal();
+}
+$('usageAck').onclick = async () => { $('usageNotice').hidden = true; await go(() => api('/usage/ack', 'POST')); };
+$('activityClose').onclick = () => $('activityDlg').close();
 $('settingsClose').onclick = () => $('settingsDlg').close();
 $('payBtn').onclick = async () => { const r = await go(() => api('/pay', 'POST')); if (r) { say(`💰 Has cobrado ${r.got} ratos.`); show(r); } };
 let shop = null; const cart = {};
@@ -245,7 +261,7 @@ function renderMenu() {
   if (lastState && pushStatus !== 'unsupported') items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPush">📲 Avisos en este dispositivo: ${pushStatus === 'on' ? 'sí' : pushStatus === 'denied' ? 'no (bloqueados)' : pushStatus === 'ios-install' ? 'instalar la app' : 'no'}</button>`);
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
-  if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button>');
+  if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
@@ -281,6 +297,7 @@ function render(s) {
   $('pongInv').innerHTML = (s.pong_invites || []).map(m => `<div class="banner info">🏓 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a jugar al ping-pong con ${esc(m.to_pet.name)}. <button data-pongans="accept" data-gid="${m.id}">Jugar</button> <button class="alt" data-pongans="decline" data-gid="${m.id}">No</button></div>`).join('');
   if (s.pong_game && !$('pongDlg').open && pongSeen !== s.pong_game) openPong(s.pong_game);
   $('outbreak').hidden = !s.outbreak;
+  $('usageNotice').hidden = !s.usage_notice;
   if (s.outbreak) $('outbreak').textContent = `🦠 Ha llegado ${s.outbreak.name}. Las mascotas sin vacuna pueden enfermar.`;
   const live = s.pets.filter(p => p.state !== 'lost' || true);
   if (!live.some(p => p.id === selectedPet)) selectedPet = live.length ? live[0].id : null;
@@ -647,6 +664,7 @@ document.addEventListener('click', async e => {
   }
   if (e.target.closest('#menuShop')) return openShop();
   if (e.target.closest('#menuPantry')) return openPantry();
+  if (e.target.closest('#openActivity')) { $('menu').hidden = true; return openActivity(); }
   if (e.target.closest('#openSettings')) { $('menu').hidden = true; return openSettings(); }
   const sv = e.target.closest('[data-save-setting]');
   if (sv) {

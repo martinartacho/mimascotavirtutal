@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 import db
 import notify
 import pets
+import residents
 import shop
 
 INVITATION_TTL = timedelta(days=7)
@@ -58,6 +59,9 @@ def meetings_today(s: Session, pet_id: int, kind: str, now: datetime) -> int:
 
 def meet_blocker(s: Session, a: db.Pet, b: db.Pet, kind: str, now: datetime) -> str:
     """Why these two friends cannot meet right now (empty text = they can)."""
+    for p in (a, b):
+        if residents.is_resident(s, p):
+            return f"{p.name} es del Vecindario: solo hace amistades, no sale de casa."
     for p in (a, b):
         if p.chip_at is None:
             return f"{p.name} necesita el xip."
@@ -159,7 +163,7 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
         other = inv.to_pet_id if inv.from_pet_id == pet.id else inv.from_pet_id
         rel[other] = ("friends" if inv.status == "accepted" else "sent" if inv.from_pet_id == pet.id else "received", inv.id)
     rows = s.execute(select(db.Pet, db.User.alias).join(db.User, db.User.id == db.Pet.user_id).where(
-        db.Pet.user_id != user.id, db.User.is_system.is_(False), db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill"))).order_by(db.Pet.id).limit(PLAZA_LIMIT)).all()
+        db.Pet.user_id != user.id, db.User.email != residents.SHELTER_EMAIL, db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill"))).order_by(db.Pet.id).limit(PLAZA_LIMIT)).all()
     entries = [_entry(s, p, alias, now, *rel.get(p.id, ("none", None))) for p, alias in rows]
     friends = []
     for fid in friend_ids(s, pet.id):
@@ -204,6 +208,14 @@ def invite(s: Session, user: db.User, pet: db.Pet, to_id: int, now: datetime) ->
         if existing.from_pet_id == pet.id:
             raise pets.GameError("Ya le pediste la amistad: espera su respuesta.")
         existing.status = "accepted"
+        _link(s, pet, other, now)
+        return "accepted"
+    if residents.is_resident(s, other):
+        taken = s.scalar(select(func.count()).select_from(db.Invitation).join(db.Pet, db.Pet.id == db.Invitation.from_pet_id).where(
+            db.Invitation.to_pet_id == other.id, db.Invitation.status == "accepted", db.Pet.user_id == user.id))
+        if taken >= residents.MAX_FRIENDSHIPS_PER_PLAYER:
+            raise pets.GameError(f"{other.name} ya ha quedado con mucha gente y no puede hacer más amistades contigo.")
+        s.add(db.Invitation(from_pet_id=pet.id, to_pet_id=other.id, status="accepted", created_at=now))
         _link(s, pet, other, now)
         return "accepted"
     sent = s.scalar(select(func.count()).select_from(db.Invitation).where(db.Invitation.from_pet_id == pet.id, db.Invitation.status == "pending", db.Invitation.created_at > now - INVITATION_TTL))
