@@ -87,7 +87,11 @@ Aparte, en 🏘️ Lugares → 🏠 Protectora esperan casa las mascotas cuyo cu
 
 ## 🏘️ Lugares
 
-Clínica, Súper, Despensa, Accesorios y Protectora. Pronto llegarán la Peluquería y la Escuela de adiestramiento.
+Clínica, Súper, Despensa, Accesorios, Peluquería, Vacaciones y Protectora. Pronto llegará la Escuela de adiestramiento.
+
+## ✂️ Peluquería
+
+En 🏘️ Lugares → ✂️ Peluquería, una mascota sana y en casa puede darse un baño y corte. Se compra antes en el 🛒 Súper (🎟️ Servicios) por **4 ratos** y se gasta desde la peluquería: su cariño sube **20** puntos y durante **3 días** va «Arreglada» (✂️): el cariño le baja **2** puntos menos al día. Hay que esperar **3 días** para volver.
 
 ## 📧 Avisos por correo
 
@@ -95,7 +99,7 @@ Si pasan más de dos días sin que nadie atienda a tu mascota, te mandamos un ú
 
 ## 🏖️ Vacaciones
 
-Si vas a estar fuera, desde 🏘️ Lugares → 🏖️ Vacaciones puedes mandar a una mascota sana de vacaciones. Cuesta **1 ratos por día**, se paga por adelantado, no se devuelve y el máximo es de **14 días**. Mientras dura, no se deteriora ni enferma, pero tampoco gana cariño ni ratos y no sale de casa. Su edad y su vacuna siguen contando. Puedes volver antes cuando quieras. Después hay que esperar **30 días** para pedir otra pausa.
+Si vas a estar fuera, desde 🏘️ Lugares → 🏖️ Vacaciones puedes mandar a una mascota sana de vacaciones. Los días se compran antes en el 🛒 Súper (🎟️ Servicios) a **1 ratos por día**; los que no uses se quedan en la despensa. El máximo de una pausa es de **14 días**. Mientras dura, no se deteriora ni enferma, pero tampoco gana cariño ni ratos y no sale de casa. Su edad y su vacuna siguen contando. Puedes volver antes cuando quieras. Después hay que esperar **30 días** para pedir otra pausa.
 
 ## Tu cuenta
 

@@ -12,6 +12,13 @@ from typing import Any
 LANGS = ("es", "ca", "en")
 
 ENTRIES: list[tuple[str, str, str]] = [
+    ("{s} tiene que estar sana y en casa para ir a la peluquería.", "{1} ha d'estar sana i a casa per anar a la perruqueria.", "{1} must be healthy and at home to go to the groomer."),
+    ("{s} podrá volver a la peluquería dentro de {n} días.", "{1} podrà tornar a la perruqueria d'aquí a {2} dies.", "{1} can go back to the groomer in {2} days."),
+    ("Baño y corte en la peluquería ({n} ratos). Cariño +{n}.", "Bany i tall a la perruqueria ({1} estones). Afecte +{2}.", "Wash and cut at the groomer ({1} moments). Affection +{2}."),
+    ("Baño y corte en la peluquería. Cariño +{n}.", "Bany i tall a la perruqueria. Afecte +{1}.", "Wash and cut at the groomer. Affection +{1}."),
+    ("Primero compra un «Baño y corte» en el 🛒 Súper (🎟️ Servicios): {n} ratos.", "Primer compra un «Bany i tall» al 🛒 Súper (🎟️ Serveis): {1} estones.", "First buy a “Wash and cut” at the 🛒 Supermarket (🎟️ Services): {1} moments."),
+    ("Para {n} días de vacaciones compra los que te falten en el 🛒 Súper (🎟️ Servicios): {n} ratos cada uno.", "Per a {1} dies de vacances compra els que et falten al 🛒 Súper (🎟️ Serveis): {2} estones cadascun.", "For {1} days of holiday buy the ones you are missing at the 🛒 Supermarket (🎟️ Services): {2} moments each."),
+    ("Eso es un servicio: se usa desde 🏘️ Lugares (✂️ Peluquería o 🏖️ Vacaciones).", "Això és un servei: s'utilitza des de 🏘️ Llocs (✂️ Perruqueria o 🏖️ Vacances).", "That is a service: it is used from 🏘️ Places (✂️ Groomer or 🏖️ Holidays)."),
     ("{s} ya está de vacaciones.", "{1} ja és de vacances.", "{1} is already on holiday."),
     ("{s} tiene que estar sana y en casa para irse de vacaciones.", "{1} ha d'estar sana i a casa per anar de vacances.", "{1} must be healthy and at home to go on holiday."),
     ("{s} podrá volver a irse de vacaciones dentro de {n} días.", "{1} podrà tornar d'anar de vacances d'aquí a {2} dies.", "{1} can go on holiday again in {2} days."),
@@ -20,6 +27,7 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("{s} está de vacaciones: vuelve a casa para atenderla.", "{1} és de vacances: torna a casa per atendre-la.", "{1} is on holiday: bring it home to look after it."),
     ("{s} está de vacaciones.", "{1} és de vacances.", "{1} is on holiday."),
     ("Se fue de vacaciones {n} días ({n} ratos).", "Se'n va anar de vacances {1} dies ({2} estones).", "Went on holiday for {1} days ({2} moments)."),
+    ("Se fue de vacaciones {n} días.", "Se'n va anar de vacances {1} dies.", "Went on holiday for {1} days."),
     ("Volvió de vacaciones.", "Va tornar de vacances.", "Came back from holiday."),
     ("{s} es del Vecindario: solo hace amistades, no sale de casa.", "{1} és del Veïnat: només fa amistats, no surt de casa.", "{1} lives in the Neighbourhood: it only makes friends, it does not go out."),
     ("{s} es del Vecindario: solo hace amistades, no juega.", "{1} és del Veïnat: només fa amistats, no juga.", "{1} lives in the Neighbourhood: it only makes friends, it does not play."),

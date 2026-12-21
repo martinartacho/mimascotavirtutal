@@ -54,7 +54,13 @@ def affection_now(s: Session, pet: db.Pet, now: datetime) -> float:
     company = s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0
     per_day = CFG["affection_decay_company"] if company else CFG["affection_decay"]
     per_day = max(0, per_day - sum(acc_slows(k) for k in worn(pet)))
-    return max(0.0, pet.affection - per_day * (now - pet.affection_at).total_seconds() / 86400)
+    total = (now - pet.affection_at).total_seconds() / 86400
+    groomed_days = 0.0
+    if pet.groomed_at is not None:
+        end = pet.groomed_at + timedelta(days=CFG["groom_effect_days"])
+        groomed_days = max(0.0, (min(now, end) - pet.affection_at).total_seconds() / 86400)
+    loss = max(0, per_day - CFG["groom_slow"]) * groomed_days + per_day * (total - groomed_days)
+    return max(0.0, pet.affection - loss)
 
 
 def add_affection(s: Session, pet: db.Pet, points: int, now: datetime) -> int:
@@ -194,9 +200,14 @@ SETTINGS = {
     "acc_decay_hat": ("Accesorios: puntos de cariño al día que frena el sombrero", 1, 0, 20),
     "action_pause_seconds": ("Pausa entre dos cuidados de una misma mascota (segundos, 0 = sin pausa)", 30, 0, 300),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
-    "pause_cost_day": ("Vacaciones: ratos por día y mascota (se pagan por adelantado)", 1, 0, 50),
+    "pause_cost_day": ("Súper (servicios): un día de vacaciones, precio por unidad (ratos)", 1, 0, 50),
     "pause_max_days": ("Vacaciones: días máximos de una pausa", 14, 1, 60),
     "pause_cooldown_days": ("Vacaciones: días de espera hasta poder pedir otra pausa", 30, 0, 365),
+    "groom_cost": ("Súper (servicios): baño y corte, precio por unidad (ratos)", 4, 0, 100),
+    "groom_cooldown_days": ("Peluquería: días de espera hasta volver a ir", 3, 0, 60),
+    "groom_affection": ("Peluquería: cariño que gana la mascota al salir", 20, 0, 100),
+    "groom_effect_days": ("Peluquería: días que dura «Arreglada»", 3, 0, 60),
+    "groom_slow": ("Peluquería: puntos de cariño al día que frena mientras está «Arreglada»", 2, 0, 20),
     "usage_notice_min": ("Aviso de descanso al jugador: minutos al día con el juego a la vista (0 = nunca)", 90, 0, 1440),
     "usage_alert_min": ("Señal para administración: minutos al día (0 = sin señal)", 120, 0, 1440),
     "usage_alert_days": ("Señal para administración: días seguidos por encima", 3, 1, 30),
@@ -320,12 +331,12 @@ def holiday_blocker(pet: db.Pet, now: datetime) -> str:
     return ""
 
 
-def holiday_view(pet: db.Pet, now: datetime) -> dict:
+def holiday_view(s: Session, pet: db.Pet, now: datetime) -> dict:
     left = (pet.pause_until - now) if pet.pause_until else None
     reason = "" if pet.pause_until else holiday_blocker(pet, now)
     return {"on": pet.pause_until is not None, "until": pet.pause_until.isoformat(sep=" ") if pet.pause_until else None,
             "days_left": (left.days + (1 if left.seconds else 0)) if left else 0, "can": not pet.pause_until and not reason, "reason": reason,
-            "cost_day": CFG["pause_cost_day"], "max_days": CFG["pause_max_days"]}
+            "cost_day": CFG["pause_cost_day"], "max_days": CFG["pause_max_days"], "have": __import__("shop").qty(s, pet.user_id, "svc:holiday")}
 
 
 def start_holiday(s: Session, user: db.User, pet: db.Pet, days: int, now: datetime) -> None:
@@ -335,10 +346,13 @@ def start_holiday(s: Session, user: db.User, pet: db.Pet, days: int, now: dateti
         raise GameError(reason)
     if not 1 <= days <= CFG["pause_max_days"]:
         raise GameError(f"Elige entre 1 y {CFG['pause_max_days']} días.", 422)
-    spend(user, days * CFG["pause_cost_day"], essential=False)
+    import shop
+    if shop.qty(s, user.id, "svc:holiday") < days:
+        raise GameError(f"Para {days} días de vacaciones compra los que te falten en el 🛒 Súper (🎟️ Servicios): {CFG['pause_cost_day']} ratos cada uno.")
+    shop.take(s, user.id, "svc:holiday", days)
     pet.affection, pet.affection_at = round(affection_now(s, pet, now)), now
     pet.frozen, pet.pause_until = True, now + timedelta(days=days)
-    log(s, pet, now, "holiday", f"Se fue de vacaciones {days} días ({days * CFG['pause_cost_day']} ratos).")
+    log(s, pet, now, "holiday", f"Se fue de vacaciones {days} días.")
 
 
 def end_holiday(s: Session, pet: db.Pet, now: datetime) -> None:
@@ -355,6 +369,46 @@ def stop_holiday(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     if pet.pause_until is None:
         raise GameError(f"{pet.name} no está de vacaciones.")
     end_holiday(s, pet, now)
+
+
+def groomed(pet: db.Pet, now: datetime) -> bool:
+    return pet.groomed_at is not None and now < pet.groomed_at + timedelta(days=CFG["groom_effect_days"])
+
+
+def groom_blocker(pet: db.Pet, now: datetime) -> str:
+    if pet.pause_until is not None:
+        return f"{pet.name} está de vacaciones."
+    if pet.frozen or pet.state != "ok":
+        return f"{pet.name} tiene que estar sana y en casa para ir a la peluquería."
+    if pet.groomed_at is not None:
+        wait = pet.groomed_at + timedelta(days=CFG["groom_cooldown_days"]) - now
+        if wait > timedelta(0):
+            return f"{pet.name} podrá volver a la peluquería dentro de {wait.days + 1} días."
+    return ""
+
+
+def groom_view(s: Session, pet: db.Pet, now: datetime) -> dict:
+    reason = groom_blocker(pet, now)
+    left = (pet.groomed_at + timedelta(days=CFG["groom_effect_days"]) - now) if groomed(pet, now) else None
+    wait = (pet.groomed_at + timedelta(days=CFG["groom_cooldown_days"]) - now) if pet.groomed_at is not None else None
+    return {"can": not reason, "reason": reason, "cost": CFG["groom_cost"], "affection": CFG["groom_affection"], "effect_days": CFG["groom_effect_days"],
+            "slow": CFG["groom_slow"], "on": left is not None, "days_left": (left.days + (1 if left.seconds else 0)) if left else 0,
+            "wait_days": (wait.days + (1 if wait.seconds else 0)) if wait is not None and wait > timedelta(0) else 0,
+            "have": __import__("shop").qty(s, pet.user_id, "svc:groom")}
+
+
+def groom(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
+    tick(s, pet, now)
+    reason = groom_blocker(pet, now)
+    if reason:
+        raise GameError(reason)
+    import shop
+    if shop.qty(s, user.id, "svc:groom") < 1:
+        raise GameError(f"Primero compra un «Baño y corte» en el 🛒 Súper (🎟️ Servicios): {CFG['groom_cost']} ratos.")
+    shop.take(s, user.id, "svc:groom")
+    add_affection(s, pet, CFG["groom_affection"], now)
+    pet.groomed_at = now
+    log(s, pet, now, "groom", f"Baño y corte en la peluquería. Cariño +{CFG['groom_affection']}.")
 
 
 def at_home(pet: db.Pet) -> None:
@@ -505,7 +559,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
         "affection": round(affection), "sad": sad, "toys": __import__("shop").qty(s, pet.user_id, "toy:ball"),
         "company": s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0,
-        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "worn": [__import__("shop").PRODUCTS[k]["icon"] for k in worn(pet)], "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at), "holiday": holiday_view(pet, now),
+        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "worn": [__import__("shop").PRODUCTS[k]["icon"] for k in worn(pet)], "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at), "holiday": holiday_view(s, pet, now), "groom": groom_view(s, pet, now), "groomed": groomed(pet, now),
     }
 
 
@@ -626,6 +680,8 @@ def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> st
         raise GameError("Eso es un juguete: se usa con el botón 🎾 Juego.")
     if item.startswith("med:"):
         raise GameError("Eso se aplica en la 🏥 Clínica de la mascota.")
+    if item.startswith("svc:"):
+        raise GameError("Eso es un servicio: se usa desde 🏘️ Lugares (✂️ Peluquería o 🏖️ Vacaciones).")
     if shop.fits(item, pet.species):
         raise GameError("Eso es para su cuidado normal: usa los botones de comer, beber o limpiar.")
     if shop.qty(s, user.id, item) < 1:

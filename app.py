@@ -276,7 +276,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         owned = {p.species for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id, db.Pet.state != "lost")).all()}
         stock = shop.get(s, user.id)
         return {"ratos": user.ratos, "emergency_price": pets.CFG["emergency_price"], "aisles": shop.catalog(owned),
-                "pantry": [{"item": k, "label": shop.label(k), "icon": shop.STOCK_ICON.get(k, "📦"), "qty": v} for k, v in sorted(stock.items()) if not k.startswith("med:")]}
+                "pantry": [{"item": k, "label": shop.label(k), "icon": shop.STOCK_ICON.get(k, "📦"), "qty": v} for k, v in sorted(stock.items()) if not k.startswith(("med:", "svc:"))]}
 
     @app.post("/api/shop/checkout")
     def shop_checkout(body: Cart, request: Request, s: Session = Depends(session)):
@@ -397,7 +397,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         pet.user_id = shelter.id
         pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at = "ok", None, now, now, now
         pet.affection, pet.affection_at, pet.accessories, pet.licensed_at, pet.outbreak_seen, pet.frozen = 100, now, None, None, 0, True
-        pet.pause_until = pet.pause_ended_at = None
+        pet.pause_until = pet.pause_ended_at = pet.groomed_at = None
         pets.log(s, pet, now, "shelter_in", "Llegó a la protectora: su cuidador se fue del juego.")
 
     def remove_account(s: Session, user: db.User) -> None:
@@ -810,6 +810,13 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def clinic_service(pet_id: int, kind: str, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
         guarded(lambda: pets.clinic_service(s, user, pet, kind, now_(s)))
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/pets/{pet_id}/groom")
+    def groom_pet(pet_id: int, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        guarded(lambda: pets.groom(s, user, pet, now_(s)))
         s.commit()
         return state(s, user)
 

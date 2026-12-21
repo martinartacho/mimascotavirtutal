@@ -78,6 +78,7 @@
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
 <dialog id="accDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2 id="accTitle">🎀 Accesorios</h2><div id="accBody"></div><div style="margin-top:10px"><button class="alt" id="accClose">Cerrar</button></div></dialog>
 <dialog id="shelterDlg" style="border:0;border-radius:14px;max-width:460px;width:94%;padding:14px"><h2>🏠 Protectora</h2><div class="meta">Mascotas cuyo cuidador se fue del juego. Aquí las cuidamos hasta que alguien las adopte.</div><div id="shelterBody"></div><div style="margin-top:10px"><button class="alt" id="shelterClose">Cerrar</button></div></dialog>
+<dialog id="groomDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="groomTitle"></h2><div id="groomBody"></div><div style="margin-top:10px"><button class="alt" id="groomClose">Cerrar</button></div></dialog>
 <dialog id="vacDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="vacTitle"></h2><div id="vacBody"></div><div style="margin-top:10px"><button class="alt" id="vacClose">Cerrar</button></div></dialog>
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
@@ -137,7 +138,7 @@
         <button class="alt" id="pantryBtn"><i>🥫</i>Despensa</button>
         <button class="alt" id="accBtn" disabled><i>🎀</i>Accesorios</button>
         <button class="alt" id="shelterBtn"><i>🏠</i>Protectora</button>
-        <button class="alt" disabled><i>✂️</i>Peluquería<small>pronto</small></button>
+        <button class="alt" id="groomBtn" disabled><i>✂️</i>Peluquería</button>
         <button class="alt" disabled><i>🎓</i>Escuela<small>pronto</small></button>
       </div></div>
     <div class="card" id="plazaCard" hidden><h2 class="fold" data-fold="plaza"><span id="plazaTitle">🏛️ Plaza</span><span class="chev">▾</span></h2><div id="plazaBody"></div></div>
@@ -288,7 +289,7 @@ function renderMenu() {
 }
 let busyTimer = null;
 function petHtml(p) {
-  const head = `<h2><span class="${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''} <small>(${esc(w(p.species_name))} ${esc(w(p.sex_name))}, ${w(p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría')}, ${p.age_days} d)</small></h2>`;
+  const head = `<h2><span class="${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''}${p.groomed ? ' ✂️' : ''} <small>(${esc(w(p.species_name))} ${esc(w(p.sex_name))}, ${w(p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría')}, ${p.age_days} d)</small></h2>`;
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
@@ -327,6 +328,9 @@ function render(s) {
   cb.disabled = !clinicOk || !!(cur && cur.holiday && cur.holiday.on); cb.dataset.clinic = cur ? cur.id : '';
   const vb = $('vacBtn'); vb.disabled = !cur || !['ok'].includes(cur.state); vb.dataset.vac = cur ? cur.id : '';
   vb.innerHTML = `<i>🏖️</i>Vacaciones<small>${cur && cur.holiday && cur.holiday.on ? '🏖️' : ''}</small>`;
+  const gb = $('groomBtn'); gb.disabled = !cur || cur.state !== 'ok' || !!(cur.holiday && cur.holiday.on); gb.dataset.groom = cur ? cur.id : '';
+  gb.innerHTML = `<i>✂️</i>Peluquería<small>${cur && cur.groomed ? '✂️' : ''}</small>`;
+  if ($('groomDlg').open) drawGroom();
   if ($('vacDlg').open) drawVac();
   cb.innerHTML = `<i>🏥</i>Clínica<small>${cur && clinicOk ? `${cur.chipped ? '🔖' : ''}${cur.vaccinated ? '💉' : ''}${cur.licensed ? '📄' : ''}` : ''}</small>`;
   $('pets').innerHTML = cur ? petHtml(cur) : `<div class="card"><h2>Aún no tienes mascota</h2><button id="firstAdopt">🐾 Adoptar una mascota</button></div>`;
@@ -350,6 +354,15 @@ async function loadDev() {
   if (d) $('offset').textContent = d.offset_h;
 }
 const MSG = { 1: (p, r) => `${p}: «${r.phrase}»`, 2: (p, r, pet) => `🤒 Te has pasado: ${p} se ha puesto malo (${pet.illness_name}).`, 3: p => `🏥 Te has pasado otra vez: ${p} ha acabado en la clínica.` };
+let groomPet = null;
+function drawGroom() {
+  const p = lastState.pets.find(x => x.id === groomPet); if (!p) return;
+  const g = p.groom;
+  $('groomTitle').textContent = `✂️ Peluquería de ${p.name}`;
+  $('groomBody').innerHTML = `<div class="meta">Baño y corte: su cariño sube ${g.affection} puntos y durante ${g.effect_days} días va «Arreglada»: el cariño le baja ${g.slow} puntos menos al día.</div><div class="meta">${g.have > 0 ? `Tienes ${g.have} «Baño y corte» en la despensa.` : (g.cost === 1 ? 'Se compra en el 🛒 Súper (🎟️ Servicios): 1 rato.' : `Se compra en el 🛒 Súper (🎟️ Servicios): ${g.cost} ratos.`)}</div>`
+    + (g.can && g.have > 0 ? `<div style="margin-top:10px"><button data-groomgo="${p.id}">Baño y corte</button></div>` : g.reason ? `<div class="banner" style="margin-top:10px">${esc(g.reason)}</div>` : '')
+    + (g.on ? `<div class="banner info" style="margin-top:10px">${g.wait_days > 0 ? (g.wait_days === 1 ? '✂️ Arreglada. Puede volver en 1 día.' : `✂️ Arreglada. Puede volver en ${g.wait_days} días.`) : '✂️ Arreglada. Ya puede volver.'}</div>` : '');
+}
 let vacPet = null;
 function drawVac() {
   const p = lastState.pets.find(x => x.id === vacPet); if (!p) return;
@@ -357,8 +370,8 @@ function drawVac() {
   $('vacTitle').textContent = `🏖️ Vacaciones de ${p.name}`;
   $('vacBody').innerHTML = h.on
     ? `<div class="meta">Está de vacaciones: vuelve en ${h.days_left} ${h.days_left === 1 ? 'día' : 'días'}.</div><div style="margin-top:8px"><button data-vacstop="${p.id}">Volver ya</button></div>`
-    : `<div class="meta">Durante las vacaciones tu mascota no se deteriora, pero tampoco gana cariño ni ratos, y no sale de casa. Su edad y su vacuna siguen contando. Se paga por adelantado y no se devuelve.</div><div class="meta">${h.cost_day === 1 ? 'Cuesta 1 rato por día.' : `Cuesta ${h.cost_day} ratos por día.`} Máximo de días: ${h.max_days}.</div>`
-      + (h.can ? `<div class="row" style="margin-top:10px;align-items:center"><label>Días <input type="number" id="vacDays" min="1" max="${h.max_days}" value="${Math.min(7, h.max_days)}" style="width:5em"></label><button data-vacgo="${p.id}">Irse de vacaciones</button></div>` : `<div class="banner" style="margin-top:10px">${esc(h.reason)}</div>`);
+    : `<div class="meta">Durante las vacaciones tu mascota no se deteriora, pero tampoco gana cariño ni ratos, y no sale de casa. Su edad y su vacuna siguen contando. Los días que no uses se quedan en la despensa.</div><div class="meta">${h.have > 0 ? `Tienes ${h.have} ${h.have === 1 ? 'día' : 'días'} de vacaciones en la despensa.` : (h.cost_day === 1 ? 'Se compran en el 🛒 Súper (🎟️ Servicios): 1 rato por día.' : `Se compran en el 🛒 Súper (🎟️ Servicios): ${h.cost_day} ratos por día.`)} Máximo de días: ${h.max_days}.</div>`
+      + (h.can && h.have > 0 ? `<div class="row" style="margin-top:10px;align-items:center"><label>Días <input type="number" id="vacDays" min="1" max="${Math.min(h.max_days, h.have)}" value="${Math.min(7, h.max_days, h.have)}" style="width:5em"></label><button data-vacgo="${p.id}">Irse de vacaciones</button></div>` : h.reason ? `<div class="banner" style="margin-top:10px">${esc(h.reason)}</div>` : '');
 }
 let clinicPet = null;
 function drawClinic() {
@@ -674,6 +687,10 @@ document.addEventListener('click', async e => {
   if (aw && $('accDlg').contains(aw)) { const un = aw.dataset.unwear; const r = await go(() => api(`/pets/${accPet}/${un ? 'unwear' : 'wear'}`, 'POST', { item: un || aw.dataset.wear })); if (r) { show(r); drawAcc(); } return; }
   const ac = e.target.closest('[data-acc]');
   if (ac) { accPet = Number(ac.dataset.acc); await drawAcc(); $('accDlg').showModal(); return; }
+  const go1 = e.target.closest('[data-groom]');
+  if (go1) { groomPet = Number(go1.dataset.groom); drawGroom(); $('groomDlg').showModal(); return; }
+  const gg = e.target.closest('[data-groomgo]');
+  if (gg) { const r = await go(() => api(`/pets/${gg.dataset.groomgo}/groom`, 'POST')); if (r) { say('Qué guapa.'); show(r); } return; }
   const vo = e.target.closest('[data-vac]');
   if (vo) { vacPet = Number(vo.dataset.vac); drawVac(); $('vacDlg').showModal(); return; }
   const vg = e.target.closest('[data-vacgo]');
@@ -763,6 +780,7 @@ $('shelterBody').onclick = async e => {
 $('accClose').onclick = () => $('accDlg').close();
 $('clinicClose').onclick = () => $('clinicDlg').close();
 $('vacClose').onclick = () => $('vacDlg').close();
+$('groomClose').onclick = () => $('groomDlg').close();
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
 $('forgotLink').onclick = async e => { e.preventDefault(); if (!$('email').value.trim()) return say('Escribe tu correo arriba y pulsa de nuevo.', true); if (await go(() => api('/forgot', 'POST', { email: $('email').value }))) say('Si el correo está registrado, te hemos enviado un enlace.'); };

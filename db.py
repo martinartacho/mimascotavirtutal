@@ -63,6 +63,7 @@ class Pet(Base):
     pause_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     pause_ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    groomed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Invitation(Base):
@@ -235,6 +236,8 @@ def make_engine(url: str):
             conn.execute(text("UPDATE pets SET frozen = 1 WHERE user_id IN (SELECT id FROM users WHERE email = 'protectora@system.invalid')"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'pause_until'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN pause_until DATETIME NULL, ADD COLUMN pause_ended_at DATETIME NULL"))
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'groomed_at'")).first():
+            conn.execute(text("ALTER TABLE pets ADD COLUMN groomed_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'reminded_at'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN reminded_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'mail_reminders'")).first():

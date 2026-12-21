@@ -399,7 +399,7 @@ class ShopTest(Base):
     def test_the_shop_is_listed_by_type_not_by_species(self):
         self.adopt()
         aisles = self.client.get("/api/shop").json()["aisles"]
-        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "pharmacy", "toys", "acc"])
+        self.assertEqual([a["key"] for a in aisles], ["food", "clean", "pharmacy", "toys", "acc", "services"])
         food = aisles[0]["products"]
         self.assertTrue({"food_cat", "food_dog", "water", "chocolate"} <= {p["key"] for p in food})
         self.assertEqual(set(food[0]), {"key", "icon", "sp", "name", "price"})
@@ -890,17 +890,30 @@ class TesterClockTest(Base):
 
 
 class HolidayTest(Base):
-    def go(self, pid: int, days: int):
+    def buy(self, n: int):
+        r = self.client.post("/api/shop/checkout", json={"items": {"holiday": n}})
+        self.assertEqual(r.status_code, 200)
+
+    def go(self, pid: int, days: int, buy: bool = True):
+        if buy and days >= 1:
+            have = next((p for p in self.client.get("/api/state").json()["pets"] if p["id"] == pid), None)["holiday"]["have"]
+            if have < days:
+                self.buy(days - have)
         return self.client.post(f"/api/pets/{pid}/holiday", json={"days": days})
 
     def ratos(self) -> int:
         return self.client.get("/api/state").json()["ratos"]
 
-    def test_holiday_costs_ratos_up_front_and_freezes_the_pet(self):
+    def test_holiday_days_are_bought_at_the_shop_and_freeze_the_pet(self):
         pid = self.adopt()["id"]
         before = self.ratos()
+        self.assertGreaterEqual(self.go(pid, 7, buy=False).status_code, 400)
+        self.buy(7)
+        self.assertEqual(self.ratos(), before - 7 * pets.CFG["pause_cost_day"])
+        self.assertEqual(self.pet(pid)["holiday"]["have"], 7)
         self.assertEqual(self.go(pid, 7).status_code, 200)
-        self.assertEqual(self.ratos(), before - 7)
+        self.assertEqual(self.ratos(), before - 7 * pets.CFG["pause_cost_day"])
+        self.assertEqual(self.pet(pid)["holiday"]["have"], 0)
         self.assertTrue(self.pet(pid)["holiday"]["on"])
         self.advance(100)
         p = self.pet(pid)
@@ -920,11 +933,15 @@ class HolidayTest(Base):
     def test_limits_money_and_state(self):
         pid = self.adopt()["id"]
         self.assertGreaterEqual(self.go(pid, 0).status_code, 400)
-        self.assertGreaterEqual(self.go(pid, pets.CFG["pause_max_days"] + 1).status_code, 400)
+        self.assertGreaterEqual(self.go(pid, pets.CFG["pause_max_days"] + 1, buy=False).status_code, 400)
         with self.engine.begin() as c:
             c.execute(text("UPDATE users SET ratos = 2"))
-        self.assertGreaterEqual(self.go(pid, 5).status_code, 400)
+        self.assertGreaterEqual(self.client.post("/api/shop/checkout", json={"items": {"holiday": 5}}).status_code, 400)
+        self.assertGreaterEqual(self.go(pid, 5, buy=False).status_code, 400)
         self.assertFalse(self.pet(pid)["holiday"]["on"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = 50"))
+        self.buy(1)
         self.advance(73)
         self.assertGreaterEqual(self.go(pid, 1).status_code, 400)
 
@@ -989,6 +1006,7 @@ class ReminderTest(Base):
         self.advance(49)
         self.assertEqual(self.scan(), 0)
         self.client.post("/api/account/reminders", json={"on": True})
+        self.client.post("/api/shop/checkout", json={"items": {"holiday": 5}})
         self.assertEqual(self.client.post(f"/api/pets/{pid2}/holiday", json={"days": 5}).status_code, 200)
         self.assertEqual(self.scan(), 0)
 
@@ -1008,6 +1026,64 @@ class ReminderTest(Base):
         with self.engine.begin() as c:
             c.execute(text("UPDATE users SET last_seen_at = :n"), {"n": datetime.now(timezone.utc).replace(tzinfo=None)})
         self.assertEqual(self.scan(), 0)
+
+
+class GroomTest(Base):
+    def buy(self, n: int = 1):
+        r = self.client.post("/api/shop/checkout", json={"items": {"groom": n}})
+        self.assertEqual(r.status_code, 200)
+
+    def groom(self, pid: int, buy: bool = True):
+        if buy:
+            self.buy()
+        return self.client.post(f"/api/pets/{pid}/groom")
+
+    def test_grooming_costs_ratos_and_raises_affection(self):
+        pid = self.adopt()["id"]
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 40, affection_at = :n"), {"n": self.gnow()})
+        before = self.client.get("/api/state").json()["ratos"]
+        self.assertGreaterEqual(self.groom(pid, buy=False).status_code, 400)
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], before)
+        self.assertEqual(self.groom(pid).status_code, 200)
+        p = self.pet(pid)
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], before - pets.CFG["groom_cost"])
+        self.assertEqual(p["affection"], 60)
+        self.assertTrue(p["groomed"])
+
+    def test_groomed_pet_loses_less_affection_and_the_effect_ends(self):
+        pid = self.adopt()["id"]
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 50, affection_at = :n"), {"n": self.gnow()})
+        self.groom(pid)
+        self.advance(24)
+        slowed = self.pet(pid)["affection"]
+        self.assertEqual(slowed, 70 - (pets.CFG["affection_decay"] - pets.CFG["groom_slow"]))
+        self.advance(24 * 3)
+        self.assertFalse(self.pet(pid)["groomed"])
+
+    def test_waiting_period_and_state_limits(self):
+        pid = self.adopt()["id"]
+        self.groom(pid)
+        again = self.groom(pid)
+        self.assertGreaterEqual(again.status_code, 400)
+        self.assertIn("peluquería", again.json()["detail"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET groomed_at = :t"), {"t": self.gnow() - timedelta(days=pets.CFG["groom_cooldown_days"] + 1)})
+        self.assertEqual(self.groom(pid).status_code, 200)
+
+    def test_not_without_ratos_nor_on_holiday(self):
+        pid = self.adopt()["id"]
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = 1"))
+        self.assertGreaterEqual(self.client.post("/api/shop/checkout", json={"items": {"groom": 1}}).status_code, 400)
+        self.assertGreaterEqual(self.groom(pid, buy=False).status_code, 400)
+        self.assertFalse(self.pet(pid)["groomed"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = 50"))
+        self.client.post("/api/shop/checkout", json={"items": {"holiday": 2}})
+        self.client.post(f"/api/pets/{pid}/holiday", json={"days": 2})
+        self.assertGreaterEqual(self.groom(pid).status_code, 400)
 
 
 class PauseTest(Base):
