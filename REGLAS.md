@@ -1,39 +1,102 @@
-# Mascotas 2 — reglas del juego
+# Normas del juego
 
-Principio: **el dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias.**
-No hay avisos ni límites que protejan al dueño; solo el color de los puntos informa.
+> Generado desde `rules.py` (la página /normas del juego). No se edita a mano: `python rules.py`.
 
-## Necesidades básicas (24 h)
-Comer, beber, limpiar y mover. Cada una tiene un objetivo por cada 24 h (perro: limpiar y mover 2; resto 1).
-Se pueden pulsar cuando se quiera, sin esperas.
+El dueño puede equivocarse, pasarse o descuidar, y la mascota sufre las consecuencias. Te avisamos de lo importante (tienes el buzón 🔔), pero el juego no decide por ti.
 
-## Si te pasas (exceso)
-Pulsar una necesidad que ya está cubierta es un exceso. Se cuentan los excesos de las últimas 24 h:
-1. «¡Ya estoy llena!» (sin consecuencias).
-2. La mascota enferma (empacho, irritación o sobreesfuerzo). Se cura con un tratamiento (3 ratos).
-3. La mascota va a la **clínica**.
+## Adoptar
+- Eliges especie, sexo, edad y nombre. Una cría tarda 7 días en ser adulta.
+- Mientras tengas una mascota que no sea adulta, no puedes adoptar otra. Máximo 3 mascotas.
+- Para adoptar otra, tus mascotas deben tener la licencia.
+
+## Necesidades (cada día)
+- **Gato**: comer 1, beber 1, limpiar 1, mover 1
+- **Perro**: comer 1, beber 1, limpiar 2, mover 2
+- **Conejo**: comer 2, beber 1, limpiar 1, mover 1
+
+El día cambia a las **00:00 (hora de Madrid)**, sin importar a qué hora hayas atendido a tu mascota ayer. Entre un cuidado y el siguiente, la mascota necesita una pausa de 30 segundos (comiendo, bebiendo, limpiando…). Comer, beber y limpiar gastan una ración de tu **despensa**, también cuando te pasas.
+
+## 🛒 Súper y despensa
+- Se compra en el Súper con un carrito: eliges, pagas y lo comprado pasa a la despensa. Eliges cuántas raciones llevas (para 1, 2… 7 días o más) y pagas por ración: pienso 1 ratos, higiene 1, agua 0.
+- El agua es gratis, pero hay que ir a cargarla.
+- Si te quedas sin comida o limpieza, hay una **ración de emergencia** por 2 ratos.
+- ⚠️ El súper también vende cosas para personas (🧑) y limpieza del hogar (🏠). No son aptas para animales: si se las das, la mascota enferma (intoxicación).
+- También hay accesorios (collar, jaula, sombrero, abrigo): se compran aquí y se ponen en 🏘️ Lugares → 🎀 Accesorios.
+
+🏃 Por el tiempo dedicado a pasear a tu mascota ganas **1 rato**, como máximo una vez al día por mascota. Si te pasas paseando, se te restan **1**.
+
+## Si te pasas
+
+Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:
+1. «¡Ya estoy llena!», sin consecuencias.
+2. Enferma (empacho, irritación o sobreesfuerzo). El tratamiento cuesta 3 ratos.
+3. Va a la clínica.
 
 ## Si descuidas
-Se mira la necesidad atendida hace más tiempo.
-- Más de 24 h: punto naranja. Más de 48 h: punto rojo.
-- 72 h sin atenderla: enferma (descuido).
-- 96 h: la mascota va a la clínica.
+- Más de 24 horas sin atender una necesidad: punto naranja. Más de 48: rojo.
+- 72 horas: enferma por descuido (el tratamiento le da un nuevo comienzo).
+- 96 horas: va a la clínica.
+
+## 💗 Cariño
+- Cada mascota tiene un cariño de 0 a 100. Baja unos 10 puntos al día (6 si vive con otra mascota que le hace compañía).
+- 🤗 Las **caricias** son gratis y dan 15 puntos. 🎾 El **juego de la pelota** se juega con una pelota del Súper (pasillo 🧸 Juguetes) que da 5 partidas: lanzas 5 veces y, por cada una que la mascota recoge, ganas 5 puntos.
+- Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.
+- Con cariño a cero está **triste**: no da el rato del paseo.
+
+## 🏛️ Plaza y amistades
+- En la Plaza aparecen las mascotas de otros jugadores que tienen **xip**, con el alias de su dueño. Sin xip, una mascota no hace vida social.
+- 🏘️ El **Vecindario** son mascotas fijas que siempre están en la Plaza: aceptan tu amistad al momento (hasta 2 amistades contigo cada una), pero no juegan ni quedan.
+- La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los 168 horas.
+
+## ☕ Quedadas entre amigas
+- Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.
+- **Virtual**, cuando quieras: cada mascota gana 5 de cariño y quien la propone, 1 rato.
+- **En línea**, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana 15 de cariño y cada jugador, 10 ratos.
+
+## Accesorios
+- Cada mascota puede llevar hasta 2 accesorios a la vez, y solo los de su especie: collar (gatos y perros), jaula (conejos), abrigo (perros) y sombrero (todas).
+- Con un accesorio puesto, el cariño baja más despacio: 2 puntos menos al día con collar, jaula o abrigo, y 1 con el sombrero.
+- Se ven junto a su nombre, también en la Plaza. Al quitarlo vuelve a tu despensa.
+
+## Ping-pong
+- Entre dos mascotas amigas, con los dos dueños en línea. Uno invita y el otro tiene 5 minutos para aceptar.
+- Se juega en dos tiempos de 3 puntos: en el primero saca una mascota y en el segundo, la otra. Gana la partida quien gana más tiempos; si cada uno gana uno, es empate.
+- Las primeras 3 partidas del día de cada pareja (los empates no cuentan): cada mascota gana 10 de cariño y cada jugador, 5 ratos. Quien gana la partida, 5 de cariño y 5 ratos más.
+- Se puede seguir jugando todo lo que se quiera, y el que pierde puede pedir la revancha, pero a partir de ahí solo se premia cada tiempo ganado: 3 de cariño y 2 ratos.
+- Si alguien deja la partida más de 10 segundos, pierde y quien se queda cobra el premio base.
+
+## 🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)
+- Se compran en el **Súper, pasillo 💊 Farmacia**, y se aplican desde el botón «Clínica» de la mascota.
+- **Xip** (6 ratos, una vez en la vida): con xip, la mascota nunca se pierde del todo en la protectora; sin xip, se pierde a los 14 días.
+- **Vacuna** (4 ratos): vale para la etapa de vida actual (cría, joven, adulto). Al cambiar de etapa hay que vacunar otra vez.
+- **Licencia** (10 ratos, una vez en la vida): exige xip y vacuna en vigor. Sin licencia en tus mascotas, no puedes adoptar más.
+
+## 🦠 Virus y epidemias
+
+Cada 4 a 8 días llega un brote al juego. Un **virus** contagia a la mitad de las mascotas sin vacuna; una **epidemia**, a todas. Las vacunadas son inmunes. Una mascota enferma de virus o epidemia que pasa 48 horas sin tratamiento ingresa en la clínica.
 
 ## Clínica
-La mascota no sale sola: hay que pagar ratos. Cuesta **5 ratos + 3 por cada día entero** que lleve dentro.
-Si pasan **7 días** en la clínica, pasa a la **protectora**.
+
+No sale sola: hay que pagar **5 ratos + 3 por cada día entero** dentro. A los 7 días pasa a la protectora.
 
 ## Protectora
-Se puede recuperar pagando **15 ratos + 3 por cada día entero** en la protectora.
-Pasados **14 días** en la protectora se pierde para siempre.
+
+Se recupera pagando **15 ratos + 3 por cada día entero**. A los 14 días se pierde para siempre.
+
+Aparte, en 🏘️ Lugares → 🏠 Protectora esperan casa las mascotas cuyo cuidador se fue del juego: se cuidan solas hasta que alguien las adopta (gratis, con las mismas reglas de adopción).
+
+## 🏘️ Lugares
+
+Clínica, Súper, Despensa, Accesorios y Protectora. Pronto llegarán la Peluquería y la Escuela de adiestramiento.
+
+## Tu cuenta
+
+Puedes borrar tu cuenta desde el menú ☰: escribes el nombre de una de tus mascotas y confirmas con un enlace que te llega al correo. Se borran tus datos y tus mascotas pasan a la protectora, donde otros jugadores pueden adoptarlas.
+
+## Bienestar
+
+El juego mide cuánto tiempo lo tienes abierto, solo para cuidar de ti: si llevas mucho rato, te lo diremos con un aviso amable. Esa información solo la ve la administración y no cambia nada de tu mascota.
 
 ## Ratos
-Cada jugador empieza con 30 ratos. Se puede quedar hasta −20 ratos para lo esencial (tratamiento, clínica, protectora).
-(La paga semanal, el súper y los retos se añadirán después, de uno en uno.)
 
-## Súper y despensa
-- Comer, beber y limpiar gastan una ración de la **despensa** (también al pasarse). Mover no gasta nada y da 1 rato al día.
-- La despensa se llena en el **Súper** con un carrito: se elige cuántas raciones llevar (para 1, 2… 7 días o más), se paga por ración y pasan a la despensa. No hay paquetes; las ofertas del súper, si llegan, serán aparte. El agua es gratis, pero hay que ir a cargarla.
-- Sin raciones, se puede comprar una **ración de emergencia** (más cara que en el súper).
-- El Súper también vende comida de personas y limpieza del hogar. No son aptas: si se las das a una mascota (o comida de otra especie), enferma de **intoxicación** y hay que tratarla.
-- Los precios son valores editables por el administrador.
+Empiezas con 30. Al adoptar tu primera mascota cobras una paga de 20 ratos, y después otra cada 7 días. Puedes llegar a −20 ratos para lo esencial (tratamiento, clínica, protectora).
