@@ -105,6 +105,10 @@ Si pasan más de dos días sin que nadie atienda a tu mascota, te mandamos un ú
 
 Si vas a estar fuera, desde 🏘️ Lugares → 🏖️ Vacaciones puedes mandar a una mascota sana de vacaciones. Los días se compran antes en el 🛒 Súper (🎟️ Servicios) a **1 ratos por día**; los que no uses se quedan en la despensa. El máximo de una pausa es de **14 días**. Mientras dura, no se deteriora ni enferma, pero tampoco gana cariño ni ratos y no sale de casa. Su edad y su vacuna siguen contando. Puedes volver antes cuando quieras. Después hay que esperar **30 días** para pedir otra pausa.
 
+## 🎁 Código de amigo
+
+Cada jugador tiene un código personal (menú ☰). Si un amigo se apunta con tu enlace o con tu código y, ya con el correo confirmado, cuida de su mascota durante **3 días distintos**, los dos ganáis **10 ratos**. Cada jugador puede cobrar como máximo **5 premios**, y cada cuenta solo puede usar un código.
+
 ## Tu cuenta
 
 Puedes borrar tu cuenta desde el menú ☰: escribes el nombre de una de tus mascotas y confirmas con un enlace que te llega al correo. Se borran tus datos y tus mascotas pasan a la protectora, donde otros jugadores pueden adoptarlas.

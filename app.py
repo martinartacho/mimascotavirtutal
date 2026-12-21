@@ -30,6 +30,7 @@ import rules
 import wardrobe
 import push
 import reminders
+import referrals
 import school
 import residents
 import shop
@@ -59,6 +60,7 @@ class Credentials(BaseModel):
     email: str
     password: str
     alias: str = ""
+    invite: str = ""
 
 
 class SchoolStart(BaseModel):
@@ -263,6 +265,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         if user.last_pay_at is None:
             user.last_pay_at = now
         user.last_seen_at = now
+        referrals.settle(s, user, now, user.email_verified_at is not None or not require_verify)
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
         s.commit()
@@ -271,7 +274,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders), "invite": referrals.info(s, user)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -341,7 +344,10 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         email = body.email.strip().lower()
         if "@" not in email or len(body.password) < 8 or not 3 <= len(body.alias.strip()) <= 20:
             raise HTTPException(422, "correo válido, contraseña de 8 o más y alias de 3 a 20 letras")
-        user = db.User(email=email, password_hash=hash_password(body.password), alias=body.alias.strip(), created_at=now_(s), ratos=pets.CFG["start_ratos"], last_pay_at=now_(s), lang=i18n.clean(request.headers.get("x-lang")))
+        inviter = referrals.inviter_for(s, body.invite)
+        if body.invite.strip() and inviter is None:
+            raise HTTPException(422, "ese código de amigo no existe")
+        user = db.User(email=email, password_hash=hash_password(body.password), alias=body.alias.strip(), created_at=now_(s), ratos=pets.CFG["start_ratos"], last_pay_at=now_(s), lang=i18n.clean(request.headers.get("x-lang")), invited_by=inviter.id if inviter else None)
         s.add(user)
         try:
             s.commit()

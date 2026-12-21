@@ -83,6 +83,11 @@
 <dialog id="vacDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="vacTitle"></h2><div id="vacBody"></div><div style="margin-top:10px"><button class="alt" id="vacClose">Cerrar</button></div></dialog>
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
+<dialog id="inviteDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>📣 Invitar a un amigo</h2>
+  <p>Comparte este enlace con tu amigo:</p>
+  <input id="inviteUrl" readonly style="width:100%;box-sizing:border-box" onfocus="this.select()">
+  <div id="inviteInfo" class="meta" style="margin:8px 0"></div>
+  <div class="row"><button id="inviteCopy">📋 Copiar</button><button class="alt" id="inviteClose">Cerrar</button></div></dialog>
 <main>
   <div id="updateBar" hidden style="background:#fff3cd;padding:8px 12px;text-align:center;border-radius:10px;margin-bottom:8px">🔄 Hay una versión nueva del juego. <button id="updateBtn" style="margin-left:6px">Actualizar</button></div>
   <div id="topbar"><div class="row" style="margin-bottom:6px">
@@ -114,6 +119,7 @@
     <input id="email" type="email" placeholder="Correo" autocomplete="email">
     <input id="password" type="password" placeholder="Contraseña (mín. 8)" autocomplete="current-password">
     <input id="alias" placeholder="Alias (solo para crear cuenta)" maxlength="20">
+    <input id="inviteCode" placeholder="Código de amigo (opcional)" maxlength="12" autocapitalize="characters" autocomplete="off">
     <div class="row"><button id="loginBtn">Entrar</button><button class="alt" id="registerBtn">Crear cuenta</button></div>
     <div class="meta" style="margin-top:8px"><a href="#" id="forgotLink">¿Has olvidado la contraseña?</a></div>
   </div>
@@ -188,6 +194,7 @@
 <script src="/static/i18n.js"></script>
 <script>
 const BUILD = '__BUILD__', SHARE_URL = '__BASE__';
+(() => { const q = new URLSearchParams(location.search).get('amigo'); if (q) localStorage.setItem('invite', q.slice(0, 12)); })();
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON = { cat: '🐱', dog: '🐶', rabbit: '🐰' };
@@ -217,12 +224,21 @@ function drawSettings(list) {
   $('settingsBody').innerHTML = list.map(x => `<div data-key="${esc(x.key)}" style="padding:8px 0;border-bottom:1px solid #eee"><div>${esc(x.label)}</div><div class="meta">Por defecto ${x.default} · de ${x.min} a ${x.max}</div><div class="row"><input type="number" min="${x.min}" max="${x.max}" value="${x.value}" style="margin:0"><button data-save-setting>Guardar</button></div></div>`).join('');
 }
 async function openSettings() { const d = await go(() => api('/admin/settings')); if (d) { drawSettings(d.settings); $('settingsDlg').showModal(); } }
-async function shareGame() {
-  const url = SHARE_URL.startsWith('http') ? SHARE_URL : location.origin;
-  const data = { title: 'Mascotas', text: tx('Estoy jugando a Mascotas: cuida de tu propia mascota virtual. ¿Te animas?'), url };
-  if (navigator.share) { try { await navigator.share(data); } catch (e) { /* el jugador cerró el menú de compartir */ } return; }
-  try { await navigator.clipboard.writeText(url); say('Enlace copiado. Pégalo donde quieras.'); } catch (e) { say(url); }
+function shareGame() {
+  let url = SHARE_URL.startsWith('http') ? SHARE_URL : location.origin;
+  const iv = lastState && lastState.invite;
+  if (iv) url += '/?amigo=' + encodeURIComponent(iv.code);
+  $('inviteUrl').value = url;
+  $('inviteInfo').innerHTML = iv ? `<span>🎁 Tu código de amigo:</span> <b data-i18n-skip>${esc(iv.code)}</b><br><span>Tú y tu amigo ganáis ${iv.reward} ratos cuando él haya cuidado su mascota ${iv.days} días.</span><br><span>Premios cobrados:</span> <span data-i18n-skip>${Math.min(iv.rewarded, iv.cap)}/${iv.cap}</span>` : '';
+  $('inviteCopy').textContent = '📋 Copiar';
+  $('inviteDlg').showModal();
 }
+$('inviteClose').onclick = () => $('inviteDlg').close();
+$('inviteCopy').onclick = async () => {
+  const box = $('inviteUrl'); box.select();
+  try { await navigator.clipboard.writeText(box.value); } catch (e) { document.execCommand('copy'); }
+  $('inviteCopy').textContent = tx('✅ Copiado');
+};
 async function openActivity() {
   const d = await go(() => api('/admin/activity'));
   const u = await go(() => api('/admin/usage'));
@@ -848,7 +864,8 @@ $('vacClose').onclick = () => $('vacDlg').close();
 $('groomClose').onclick = () => $('groomDlg').close();
 $('schoolClose').onclick = () => { schoolGame = null; $('schoolDlg').close(); };
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
-$('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value }))) load(); };
+$('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value, invite: $('inviteCode').value }))) { localStorage.removeItem('invite'); load(); } };
+$('inviteCode').value = localStorage.getItem('invite') || '';
 $('forgotLink').onclick = async e => { e.preventDefault(); if (!$('email').value.trim()) return say('Escribe tu correo arriba y pulsa de nuevo.', true); if (await go(() => api('/forgot', 'POST', { email: $('email').value }))) say('Si el correo está registrado, te hemos enviado un enlace.'); };
 $('verifyDone').onclick = () => load();
 $('verifyResend').onclick = async () => { if (await go(() => api('/resend-verification', 'POST'))) say('Correo enviado. Mira también en spam.'); };

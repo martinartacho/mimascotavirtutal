@@ -154,6 +154,9 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("🤝 {s} y {s} ({s}) ya son amigas.", "🤝 {1} i {2} ({3}) ja són amigues.", "🤝 {1} and {2} ({3}) are friends now."),
     ("📨 {s} ({s}) quiere ser amiga de {s}. Respóndele en la Plaza.", "📨 {1} ({2}) vol ser amiga de {3}. Respon-li a la Plaça.", "📨 {1} ({2}) wants to be friends with {3}. Answer in the Square."),
     ("🏓 {s} ({s}) te invita a una partida de ping-pong con {s}. Tienes 5 minutos.", "🏓 {1} ({2}) et convida a una partida de ping-pong amb {3}. Tens 5 minuts.", "🏓 {1} ({2}) invites you to a game of ping-pong with {3}. You have 5 minutes."),
+    ("🎁 Ya cuidas a tu mascota: +{n} ratos por venir con un código de amigo.", "🎁 Ja cuides la teva mascota: +{1} estones per venir amb un codi d'amic.", "🎁 You already care for your pet: +{1} moments for coming with a friend code."),
+    ("🎁 {s} ya cuida a su mascota. +{n} ratos.", "🎁 {1} ja cuida la seva mascota. +{2} estones.", "🎁 {1} already cares for their pet. +{2} moments."),
+    ("ese código de amigo no existe", "aquest codi d'amic no existeix", "that friend code does not exist"),
     ("🏓 {s} ({s}) aceptó el ping-pong. ¡Entra a jugar!", "🏓 {1} ({2}) ha acceptat el ping-pong. Entra a jugar!", "🏓 {1} ({2}) accepted the ping-pong. Come and play!"),
     # --- adopción (textos fijos) ---
     ("=Independiente y limpio. Necesita comer, beber, limpiar y moverse una vez al día.", "Independent i net. Necessita menjar, beure, netejar i moure's una vegada al dia.", "Independent and clean. Needs to eat, drink, clean and move once a day."),
