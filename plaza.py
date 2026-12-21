@@ -156,7 +156,7 @@ def meeting_answer(s: Session, user: db.User, meeting_id: int, accept: bool, now
 def _entry(s: Session, pet: db.Pet, alias: str, now: datetime, relation: str = "none", invitation_id: int | None = None) -> dict:
     age = (now - pet.born_at).days
     return {"id": pet.id, "name": pet.name, "species": pet.species, "sex": pet.sex, "stage": pets.stage_of(age), "mood": mood(s, pet, now),
-            "owner": alias, "worn": [shop.PRODUCTS[k]["icon"] for k in pets.worn(pet)], "relation": relation, "invitation_id": invitation_id}
+            "owner": alias, "worn": [shop.PRODUCTS[k]["icon"] for k in pets.worn(pet)] + (["🎓"] if pet.diploma_at else []), "relation": relation, "invitation_id": invitation_id}
 
 
 def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:

@@ -64,6 +64,8 @@ class Pet(Base):
     pause_ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     groomed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    schooled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    diploma_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Invitation(Base):
@@ -193,6 +195,14 @@ class ActivityLog(Base):
     ratos_out: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class SchoolSkill(Base):
+    __tablename__ = "school_skills"
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    skill: Mapped[str] = mapped_column(String(10), primary_key=True)
+    passes: Mapped[int] = mapped_column(Integer, default=0)
+    learned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class Pantry(Base):
     __tablename__ = "pantry"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -236,6 +246,8 @@ def make_engine(url: str):
             conn.execute(text("UPDATE pets SET frozen = 1 WHERE user_id IN (SELECT id FROM users WHERE email = 'protectora@system.invalid')"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'pause_until'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN pause_until DATETIME NULL, ADD COLUMN pause_ended_at DATETIME NULL"))
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'schooled_at'")).first():
+            conn.execute(text("ALTER TABLE pets ADD COLUMN schooled_at DATETIME NULL, ADD COLUMN diploma_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'groomed_at'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN groomed_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'reminded_at'")).first():

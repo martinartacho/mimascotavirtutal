@@ -30,6 +30,7 @@ import rules
 import wardrobe
 import push
 import reminders
+import school
 import residents
 import shop
 import usage
@@ -58,6 +59,14 @@ class Credentials(BaseModel):
     email: str
     password: str
     alias: str = ""
+
+
+class SchoolStart(BaseModel):
+    order: str
+
+
+class SchoolAnswer(BaseModel):
+    answer: list[int]
 
 
 class RemindersIn(BaseModel):
@@ -397,7 +406,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         pet.user_id = shelter.id
         pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at = "ok", None, now, now, now
         pet.affection, pet.affection_at, pet.accessories, pet.licensed_at, pet.outbreak_seen, pet.frozen = 100, now, None, None, 0, True
-        pet.pause_until = pet.pause_ended_at = pet.groomed_at = None
+        pet.pause_until = pet.pause_ended_at = pet.groomed_at = pet.schooled_at = pet.diploma_at = None
         pets.log(s, pet, now, "shelter_in", "Llegó a la protectora: su cuidador se fue del juego.")
 
     def remove_account(s: Session, user: db.User) -> None:
@@ -819,6 +828,20 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         guarded(lambda: pets.groom(s, user, pet, now_(s)))
         s.commit()
         return state(s, user)
+
+    @app.post("/api/pets/{pet_id}/school/start")
+    def school_start(pet_id: int, body: SchoolStart, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        game = guarded(lambda: school.start(s, user, pet, body.order, now_(s)))
+        s.commit()
+        return {"game": game, "state": state(s, user)}
+
+    @app.post("/api/pets/{pet_id}/school/finish")
+    def school_finish(pet_id: int, body: SchoolAnswer, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        result = guarded(lambda: school.finish(s, user, pet, body.answer, now_(s)))
+        s.commit()
+        return {"result": result, "state": state(s, user)}
 
     @app.post("/api/account/reminders")
     def set_reminders(body: RemindersIn, request: Request, s: Session = Depends(session)):

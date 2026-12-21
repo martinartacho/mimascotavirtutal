@@ -53,7 +53,7 @@ def affection_now(s: Session, pet: db.Pet, now: datetime) -> float:
         return float(pet.affection)
     company = s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0
     per_day = CFG["affection_decay_company"] if company else CFG["affection_decay"]
-    per_day = max(0, per_day - sum(acc_slows(k) for k in worn(pet)))
+    per_day = max(0, per_day - sum(acc_slows(k) for k in worn(pet)) - (CFG["school_slow"] if pet.diploma_at else 0))
     total = (now - pet.affection_at).total_seconds() / 86400
     groomed_days = 0.0
     if pet.groomed_at is not None:
@@ -208,6 +208,10 @@ SETTINGS = {
     "groom_affection": ("Peluquería: cariño que gana la mascota al salir", 20, 0, 100),
     "groom_effect_days": ("Peluquería: días que dura «Arreglada»", 3, 0, 60),
     "groom_slow": ("Peluquería: puntos de cariño al día que frena mientras está «Arreglada»", 2, 0, 20),
+    "school_cost": ("Súper (servicios): clase de adiestramiento, precio por unidad (ratos)", 3, 0, 100),
+    "school_affection": ("Escuela: cariño que gana la mascota por cada clase", 5, 0, 100),
+    "school_passes": ("Escuela: clases superadas para aprender una orden", 3, 1, 10),
+    "school_slow": ("Escuela: puntos de cariño al día que frena el diploma", 1, 0, 20),
     "usage_notice_min": ("Aviso de descanso al jugador: minutos al día con el juego a la vista (0 = nunca)", 90, 0, 1440),
     "usage_alert_min": ("Señal para administración: minutos al día (0 = sin señal)", 120, 0, 1440),
     "usage_alert_days": ("Señal para administración: días seguidos por encima", 3, 1, 30),
@@ -559,7 +563,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
         "affection": round(affection), "sad": sad, "toys": __import__("shop").qty(s, pet.user_id, "toy:ball"),
         "company": s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0,
-        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "worn": [__import__("shop").PRODUCTS[k]["icon"] for k in worn(pet)], "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at), "holiday": holiday_view(s, pet, now), "groom": groom_view(s, pet, now), "groomed": groomed(pet, now),
+        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "worn": [__import__("shop").PRODUCTS[k]["icon"] for k in worn(pet)], "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at), "holiday": holiday_view(s, pet, now), "groom": groom_view(s, pet, now), "groomed": groomed(pet, now), "school": __import__("school").view(s, pet, now), "diploma": pet.diploma_at is not None,
     }
 
 

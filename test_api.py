@@ -1086,6 +1086,100 @@ class GroomTest(Base):
         self.assertGreaterEqual(self.groom(pid).status_code, 400)
 
 
+class SchoolTest(Base):
+    def setUp(self):
+        super().setUp()
+        import school
+
+        self._show = school.SHOW_SECONDS
+        school.SHOW_SECONDS = 0
+        self.addCleanup(setattr, school, "SHOW_SECONDS", self._show)
+        self.pid = self.adopt()["id"]
+
+    def buy(self, n: int = 1):
+        self.assertEqual(self.client.post("/api/shop/checkout", json={"items": {"school": n}}).status_code, 200)
+
+    def start(self, order="sit"):
+        return self.client.post(f"/api/pets/{self.pid}/school/start", json={"order": order})
+
+    def finish(self, answer):
+        return self.client.post(f"/api/pets/{self.pid}/school/finish", json={"answer": answer})
+
+    def play(self, order="sit", mistakes=0):
+        r = self.start(order)
+        self.assertEqual(r.status_code, 200)
+        seq = r.json()["game"]["sequence"]
+        answer = [(g + 1) % 4 if i < mistakes else g for i, g in enumerate(seq)]
+        return self.finish(answer).json()["result"]
+
+    def new_day(self):
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET schooled_at = :t"), {"t": self.gnow() - timedelta(days=1)})
+
+    def test_a_class_needs_a_ticket_and_the_right_order(self):
+        before = self.client.get("/api/state").json()["ratos"]
+        self.assertGreaterEqual(self.start().status_code, 400)
+        self.buy()
+        self.assertEqual(self.client.get("/api/state").json()["ratos"], before - pets.CFG["school_cost"])
+        self.assertGreaterEqual(self.start("stay").status_code, 400)
+        r = self.start()
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(r.json()["game"]["sequence"]), 3)
+        self.assertEqual(self.pet(self.pid)["school"]["have"], 0)
+
+    def test_passing_counts_even_with_one_mistake_and_gives_affection(self):
+        self.buy(2)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 40, affection_at = :n"), {"n": self.gnow()})
+        res = self.play(mistakes=1)
+        self.assertTrue(res["passed"])
+        sit = next(o for o in self.pet(self.pid)["school"]["orders"] if o["key"] == "sit")
+        self.assertEqual(sit["passes"], 1)
+        self.assertEqual(self.pet(self.pid)["affection"], 45)
+        self.assertGreaterEqual(self.start().status_code, 400)
+
+    def test_failing_gives_no_progress_but_never_punishes(self):
+        self.buy()
+        res = self.play(mistakes=2)
+        self.assertFalse(res["passed"])
+        sit = next(o for o in self.pet(self.pid)["school"]["orders"] if o["key"] == "sit")
+        self.assertEqual(sit["passes"], 0)
+        self.assertEqual(self.pet(self.pid)["state"], "ok")
+
+    def test_learning_an_order_and_the_diploma(self):
+        self.buy(3)
+        for _ in range(3):
+            self.play()
+            self.new_day()
+        sit = next(o for o in self.pet(self.pid)["school"]["orders"] if o["key"] == "sit")
+        self.assertTrue(sit["learned"])
+        self.assertFalse(self.pet(self.pid)["diploma"])
+        with self.engine.begin() as c:
+            for key in ("paw", "stay", "come"):
+                c.execute(text("INSERT INTO school_skills (pet_id, skill, passes, learned_at) VALUES (:p, :k, 3, :n)"), {"p": self.pid, "k": key, "n": self.gnow()})
+            c.execute(text("DELETE FROM school_skills WHERE skill = 'sit'"))
+            c.execute(text("INSERT INTO school_skills (pet_id, skill, passes) VALUES (:p, 'sit', 2)"), {"p": self.pid})
+        self.buy()
+        res = self.play()
+        self.assertTrue(res["learned"] and res["diploma"])
+        self.assertTrue(self.pet(self.pid)["diploma"])
+
+    def test_not_when_sad_or_on_holiday_and_too_fast_does_not_count(self):
+        self.buy(2)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 0, affection_at = :n"), {"n": self.gnow()})
+        self.assertGreaterEqual(self.start().status_code, 400)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 80, affection_at = :n"), {"n": self.gnow()})
+        import school
+
+        school.SHOW_SECONDS = 600
+        r = self.start()
+        self.assertEqual(r.status_code, 200)
+        res = self.finish(r.json()["game"]["sequence"]).json()["result"]
+        self.assertTrue(res["too_fast"] and not res["passed"])
+
+
 class PauseTest(Base):
     def test_a_second_care_waits_for_the_pause_to_end(self):
         pets.CFG["action_pause_seconds"] = 30
