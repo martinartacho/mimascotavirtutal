@@ -15,6 +15,7 @@ from app import create_app
 
 os.environ["MASCOTAS2_REQUIRE_VERIFY"] = "0"
 os.environ["MASCOTAS2_RESIDENTS"] = "0"
+os.environ["MASCOTAS2_REMINDERS"] = "0"
 TEST_URL = "mysql+pymysql://root@127.0.0.1:3306/mascotas2_testing"
 PW = secrets.token_urlsafe(16)
 
@@ -886,6 +887,127 @@ class TesterClockTest(Base):
         self.assertEqual(r.json()["clock_offset_h"], round(before + 24, 2))
         self.assertEqual(self.client.post("/api/test/advance", json={"hours": -5}).status_code, 422)
         self.assertEqual(self.client.post("/api/test/advance", json={"hours": 24 * 15}).status_code, 422)
+
+
+class HolidayTest(Base):
+    def go(self, pid: int, days: int):
+        return self.client.post(f"/api/pets/{pid}/holiday", json={"days": days})
+
+    def ratos(self) -> int:
+        return self.client.get("/api/state").json()["ratos"]
+
+    def test_holiday_costs_ratos_up_front_and_freezes_the_pet(self):
+        pid = self.adopt()["id"]
+        before = self.ratos()
+        self.assertEqual(self.go(pid, 7).status_code, 200)
+        self.assertEqual(self.ratos(), before - 7)
+        self.assertTrue(self.pet(pid)["holiday"]["on"])
+        self.advance(100)
+        p = self.pet(pid)
+        self.assertEqual(p["state"], "ok")
+        self.assertTrue(p["holiday"]["on"])
+        self.assertGreaterEqual(self.act(pid, "food").status_code, 400)
+
+    def test_back_from_holiday_the_needs_start_fresh(self):
+        pid = self.adopt()["id"]
+        self.go(pid, 3)
+        self.advance(24 * 3 + 2)
+        p = self.pet(pid)
+        self.assertFalse(p["holiday"]["on"])
+        self.assertEqual((p["state"], p["needs"]["food"]["colour"]), ("ok", "mid"))
+        self.assertEqual(self.act(pid, "food").status_code, 200)
+
+    def test_limits_money_and_state(self):
+        pid = self.adopt()["id"]
+        self.assertGreaterEqual(self.go(pid, 0).status_code, 400)
+        self.assertGreaterEqual(self.go(pid, pets.CFG["pause_max_days"] + 1).status_code, 400)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET ratos = 2"))
+        self.assertGreaterEqual(self.go(pid, 5).status_code, 400)
+        self.assertFalse(self.pet(pid)["holiday"]["on"])
+        self.advance(73)
+        self.assertGreaterEqual(self.go(pid, 1).status_code, 400)
+
+    def test_coming_back_early_and_the_waiting_period(self):
+        pid = self.adopt()["id"]
+        self.go(pid, 10)
+        self.assertEqual(self.client.post(f"/api/pets/{pid}/holiday/stop").status_code, 200)
+        self.assertFalse(self.pet(pid)["holiday"]["on"])
+        again = self.go(pid, 2)
+        self.assertGreaterEqual(again.status_code, 400)
+        self.assertIn("días", again.json()["detail"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET pause_ended_at = :t"), {"t": self.gnow() - timedelta(days=pets.CFG["pause_cooldown_days"] + 1)})
+        self.assertEqual(self.go(pid, 2).status_code, 200)
+
+    def test_an_outbreak_during_the_holiday_does_not_catch_the_pet(self):
+        pid = self.adopt()["id"]
+        self.go(pid, 5)
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES ('epidemic', :t)"), {"t": self.gnow() + timedelta(days=2)})
+        self.advance(24 * 6)
+        p = self.pet(pid)
+        self.assertEqual((p["state"], p["holiday"]["on"]), ("ok", False))
+
+    def test_a_pet_on_holiday_gets_no_clinic_services(self):
+        a = self.adopt()["id"]
+        self.go(a, 3)
+        self.assertEqual(self.pet(a)["holiday"]["on"], True)
+        self.assertEqual(self.client.post(f"/api/pets/{a}/clinic/chip").status_code >= 400, True)
+
+
+class ReminderTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.sent = []
+        self.pid = self.adopt()["id"]
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = :n, last_seen_at = NULL"), {"n": self.gnow()})
+
+    def scan(self) -> int:
+        import reminders
+        from sqlalchemy.orm import Session
+
+        with Session(self.engine) as s:
+            return reminders.scan(s, self.gnow(), datetime.now(timezone.utc).replace(tzinfo=None), lambda *a: self.sent.append(a), "https://x.test")
+
+    def test_one_email_when_two_days_pass_without_care(self):
+        self.assertEqual(self.scan(), 0)
+        self.advance(49)
+        self.assertEqual(self.scan(), 1)
+        self.assertEqual(self.scan(), 0)
+        to, subject, body = self.sent[0]
+        self.assertEqual(to, "ana@example.com")
+        self.assertIn("Misi", subject)
+        self.assertIn("https://x.test/", body)
+
+    def test_not_after_the_pet_is_ill_nor_when_opted_out_nor_on_holiday(self):
+        self.advance(80)
+        self.assertEqual(self.scan(), 0)
+        pid2 = self.adopt(name="Tom")["id"]
+        self.assertEqual(self.client.post("/api/account/reminders", json={"on": False}).json()["mail_reminders"], False)
+        self.advance(49)
+        self.assertEqual(self.scan(), 0)
+        self.client.post("/api/account/reminders", json={"on": True})
+        self.assertEqual(self.client.post(f"/api/pets/{pid2}/holiday", json={"days": 5}).status_code, 200)
+        self.assertEqual(self.scan(), 0)
+
+    def test_a_new_episode_sends_a_new_email(self):
+        self.advance(49)
+        self.assertEqual(self.scan(), 1)
+        self.advance(1)
+        for need in ("food", "water", "clean", "move"):
+            self.act(self.pid, need)
+        self.advance(49)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET last_seen_at = NULL"))
+        self.assertEqual(self.scan(), 1)
+
+    def test_not_when_the_player_was_just_here(self):
+        self.advance(49)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET last_seen_at = :n"), {"n": datetime.now(timezone.utc).replace(tzinfo=None)})
+        self.assertEqual(self.scan(), 0)
 
 
 class PauseTest(Base):

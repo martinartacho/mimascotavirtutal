@@ -152,6 +152,9 @@ def blocker(s: Session, a: db.Pet, b: db.Pet, now: datetime, t: float, must_be_o
         if residents.is_resident(s, p):
             return f"{p.name} es del Vecindario: solo hace amistades, no juega."
     for p in (a, b):
+        if pets.on_holiday(p):
+            return f"{p.name} está de vacaciones."
+    for p in (a, b):
         if p.chip_at is None:
             return f"{p.name} necesita el xip."
         if p.state != "ok":

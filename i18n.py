@@ -12,6 +12,15 @@ from typing import Any
 LANGS = ("es", "ca", "en")
 
 ENTRIES: list[tuple[str, str, str]] = [
+    ("{s} ya está de vacaciones.", "{1} ja és de vacances.", "{1} is already on holiday."),
+    ("{s} tiene que estar sana y en casa para irse de vacaciones.", "{1} ha d'estar sana i a casa per anar de vacances.", "{1} must be healthy and at home to go on holiday."),
+    ("{s} podrá volver a irse de vacaciones dentro de {n} días.", "{1} podrà tornar d'anar de vacances d'aquí a {2} dies.", "{1} can go on holiday again in {2} days."),
+    ("Elige entre 1 y {n} días.", "Tria entre 1 i {1} dies.", "Choose between 1 and {1} days."),
+    ("{s} no está de vacaciones.", "{1} no és de vacances.", "{1} is not on holiday."),
+    ("{s} está de vacaciones: vuelve a casa para atenderla.", "{1} és de vacances: torna a casa per atendre-la.", "{1} is on holiday: bring it home to look after it."),
+    ("{s} está de vacaciones.", "{1} és de vacances.", "{1} is on holiday."),
+    ("Se fue de vacaciones {n} días ({n} ratos).", "Se'n va anar de vacances {1} dies ({2} estones).", "Went on holiday for {1} days ({2} moments)."),
+    ("Volvió de vacaciones.", "Va tornar de vacances.", "Came back from holiday."),
     ("{s} es del Vecindario: solo hace amistades, no sale de casa.", "{1} és del Veïnat: només fa amistats, no surt de casa.", "{1} lives in the Neighbourhood: it only makes friends, it does not go out."),
     ("{s} es del Vecindario: solo hace amistades, no juega.", "{1} és del Veïnat: només fa amistats, no juga.", "{1} lives in the Neighbourhood: it only makes friends, it does not play."),
     ("{s} ya ha quedado con mucha gente y no puede hacer más amistades contigo.", "{1} ja ha quedat amb molta gent i no pot fer més amistats amb tu.", "{1} has already met a lot of people and cannot make more friends with you."),

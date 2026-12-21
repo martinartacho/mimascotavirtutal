@@ -68,6 +68,7 @@ def love(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> di
     if kind not in LOVE_KINDS:
         raise GameError("eso no existe", 404)
     tick(s, pet, now)
+    at_home(pet)
     if pet.state not in ("ok", "ill"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     busy = busy_state(s, pet, now)
@@ -90,6 +91,7 @@ def love(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> di
 def ball_start(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
     import shop
     tick(s, pet, now)
+    at_home(pet)
     if pet.state not in ("ok", "ill"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     if round(affection_now(s, pet, now)) >= 100:
@@ -192,6 +194,9 @@ SETTINGS = {
     "acc_decay_hat": ("Accesorios: puntos de cariño al día que frena el sombrero", 1, 0, 20),
     "action_pause_seconds": ("Pausa entre dos cuidados de una misma mascota (segundos, 0 = sin pausa)", 30, 0, 300),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
+    "pause_cost_day": ("Vacaciones: ratos por día y mascota (se pagan por adelantado)", 1, 0, 50),
+    "pause_max_days": ("Vacaciones: días máximos de una pausa", 14, 1, 60),
+    "pause_cooldown_days": ("Vacaciones: días de espera hasta poder pedir otra pausa", 30, 0, 365),
     "usage_notice_min": ("Aviso de descanso al jugador: minutos al día con el juego a la vista (0 = nunca)", 90, 0, 1440),
     "usage_alert_min": ("Señal para administración: minutos al día (0 = sin señal)", 120, 0, 1440),
     "usage_alert_days": ("Señal para administración: días seguidos por encima", 3, 1, 30),
@@ -299,8 +304,70 @@ def current_outbreak(s: Session, now: datetime) -> dict | None:
     return {"kind": o.kind, "name": OUTBREAK_NAME[o.kind]} if o else None
 
 
+def on_holiday(pet: db.Pet) -> bool:
+    return pet.pause_until is not None
+
+
+def holiday_blocker(pet: db.Pet, now: datetime) -> str:
+    if pet.pause_until is not None:
+        return f"{pet.name} ya está de vacaciones."
+    if pet.frozen or pet.state != "ok":
+        return f"{pet.name} tiene que estar sana y en casa para irse de vacaciones."
+    if pet.pause_ended_at:
+        wait = pet.pause_ended_at + timedelta(days=CFG["pause_cooldown_days"]) - now
+        if wait > timedelta(0):
+            return f"{pet.name} podrá volver a irse de vacaciones dentro de {wait.days + 1} días."
+    return ""
+
+
+def holiday_view(pet: db.Pet, now: datetime) -> dict:
+    left = (pet.pause_until - now) if pet.pause_until else None
+    reason = "" if pet.pause_until else holiday_blocker(pet, now)
+    return {"on": pet.pause_until is not None, "until": pet.pause_until.isoformat(sep=" ") if pet.pause_until else None,
+            "days_left": (left.days + (1 if left.seconds else 0)) if left else 0, "can": not pet.pause_until and not reason, "reason": reason,
+            "cost_day": CFG["pause_cost_day"], "max_days": CFG["pause_max_days"]}
+
+
+def start_holiday(s: Session, user: db.User, pet: db.Pet, days: int, now: datetime) -> None:
+    tick(s, pet, now)
+    reason = holiday_blocker(pet, now)
+    if reason:
+        raise GameError(reason)
+    if not 1 <= days <= CFG["pause_max_days"]:
+        raise GameError(f"Elige entre 1 y {CFG['pause_max_days']} días.", 422)
+    spend(user, days * CFG["pause_cost_day"], essential=False)
+    pet.affection, pet.affection_at = round(affection_now(s, pet, now)), now
+    pet.frozen, pet.pause_until = True, now + timedelta(days=days)
+    log(s, pet, now, "holiday", f"Se fue de vacaciones {days} días ({days * CFG['pause_cost_day']} ratos).")
+
+
+def end_holiday(s: Session, pet: db.Pet, now: datetime) -> None:
+    """Back from holiday, on the planned day or earlier; the clocks restart from the real end of the break."""
+    end = min(now, pet.pause_until)
+    pet.frozen, pet.pause_until, pet.pause_ended_at = False, None, end
+    pet.baseline_at = pet.ladder_reset_at = pet.affection_at = end
+    ensure_outbreaks(s, now)
+    pet.outbreak_seen = s.scalar(select(func.coalesce(func.max(db.Outbreak.id), 0)).where(db.Outbreak.starts_at <= end))
+    log(s, pet, end, "holiday_end", "Volvió de vacaciones.")
+
+
+def stop_holiday(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
+    if pet.pause_until is None:
+        raise GameError(f"{pet.name} no está de vacaciones.")
+    end_holiday(s, pet, now)
+
+
+def at_home(pet: db.Pet) -> None:
+    if pet.pause_until is not None:
+        raise GameError(f"{pet.name} está de vacaciones: vuelve a casa para atenderla.")
+
+
 def tick(s: Session, pet: db.Pet, now: datetime) -> None:
     """Consequences of neglect and of time spent in the clinic or the shelter, applied when the pet is looked at."""
+    if pet.pause_until is not None:
+        if now < pet.pause_until:
+            return
+        end_holiday(s, pet, now)
     if pet.frozen:
         return
     apply_outbreaks(s, pet, now)
@@ -375,6 +442,7 @@ def clinic_service(s: Session, user: db.User, pet: db.Pet, kind: str, now: datet
     if kind not in ("chip", "vaccine", "license"):
         raise GameError("servicio desconocido", 404)
     tick(s, pet, now)
+    at_home(pet)
     if pet.state not in ("ok", "ill"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     if kind == "chip":
@@ -437,7 +505,7 @@ def view(s: Session, pet: db.Pet, now: datetime) -> dict:
         "sex": pet.sex, "sex_name": SEX_NAME[pet.sex], "stage": stage_of(age), "adult_in_days": max(0, ADULT_DAYS - age),
         "affection": round(affection), "sad": sad, "toys": __import__("shop").qty(s, pet.user_id, "toy:ball"),
         "company": s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == pet.user_id, db.Pet.id != pet.id, db.Pet.state.in_(("ok", "ill")))) > 0,
-        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "worn": [__import__("shop").PRODUCTS[k]["icon"] for k in worn(pet)], "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at),
+        "friends": __import__("plaza").friends_count(s, pet.id), "busy": busy_state(s, pet, now), "clinic": clinic_view(s, pet.user_id, pet, now), "worn": [__import__("shop").PRODUCTS[k]["icon"] for k in worn(pet)], "vaccinated": vaccinated(pet, now), "licensed": bool(pet.licensed_at), "chipped": bool(pet.chip_at), "holiday": holiday_view(pet, now),
     }
 
 
@@ -449,6 +517,7 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
     if need not in NEEDS:
         raise GameError("necesidad desconocida", 404)
     tick(s, pet, now)
+    at_home(pet)
     if pet.state in ("clinic", "shelter", "lost"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     busy = busy_state(s, pet, now)
@@ -548,6 +617,7 @@ def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> st
     """Give the pet something from the pantry that is not meant for it: it falls ill."""
     import shop
     tick(s, pet, now)
+    at_home(pet)
     if pet.state in ("clinic", "shelter", "lost"):
         raise GameError(f"{pet.name} no está con nosotros ahora mismo.")
     if item.startswith("acc:"):

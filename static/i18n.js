@@ -112,6 +112,15 @@
     ['💰 Has cobrado {n} ratos.', '💰 Has cobrat {1} estones.', '💰 You collected {1} moments.'],
     ['¿Comprar ahora una ración de emergencia?', 'Comprar ara una ració d\'emergència?', 'Buy an emergency portion now?'],
     ['🤒 Te has pasado: {s} se ha puesto malo ({s}).', '🤒 T\'has passat: {1} s\'ha posat malalt ({2}).', '🤒 You overdid it: {1} got ill ({2}).'], ['🏥 Te has pasado otra vez: {s} ha acabado en la clínica.', '🏥 T\'has passat una altra vegada: {1} ha acabat a la clínica.', '🏥 You overdid it again: {1} ended up at the clinic.'],
+    ['📧 Avisos por correo: sí', '📧 Avisos per correu: sí', '📧 Email alerts: yes'], ['📧 Avisos por correo: no', '📧 Avisos per correu: no', '📧 Email alerts: no'],
+    // ---- Vacaciones ----
+    ['=Vacaciones', 'Vacances', 'Holidays'], ['=🏖️ Vacaciones de {s}', '🏖️ Vacances de {1}', '🏖️ {1}\'s holiday'], ['=Irse de vacaciones', 'Anar de vacances', 'Go on holiday'], ['=Volver ya', 'Tornar ja', 'Come back now'], ['=Buen viaje.', 'Bon viatge.', 'Have a good trip.'], ['=De vuelta en casa.', 'De tornada a casa.', 'Back home.'],
+    ['Durante las vacaciones tu mascota no se deteriora, pero tampoco gana cariño ni ratos, y no sale de casa. Su edad y su vacuna siguen contando. Se paga por adelantado y no se devuelve.', 'Durant les vacances la teva mascota no es deteriora, però tampoc guanya afecte ni estones, i no surt de casa. La seva edat i la seva vacuna continuen comptant. Es paga per avançat i no es retorna.', 'During the holiday your pet does not deteriorate, but it does not gain affection or moments either, and it stays at home. Its age and vaccine keep counting. It is paid in advance and not refunded.'],
+    ['Cuesta {n} ratos por día.', 'Costa {1} estones per dia.', 'It costs {1} moments per day.'], ['Cuesta {n} rato por día.', 'Costa {1} estona per dia.', 'It costs {1} moment per day.'], ['Máximo de días: {n}.', 'Màxim de dies: {1}.', 'Maximum days: {1}.'],
+    ['=Días', 'Dies', 'Days'],
+    ['🏖️ De vacaciones: vuelve en {n} días. Mientras tanto no necesita nada.', '🏖️ De vacances: torna d\'aquí a {1} dies. Mentrestant no necessita res.', '🏖️ On holiday: back in {1} days. It needs nothing meanwhile.'],
+    ['🏖️ De vacaciones: vuelve en {n} día. Mientras tanto no necesita nada.', '🏖️ De vacances: torna d\'aquí a {1} dia. Mentrestant no necessita res.', '🏖️ On holiday: back in {1} day. It needs nothing meanwhile.'],
+    ['Está de vacaciones: vuelve en {n} días.', 'És de vacances: torna d\'aquí a {1} dies.', 'On holiday: back in {1} days.'], ['Está de vacaciones: vuelve en {n} día.', 'És de vacances: torna d\'aquí a {1} dia.', 'On holiday: back in {1} day.'],
     // ---- Clínica y accesorios ----
     ['=🏥 Clínica de {s}', '🏥 Clínica de {1}', '🏥 {1}\'s clinic'], ['Lo que pagas en el 🛒 Súper (💊 Farmacia) llega aquí y se aplica desde aquí.', 'El que pagues al 🛒 Súper (💊 Farmàcia) arriba aquí i s\'aplica des d\'aquí.', 'What you pay for at the 🛒 Supermarket (💊 Pharmacy) arrives here and is applied from here.'],
     ['=🔖 Xip', '🔖 Xip', '🔖 Chip'], ['=💉 Vacuna', '💉 Vacuna', '💉 Vaccine'], ['=📄 Licencia', '📄 Llicència', '📄 Licence'],

@@ -25,6 +25,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    mail_reminders: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
 
 
 class AuthToken(Base):
@@ -59,6 +60,9 @@ class Pet(Base):
     outbreak_seen: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     accessories: Mapped[str | None] = mapped_column(String(40), nullable=True)
     frozen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    pause_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    pause_ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Invitation(Base):
@@ -229,6 +233,12 @@ def make_engine(url: str):
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'frozen'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN frozen TINYINT(1) NOT NULL DEFAULT 0"))
             conn.execute(text("UPDATE pets SET frozen = 1 WHERE user_id IN (SELECT id FROM users WHERE email = 'protectora@system.invalid')"))
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'pause_until'")).first():
+            conn.execute(text("ALTER TABLE pets ADD COLUMN pause_until DATETIME NULL, ADD COLUMN pause_ended_at DATETIME NULL"))
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'reminded_at'")).first():
+            conn.execute(text("ALTER TABLE pets ADD COLUMN reminded_at DATETIME NULL"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'mail_reminders'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN mail_reminders TINYINT(1) NOT NULL DEFAULT 1"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection INT NOT NULL DEFAULT 60"))
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))

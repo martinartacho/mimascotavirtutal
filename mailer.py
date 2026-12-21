@@ -44,9 +44,14 @@ TEXT = {
         "ca": ("Confirma que vols esborrar el teu compte de Mascotes", "Hola,\n\nHas demanat esborrar el teu compte. Per continuar obre aquest enllaç (val 1 hora) i prem el botó vermell:\n\n{link}\n\nLes teves mascotes passaran a la protectora, on altres jugadors podran adoptar-les. Si no ho has demanat tu, ignora aquest correu: no s'esborrarà res.\n"),
         "en": ("Confirm that you want to delete your Pets account", "Hello,\n\nYou asked to delete your account. To continue open this link (valid for 1 hour) and press the red button:\n\n{link}\n\nYour pets will go to the shelter, where other players can adopt them. If you did not ask for this, ignore this email: nothing will be deleted.\n"),
     },
+    "late": {
+        "es": ("{name} necesita atención en Mascotas", "Hola,\n\nHace más de dos días que nadie atiende a {name} y, si sigue así, enfermará. Entra y échale un vistazo:\n\n{link}\n\nSi vas a estar fuera unos días, puedes mandarla de vacaciones desde 🏘️ Lugares → 🏖️ Vacaciones.\nSi no quieres recibir estos avisos, desactívalos en el menú ☰ → «Avisos por correo».\n"),
+        "ca": ("{name} necessita atenció a Mascotes", "Hola,\n\nFa més de dos dies que ningú no atén {name} i, si continua així, emmalaltirà. Entra i dóna-li un cop d'ull:\n\n{link}\n\nSi has de ser fora uns dies, pots enviar-la de vacances des de 🏘️ Llocs → 🏖️ Vacances.\nSi no vols rebre aquests avisos, desactiva'ls al menú ☰ → «Avisos per correu».\n"),
+        "en": ("{name} needs attention on Pets", "Hello,\n\nNobody has looked after {name} for more than two days and, if it goes on, it will fall ill. Come and have a look:\n\n{link}\n\nIf you are going away for a few days, you can send it on holiday from 🏘️ Places → 🏖️ Holidays.\nIf you do not want these emails, turn them off in the ☰ menu → “Email alerts”.\n"),
+    },
 }
 
 
-def compose(kind: str, lang: str | None, link: str) -> tuple[str, str]:
+def compose(kind: str, lang: str | None, link: str, **extra: str) -> tuple[str, str]:
     subject, body = TEXT[kind][lang if lang in ("es", "ca", "en") else "es"]
-    return subject, body.format(link=link)
+    return subject.format(**extra), body.format(link=link, **extra)
