@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import text, Boolean, DateTime, Float, ForeignKey, Index, Integer, String, create_engine
+from sqlalchemy import text, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -58,6 +58,7 @@ class Pet(Base):
     affection_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     outbreak_seen: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     accessories: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    frozen: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class Invitation(Base):
@@ -160,6 +161,33 @@ class Event(Base):
     __table_args__ = (Index("events_pet_at", "pet_id", "at"),)
 
 
+class UsageDay(Base):
+    __tablename__ = "usage_day"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    day: Mapped[date] = mapped_column(Date)
+    visible_s: Mapped[int] = mapped_column(Integer, default=0)
+    sessions: Mapped[int] = mapped_column(Integer, default=1)
+    first_at: Mapped[datetime] = mapped_column(DateTime)
+    last_at: Mapped[datetime] = mapped_column(DateTime)
+    longest_s: Mapped[int] = mapped_column(Integer, default=0)
+    cur_visible_s: Mapped[int] = mapped_column(Integer, default=0)
+    warned: Mapped[bool] = mapped_column(Boolean, default=False)
+    __table_args__ = (UniqueConstraint("user_id", "day", name="usage_user_day"),)
+
+
+class ActivityLog(Base):
+    __tablename__ = "activity_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    at: Mapped[datetime] = mapped_column(DateTime)
+    kind: Mapped[str] = mapped_column(String(60))
+    tag: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    is_action: Mapped[bool] = mapped_column(Boolean, default=True)
+    ratos_in: Mapped[int] = mapped_column(Integer, default=0)
+    ratos_out: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Pantry(Base):
     __tablename__ = "pantry"
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -198,6 +226,9 @@ def make_engine(url: str):
             conn.execute(text("UPDATE users SET email_verified_at = created_at"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'is_system'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN is_system TINYINT(1) NOT NULL DEFAULT 0"))
+        if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'frozen'")).first():
+            conn.execute(text("ALTER TABLE pets ADD COLUMN frozen TINYINT(1) NOT NULL DEFAULT 0"))
+            conn.execute(text("UPDATE pets SET frozen = 1 WHERE user_id IN (SELECT id FROM users WHERE email = 'protectora@system.invalid')"))
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection INT NOT NULL DEFAULT 60"))
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))

@@ -12,6 +12,9 @@ from typing import Any
 LANGS = ("es", "ca", "en")
 
 ENTRIES: list[tuple[str, str, str]] = [
+    ("{s} es del Vecindario: solo hace amistades, no sale de casa.", "{1} és del Veïnat: només fa amistats, no surt de casa.", "{1} lives in the Neighbourhood: it only makes friends, it does not go out."),
+    ("{s} es del Vecindario: solo hace amistades, no juega.", "{1} és del Veïnat: només fa amistats, no juga.", "{1} lives in the Neighbourhood: it only makes friends, it does not play."),
+    ("{s} ya ha quedado con mucha gente y no puede hacer más amistades contigo.", "{1} ja ha quedat amb molta gent i no pot fer més amistats amb tu.", "{1} has already met a lot of people and cannot make more friends with you."),
     ("lo que has escrito no coincide", "el que has escrit no coincideix", "what you typed does not match"),
     ("esa mascota ya no está en la protectora", "aquesta mascota ja no és a la protectora", "that pet is no longer at the shelter"), ("elige un nombre de 1 a 20 letras", "tria un nom d'1 a 20 lletres", "choose a name of 1 to 20 letters"), ("Llegó a la protectora: su cuidador se fue del juego.", "Va arribar a la protectora: el seu cuidador va marxar del joc.", "Arrived at the shelter: its keeper left the game."), ("Adoptada de la protectora.", "Adoptada de la protectora.", "Adopted from the shelter."),
     ("la cuenta de administración no se puede borrar", "el compte d'administració no es pot esborrar", "the administration account cannot be deleted"), ("contraseña incorrecta", "contrasenya incorrecta", "wrong password"),
@@ -130,7 +133,7 @@ ENTRIES: list[tuple[str, str, str]] = [
 ]
 
 _IDX = {"ca": 1, "en": 2}
-_SKIP_KEYS = {"name", "alias", "email", "owner", "label", "key", "item"}
+_SKIP_KEYS = {"name", "alias", "email", "owner", "label", "key", "item", "stage"}
 _compiled: dict[str, tuple[dict[str, str], list]] = {}
 
 

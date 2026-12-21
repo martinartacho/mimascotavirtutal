@@ -14,6 +14,7 @@ import pets
 from app import create_app
 
 os.environ["MASCOTAS2_REQUIRE_VERIFY"] = "0"
+os.environ["MASCOTAS2_RESIDENTS"] = "0"
 TEST_URL = "mysql+pymysql://root@127.0.0.1:3306/mascotas2_testing"
 PW = secrets.token_urlsafe(16)
 
@@ -25,7 +26,7 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         with self.engine.begin() as c:
-            for table in ("events", "acts", "pantry", "outbreaks", "invitations", "meetings", "notifications", "push_subs", "pets", "users", "kv"):
+            for table in ("usage_day", "activity_log", "events", "acts", "pantry", "outbreaks", "invitations", "meetings", "notifications", "push_subs", "pets", "users", "kv"):
                 c.execute(text(f"DELETE FROM {table}"))
             c.execute(text("INSERT INTO outbreaks (kind, starts_at) VALUES ('virus', '2099-01-01 00:00:00')"))
         noon = datetime.now(pets.GAME_TZ).replace(hour=12, minute=0, second=0, microsecond=0)
@@ -1344,3 +1345,172 @@ class VersionTest(Base):
         self.assertIn(f"const BUILD = '{build}'", r.text)
         self.assertEqual(self.client.get("/api/state").json()["version"], build)
         self.assertEqual(self.client.get("/static/i18n.js").headers["cache-control"], "no-cache")
+
+
+class ResidentsTest(PlazaBase):
+    def setUp(self):
+        super().setUp()
+        self.client = TestClient(create_app(self.engine, secret="x" * 32, seed_residents=True))
+        self.client.post("/api/login", json={"email": "ana@example.com", "password": PW, "alias": ""})
+
+    def residents_in(self, plaza):
+        return [e for e in plaza if e["owner"] == "Vecindario"]
+
+    def test_created_once_and_visible_in_plaza_with_varied_moods(self):
+        create_app(self.engine, secret="z" * 32, seed_residents=True)
+        with self.engine.connect() as conn:
+            self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM pets p JOIN users u ON u.id = p.user_id WHERE u.alias = 'Vecindario'")).scalar(), 12)
+        mine = self.chipped_pet(self.client, "Misi")
+        seen = self.residents_in(self.client.get(f"/api/pets/{mine}/plaza").json()["plaza"])
+        self.assertEqual(len(seen), 12)
+        self.assertEqual({e["mood"] for e in seen}, {"😊", "🥺", "🤒"})
+
+    def test_friendship_is_instant_limited_and_they_never_change(self):
+        mine = self.chipped_pet(self.client, "Misi")
+        plaza = self.client.get(f"/api/pets/{mine}/plaza").json()["plaza"]
+        resident = next(e for e in plaza if e["name"] == "Misi" and e["owner"] == "Vecindario")
+        r = self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": resident["id"]})
+        self.assertEqual((r.status_code, r.json()["result"]), (200, "accepted"))
+        friend = self.client.get(f"/api/pets/{mine}/plaza").json()["friends"][0]
+        self.assertEqual(friend["name"], "Misi")
+        self.assertIn("Vecindario", friend["meet"]["virtual"])
+        self.assertIn("Vecindario", friend["meet"]["online"])
+        self.advance(24 * 30)
+        after = self.client.get(f"/api/pets/{mine}/plaza").json()
+        self.assertEqual({e["mood"] for e in self.residents_in(after["plaza"] + after["friends"])}, {"😊", "🥺", "🤒"})
+
+    def test_two_friendships_per_player_then_busy(self):
+        mine = self.chipped_pet(self.client, "Misi")
+        resident = next(e for e in self.client.get(f"/api/pets/{mine}/plaza").json()["plaza"] if e["name"] == "Tom")
+        with self.engine.begin() as conn:
+            uid = conn.execute(text("SELECT id FROM users WHERE email = 'ana@example.com'")).scalar()
+            for n in ("X1", "X2"):
+                conn.execute(text("INSERT INTO pets (user_id, name, species, sex, born_at, state, state_since, ladder_reset_at, baseline_at, outbreak_seen) VALUES (:u, :n, 'cat', 'f', NOW(), 'ok', NOW(), NOW(), NOW(), 0)"), {"u": uid, "n": n})
+                pid = conn.execute(text("SELECT id FROM pets WHERE name = :n"), {"n": n}).scalar()
+                conn.execute(text("INSERT INTO invitations (from_pet_id, to_pet_id, status, created_at) VALUES (:a, :b, 'accepted', NOW())"), {"a": pid, "b": resident["id"]})
+        r = self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": resident["id"]})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("mucha gente", r.json()["detail"])
+
+    def test_resident_cannot_play_pong(self):
+        mine = self.chipped_pet(self.client, "Misi")
+        resident = next(e for e in self.client.get(f"/api/pets/{mine}/plaza").json()["plaza"] if e["name"] == "Fido")
+        self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": resident["id"]})
+        r = self.client.post(f"/api/pets/{mine}/pong", json={"to": resident["id"]})
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("Vecindario", r.json()["detail"])
+
+    def test_stage_codes_are_not_translated_for_catalan_and_english_players(self):
+        mine = self.chipped_pet(self.client, "Misi")
+        for lang in ("ca", "en"):
+            h = {"x-lang": lang}
+            entries = self.client.get(f"/api/pets/{mine}/plaza", headers=h).json()["plaza"]
+            self.assertEqual({e["stage"] for e in entries}, {"adulto"})
+            self.assertEqual(self.client.get("/api/state", headers=h).json()["pets"][0]["stage"], "adulto")
+
+
+class ActivityTest(Base):
+    def rows(self, where="1=1"):
+        with self.engine.connect() as conn:
+            return conn.execute(text(f"SELECT a.kind, a.tag, a.is_action, a.ratos_in, a.ratos_out, u.alias FROM activity_log a LEFT JOIN users u ON u.id = a.user_id WHERE {where} ORDER BY a.id")).all()
+
+    def test_actions_and_ratos_are_recorded_but_logins_and_reads_are_not(self):
+        pid = self.adopt()["id"]
+        self.client.get("/api/state")
+        self.client.post("/api/logout")
+        self.client.post("/api/login", json={"email": "ana@example.com", "password": PW, "alias": ""})
+        rows = self.rows()
+        self.assertEqual([r[0] for r in rows], ["pets"])
+        self.assertEqual((rows[0][2], rows[0][3], rows[0][4]), (1, pets.CFG["pay_weekly"], 0))
+        self.client.post("/api/shop/checkout", json={"items": {"chip": 1}})
+        spend = self.rows("a.kind = 'shop/checkout'")
+        self.assertEqual((len(spend), spend[0][3], spend[0][4]), (1, 0, pets.CFG["price_chip"]))
+        self.assertEqual(self.client.post("/api/pets/9999/act/food").status_code, 404)
+        self.assertEqual(len(self.rows("a.kind LIKE 'pets/%/act/%'")), 0)
+
+    def test_excess_is_tagged(self):
+        pid = self.adopt()["id"]
+        self.stock_up()
+        for _ in range(8):
+            if self.client.post(f"/api/pets/{pid}/act/food").json().get("excess"):
+                break
+        tagged = self.rows("a.tag = 'excess'")
+        self.assertEqual(len(tagged), 1)
+        self.assertGreater(len(self.rows("a.kind LIKE 'pets/%/act/%' AND a.tag IS NULL")), 0)
+
+    def test_admin_report_is_admin_only_and_keeps_deleted_accounts_anonymous(self):
+        self.assertEqual(self.client.get("/api/admin/activity").status_code, 403)
+        self.adopt()
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE users SET is_admin = 1 WHERE email = 'ana@example.com'"))
+        data = self.client.get("/api/admin/activity").json()
+        self.assertEqual(data["users"][0]["alias"], "ana")
+        self.assertEqual((data["users"][0]["actions"], data["users"][0]["active_days"]), (1, 1))
+        self.assertEqual(data["totals"]["ratos_in"], pets.CFG["pay_weekly"])
+        with self.engine.begin() as conn:
+            conn.execute(text("DELETE FROM users WHERE email = 'ana@example.com'"))
+        self.assertEqual(len(self.rows("a.user_id IS NULL")), 1)
+
+
+class ActivityMeetingTest(MeetingTest):
+    def test_ratos_received_by_the_other_player_are_logged_without_counting_as_action(self):
+        b, mine, theirs = self.friends()
+        b.get("/api/state")
+        self.client.get("/api/state")
+        self.client.post(f"/api/pets/{mine}/meet/online", json={"to": theirs})
+        meeting = b.get("/api/state").json()["meet_invites"][0]["id"]
+        self.assertEqual(b.post(f"/api/meetings/{meeting}/accept").status_code, 200)
+        with self.engine.connect() as conn:
+            rows = conn.execute(text("SELECT u.alias, a.is_action, a.tag, a.ratos_in FROM activity_log a JOIN users u ON u.id = a.user_id WHERE a.kind LIKE 'meetings/%' ORDER BY a.id")).all()
+        self.assertEqual([(r[0], r[1], r[2], r[3]) for r in rows], [("bea", 1, None, 10), ("ana", 0, "received", 10)])
+
+
+class UsageTest(Base):
+    def row(self):
+        with self.engine.connect() as conn:
+            return conn.execute(text("SELECT visible_s, sessions, longest_s, warned FROM usage_day u JOIN users x ON x.id = u.user_id WHERE x.email = 'ana@example.com'")).one()
+
+    def back(self, seconds):
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE usage_day SET last_at = last_at - INTERVAL :s SECOND"), {"s": seconds})
+
+    def test_time_in_view_and_connections_are_counted_from_the_gaps(self):
+        self.client.get("/api/state")
+        self.assertEqual(tuple(self.row())[:2], (0, 1))
+        self.back(15)
+        self.client.get("/api/state")
+        self.assertEqual(tuple(self.row())[:2], (15, 1))
+        self.back(100)
+        self.client.get("/api/state")
+        self.assertEqual(tuple(self.row())[:2], (45, 1))
+        self.back(40 * 60)
+        self.client.get("/api/state")
+        visible, sessions, longest, _ = self.row()
+        self.assertEqual((visible, sessions, longest), (45, 2, 45))
+        self.client.get("/api/state")
+        self.assertEqual(self.row()[0], 45)
+
+    def test_soft_notice_appears_once_and_can_be_dismissed(self):
+        pets.CFG["usage_notice_min"] = 1
+        self.assertFalse(self.client.get("/api/state").json()["usage_notice"])
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE usage_day SET visible_s = 60"))
+        self.assertTrue(self.client.get("/api/state").json()["usage_notice"])
+        self.assertEqual(self.client.post("/api/usage/ack").status_code, 200)
+        self.assertFalse(self.client.get("/api/state").json()["usage_notice"])
+        pets.CFG["usage_notice_min"] = 0
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE usage_day SET warned = 0, visible_s = 99999"))
+        self.assertFalse(self.client.get("/api/state").json()["usage_notice"])
+
+    def test_admin_table_flags_days_in_a_row_over_the_limit(self):
+        self.assertEqual(self.client.get("/api/admin/usage").status_code, 403)
+        pets.CFG.update({"usage_alert_min": 1, "usage_alert_days": 2})
+        with self.engine.begin() as conn:
+            conn.execute(text("UPDATE users SET is_admin = 1"))
+            uid = conn.execute(text("SELECT id FROM users")).scalar()
+            conn.execute(text("UPDATE usage_day SET visible_s = 120"))
+            conn.execute(text("INSERT INTO usage_day (user_id, day, visible_s, sessions, first_at, last_at, longest_s, cur_visible_s, warned) VALUES (:u, CURDATE() - INTERVAL 1 DAY, 300, 2, NOW(), NOW(), 200, 0, 0)"), {"u": uid})
+        row = self.client.get("/api/admin/usage").json()["users"][0]
+        self.assertEqual((row["alias"], row["today_min"], row["streak"], row["flag"]), ("ana", 2, 2, True))
+        self.assertGreater(row["avg7_min"], 0)

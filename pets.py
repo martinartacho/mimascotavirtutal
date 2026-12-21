@@ -46,6 +46,8 @@ def acc_slows(key: str) -> int:
 
 
 def affection_now(s: Session, pet: db.Pet, now: datetime) -> float:
+    if pet.frozen:
+        return float(pet.affection)
     if pet.affection_at is None:
         pet.affection_at = now
         return float(pet.affection)
@@ -190,6 +192,9 @@ SETTINGS = {
     "acc_decay_hat": ("Accesorios: puntos de cariño al día que frena el sombrero", 1, 0, 20),
     "action_pause_seconds": ("Pausa entre dos cuidados de una misma mascota (segundos, 0 = sin pausa)", 30, 0, 300),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
+    "usage_notice_min": ("Aviso de descanso al jugador: minutos al día con el juego a la vista (0 = nunca)", 90, 0, 1440),
+    "usage_alert_min": ("Señal para administración: minutos al día (0 = sin señal)", 120, 0, 1440),
+    "usage_alert_days": ("Señal para administración: días seguidos por encima", 3, 1, 30),
 }
 CFG = {k: v[1] for k, v in SETTINGS.items()}
 PAY_PERIOD = timedelta(days=7)
@@ -296,6 +301,8 @@ def current_outbreak(s: Session, now: datetime) -> dict | None:
 
 def tick(s: Session, pet: db.Pet, now: datetime) -> None:
     """Consequences of neglect and of time spent in the clinic or the shelter, applied when the pet is looked at."""
+    if pet.frozen:
+        return
     apply_outbreaks(s, pet, now)
     if pet.state == "ill" and pet.illness in ("virus", "epidemic") and now >= pet.state_since + OUTBREAK_ILL_TO_CLINIC:
         pet.state, pet.state_since = "clinic", pet.state_since + OUTBREAK_ILL_TO_CLINIC

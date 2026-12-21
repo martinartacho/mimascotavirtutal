@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import hmac
 import json
 import os
@@ -21,13 +22,16 @@ import db
 import i18n
 import mailer as mailer_mod
 import pets
+import activity
 import notify
 import plaza
 import pong
 import rules
 import wardrobe
 import push
+import residents
 import shop
+import usage
 from version import VERSION
 
 STATIC = Path(__file__).parent / "static"
@@ -135,7 +139,7 @@ class Advance(BaseModel):
     hours: float
 
 
-def create_app(engine=None, secret: str | None = None, mailer=None, require_verify: bool | None = None) -> FastAPI:
+def create_app(engine=None, secret: str | None = None, mailer=None, require_verify: bool | None = None, seed_residents: bool | None = None) -> FastAPI:
     mailer = mailer or mailer_mod.smtp_mailer
     if require_verify is None:
         require_verify = os.environ.get("MASCOTAS2_REQUIRE_VERIFY", "1") == "1"
@@ -147,7 +151,23 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     with Session_() as boot:
         pets.backfill_diary(boot)
         pets.load_settings(boot)
+        if seed_residents if seed_residents is not None else os.environ.get("MASCOTAS2_RESIDENTS", "1") == "1":
+            residents.setup(boot, hash_password(secrets.token_urlsafe(32)), datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0))
     app.add_middleware(SessionMiddleware, secret_key=secret or os.environ.get("MASCOTAS2_SECRET") or secrets.token_hex(24), max_age=60 * 60 * 24 * 30)
+
+    @app.middleware("http")
+    async def track_activity(request: Request, call_next):
+        state = activity.begin()
+        response = await call_next(request)
+        route = request.scope.get("route")
+        if response.status_code < 400 and route is not None and activity.counts_as_action(request.method, route.path) and state["uid"] is not None:
+            try:
+                with Session_() as log_session:
+                    log_session.add_all(activity.rows_for(state, route.path, datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)))
+                    log_session.commit()
+            except Exception:
+                logging.getLogger("mascotas2.activity").exception("activity could not be recorded")
+        return response
 
     @app.middleware("http")
     async def translate_json(request: Request, call_next):
@@ -180,6 +200,9 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
             raise HTTPException(401, "entra con tu cuenta")
         if need_verified and require_verify and user.email_verified_at is None:
             raise HTTPException(403, "verifica tu correo para jugar")
+        activity.who(user.id)
+        if not user.is_system:
+            usage.touch(s, user.id, real_now())
         lang = request.headers.get("x-lang")
         if lang in i18n.LANGS and user.lang != lang:
             user.lang = lang
@@ -224,7 +247,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now())}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -344,9 +367,9 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         return {"ok": True}
 
     def shelter_user(s: Session, now: datetime) -> db.User:
-        user = s.scalar(select(db.User).where(db.User.is_system.is_(True)))
+        user = s.scalar(select(db.User).where(db.User.email == residents.SHELTER_EMAIL))
         if user is None:
-            user = db.User(email="protectora@system.invalid", password_hash=hash_password(secrets.token_urlsafe(32)), alias="Protectora", ratos=0, is_system=True, created_at=now, email_verified_at=now)
+            user = db.User(email=residents.SHELTER_EMAIL, password_hash=hash_password(secrets.token_urlsafe(32)), alias="Protectora", ratos=0, is_system=True, created_at=now, email_verified_at=now)
             s.add(user)
             s.flush()
         return user
@@ -358,7 +381,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         s.query(db.Event).filter(db.Event.pet_id == pet.id).delete(synchronize_session=False)
         pet.user_id = shelter.id
         pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at = "ok", None, now, now, now
-        pet.affection, pet.affection_at, pet.accessories, pet.licensed_at, pet.outbreak_seen = 100, now, None, None, 0
+        pet.affection, pet.affection_at, pet.accessories, pet.licensed_at, pet.outbreak_seen, pet.frozen = 100, now, None, None, 0, True
         pets.log(s, pet, now, "shelter_in", "Llegó a la protectora: su cuidador se fue del juego.")
 
     def remove_account(s: Session, user: db.User) -> None:
@@ -396,11 +419,52 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         request.session.clear()
         return {"ok": True}
 
+    @app.post("/api/usage/ack")
+    def usage_ack(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        usage.ack(s, user.id, real_now())
+        s.commit()
+        return {"ok": True}
+
+    @app.get("/api/admin/usage")
+    def admin_usage(request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        return {"users": usage.report(s, real_now()), "alert_min": pets.CFG["usage_alert_min"], "alert_days": pets.CFG["usage_alert_days"]}
+
+    @app.get("/api/admin/activity")
+    def admin_activity(request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        aliases = {u.id: u.alias for u in s.scalars(select(db.User)).all()}
+        users: dict = {}
+        daily: dict = {}
+        kinds: dict = {}
+        for r in s.scalars(select(db.ActivityLog).order_by(db.ActivityLog.at)).all():
+            day = r.at.replace(tzinfo=timezone.utc).astimezone(pets.GAME_TZ).date()
+            u = users.setdefault(r.user_id, {"alias": aliases.get(r.user_id, "(cuentas borradas)"), "days": set(), "actions": 0, "excess": 0, "ratos_in": 0, "ratos_out": 0, "last": None})
+            u["ratos_in"] += r.ratos_in
+            u["ratos_out"] += r.ratos_out
+            d = daily.setdefault(day, {"day": day.isoformat(), "actions": 0, "ratos_in": 0, "ratos_out": 0, "users": set()})
+            d["ratos_in"] += r.ratos_in
+            d["ratos_out"] += r.ratos_out
+            if r.is_action:
+                u["actions"] += 1
+                u["days"].add(day)
+                u["last"] = r.at.isoformat(sep=" ")
+                u["excess"] += r.tag == "excess"
+                d["actions"] += 1
+                d["users"].add(r.user_id)
+                kinds[r.kind] = kinds.get(r.kind, 0) + 1
+        per_user = [{**{k: v for k, v in u.items() if k != "days"}, "active_days": len(u["days"])} for u in users.values()]
+        per_user.sort(key=lambda u: -u["actions"])
+        per_day = [{**{k: v for k, v in d.items() if k != "users"}, "players": len(d["users"])} for d in sorted(daily.values(), key=lambda d: d["day"], reverse=True)[:30]]
+        return {"users": per_user, "days": per_day, "kinds": sorted(kinds.items(), key=lambda kv: -kv[1]),
+                "totals": {"actions": sum(u["actions"] for u in per_user), "ratos_in": sum(u["ratos_in"] for u in per_user), "ratos_out": sum(u["ratos_out"] for u in per_user)}}
+
     @app.get("/api/shelter")
     def shelter_list(request: Request, s: Session = Depends(session)):
         me(request, s)
         now = now_(s)
-        shelter = s.scalar(select(db.User).where(db.User.is_system.is_(True)))
+        shelter = s.scalar(select(db.User).where(db.User.email == residents.SHELTER_EMAIL))
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == shelter.id).order_by(db.Pet.id)).all() if shelter else []
         return {"pets": [{"id": p.id, "name": p.name, "species": p.species, "sex": p.sex, "stage": pets.stage_of((now - p.born_at).days), "age_days": (now - p.born_at).days, "chip": bool(p.chip_at)} for p in rows]}
 
@@ -408,7 +472,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def shelter_adopt(pet_id: int, body: AdoptFromShelter, request: Request, s: Session = Depends(session)):
         user = me(request, s)
         pet = s.get(db.Pet, pet_id)
-        shelter = s.scalar(select(db.User).where(db.User.is_system.is_(True)))
+        shelter = s.scalar(select(db.User).where(db.User.email == residents.SHELTER_EMAIL))
         if pet is None or shelter is None or pet.user_id != shelter.id:
             raise HTTPException(404, "esa mascota ya no está en la protectora")
         name = body.name.strip() or pet.name
@@ -420,7 +484,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         now = now_(s)
         first = not s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == user.id))
         pet.user_id, pet.name = user.id, name
-        pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at = "ok", None, now, now, now
+        pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at, pet.frozen = "ok", None, now, now, now, False
         pets.log(s, pet, now, "adopted", "Adoptada de la protectora.")
         welcome = 0
         if first:
@@ -709,6 +773,8 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def do_act(pet_id: int, need: str, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
         result = guarded(lambda: pets.act(s, user, pet, need, now_(s)))
+        if result.get("excess"):
+            activity.tag("excess")
         s.commit()
         return {**result, **state(s, user)}
 
