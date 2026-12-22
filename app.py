@@ -31,6 +31,7 @@ import rules
 import wardrobe
 import push
 import ratelimit
+import seo
 import reminders
 import guide
 import referrals
@@ -1050,14 +1051,24 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.get("/normas")
     def rules_page(request: Request):
         lang = request.query_params.get("lang") or request.headers.get("accept-language", "es")[:2]
-        return HTMLResponse(rules_html(i18n.clean(lang)))
+        lang = i18n.clean(lang)
+        return HTMLResponse(seo.inject(rules_html(lang), base_url, "rules", lang))
 
     @app.get("/privacidad")
     @app.get("/privacitat")
     @app.get("/privacy")
     def privacy_page(request: Request):
         lang = request.query_params.get("lang") or request.headers.get("accept-language", "es")[:2]
-        return HTMLResponse(privacy.render(i18n.clean(lang)))
+        lang = i18n.clean(lang)
+        return HTMLResponse(seo.inject(privacy.render(lang), base_url, "privacy", lang))
+
+    @app.get("/robots.txt")
+    def robots_txt():
+        return Response(seo.robots(base_url), media_type="text/plain")
+
+    @app.get("/sitemap.xml")
+    def sitemap_xml():
+        return Response(seo.sitemap(base_url), media_type="application/xml")
 
     @app.get("/")
     def index():
