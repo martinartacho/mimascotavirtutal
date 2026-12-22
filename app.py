@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -62,6 +63,19 @@ class Credentials(BaseModel):
     password: str
     alias: str = ""
     invite: str = ""
+
+
+class GuestIn(BaseModel):
+    species: str
+    name: str = ""
+
+
+GUEST_PER_IP_DAY = 5
+GUEST_NAMES = {
+    "es": {"cat": "Mi gato", "dog": "Mi perro", "rabbit": "Mi conejo"},
+    "ca": {"cat": "El meu gat", "dog": "El meu gos", "rabbit": "El meu conill"},
+    "en": {"cat": "My cat", "dog": "My dog", "rabbit": "My rabbit"},
+}
 
 
 class SchoolStart(BaseModel):
@@ -225,7 +239,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         user = s.get(db.User, request.session.get("uid") or 0)
         if user is None:
             raise HTTPException(401, "entra con tu cuenta")
-        if need_verified and require_verify and user.email_verified_at is None:
+        if need_verified and require_verify and user.email_verified_at is None and not user.is_guest:
             raise HTTPException(403, "verifica tu correo para jugar")
         activity.who(user.id)
         if not user.is_system:
@@ -234,6 +248,10 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         if lang in i18n.LANGS and user.lang != lang:
             user.lang = lang
         return user
+
+    def no_guest(user: db.User) -> None:
+        if user.is_guest:
+            raise HTTPException(403, "Modo invitado: crea tu cuenta para usar esto.")
 
     def pet_of(request: Request, s: Session, pet_id: int) -> tuple[db.User, db.Pet]:
         user = me(request, s)
@@ -248,8 +266,10 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         except pets.GameError as e:
             raise HTTPException(e.status, str(e))
 
-    def adoption_status(shown: list[dict]) -> dict:
+    def adoption_status(shown: list[dict], guest: bool = False) -> dict:
         alive = [p for p in shown if p["state"] != "lost"]
+        if guest and alive:
+            return {"allowed": False, "reason": "Con una cuenta puedes adoptar más mascotas: en modo invitado solo tienes una."}
         if len(alive) >= MAX_PETS:
             return {"allowed": False, "reason": f"Ya tienes {MAX_PETS} mascotas."}
         unlicensed = [p for p in alive if p["state"] in ("ok", "ill", "clinic") and not p["licensed"]]
@@ -273,9 +293,9 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         outbreak = pets.current_outbreak(s, now)
         s.commit()
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
-        return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown),
+        return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown, user.is_guest),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders), "invite": referrals.info(s, user), "guide": guide.view(s, user, now)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders), "invite": None if user.is_guest else referrals.info(s, user), "guest": bool(user.is_guest), "guide": guide.view(s, user, now)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -288,12 +308,14 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         user = me(request, s)
         owned = {p.species for p in s.scalars(select(db.Pet).where(db.Pet.user_id == user.id, db.Pet.state != "lost")).all()}
         stock = shop.get(s, user.id)
-        return {"ratos": user.ratos, "emergency_price": pets.CFG["emergency_price"], "aisles": shop.catalog(owned),
+        return {"ratos": user.ratos, "emergency_price": pets.CFG["emergency_price"], "aisles": shop.catalog(owned, user.is_guest),
                 "pantry": [{"item": k, "label": shop.label(k), "icon": shop.STOCK_ICON.get(k, "📦"), "qty": v} for k, v in sorted(stock.items()) if not k.startswith(("med:", "svc:"))]}
 
     @app.post("/api/shop/checkout")
     def shop_checkout(body: Cart, request: Request, s: Session = Depends(session)):
         user = me(request, s)
+        if user.is_guest and any(shop.PRODUCTS.get(k, {}).get("aisle") not in shop.GUEST_AISLES for k, n in body.items.items() if n):
+            raise HTTPException(403, "Modo invitado: crea tu cuenta para comprar esto.")
         out = guarded(lambda: shop.checkout(s, user, body.items))
         user.guide_bought_at = user.guide_bought_at or now_(s)
         s.commit()
@@ -349,6 +371,61 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
             "ages": [{"key": k, "name": pets.AGE_NAME[k], "days": d, "adult_in": max(0, pets.ADULT_DAYS - d)} for k, d in pets.AGES.items()],
             "adult_days": pets.ADULT_DAYS,
         }
+
+    guest_hits: dict[str, list[float]] = {}
+
+    @app.post("/api/guest", status_code=201)
+    def start_guest(body: GuestIn, request: Request, s: Session = Depends(session)):
+        if body.species not in pets.SPECIES:
+            raise HTTPException(422, "elige una especie")
+        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
+        nowt = time.time()
+        recent = [t for t in guest_hits.get(ip, []) if t > nowt - 86400]
+        if len(recent) >= GUEST_PER_IP_DAY:
+            raise HTTPException(429, "demasiados invitados desde esta conexión hoy: crea una cuenta o prueba mañana")
+        guest_hits[ip] = recent + [nowt]
+        lang = i18n.clean(request.headers.get("x-lang"))
+        name = body.name.strip()[:20] or GUEST_NAMES[lang if lang in ("ca", "en") else "es"][body.species]
+        now = now_(s)
+        token = secrets.token_hex(8)
+        user = db.User(email=f"invitado-{token}@guest.invalid", password_hash=hash_password(secrets.token_urlsafe(32)), alias="Invitado", created_at=now,
+                       ratos=pets.CFG["start_ratos"] + pets.CFG["pay_weekly"], last_pay_at=now, last_seen_at=now, lang=lang, is_guest=True)
+        s.add(user)
+        s.flush()
+        pet = db.Pet(user_id=user.id, name=name, species=body.species, sex=secrets.choice(list(pets.SEX_NAME)), born_at=now - timedelta(days=pets.AGES["adulto"]),
+                     state="ok", state_since=now, ladder_reset_at=now, baseline_at=now, affection=60, affection_at=now)
+        s.add(pet)
+        s.flush()
+        pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[pet.species]} {pets.SEX_NAME[pet.sex]}, adulto.")
+        pets.log(s, pet, now, "pay", f"Primera paga por adoptar: +{pets.CFG['pay_weekly']} ratos.")
+        s.commit()
+        request.session["uid"] = user.id
+        return {"ok": True}
+
+    @app.post("/api/guest/upgrade")
+    def upgrade_guest(body: Credentials, request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
+        user = me(request, s, need_verified=False)
+        if not user.is_guest:
+            raise HTTPException(409, "esta cuenta ya está registrada")
+        email = body.email.strip().lower()
+        if "@" not in email or len(body.password) < 8 or not 3 <= len(body.alias.strip()) <= 20:
+            raise HTTPException(422, "correo válido, contraseña de 8 o más y alias de 3 a 20 letras")
+        inviter = referrals.inviter_for(s, body.invite)
+        if body.invite.strip() and inviter is None:
+            raise HTTPException(422, "ese código de amigo no existe")
+        user.email, user.password_hash, user.alias = email, hash_password(body.password), body.alias.strip()
+        user.is_guest, user.email_verified_at, user.invited_by = False, None, (inviter.id if inviter else None)
+        try:
+            s.commit()
+        except IntegrityError:
+            s.rollback()
+            raise HTTPException(409, "ese correo ya está registrado")
+        if require_verify:
+            send_token(s, user, "verify", tasks)
+        else:
+            user.email_verified_at = now_(s)
+            s.commit()
+        return {"ok": True}
 
     @app.post("/api/register", status_code=201)
     def register(body: Credentials, request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
@@ -584,8 +661,10 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.get("/api/state")
     def get_state(request: Request, s: Session = Depends(session)):
         user = me(request, s, need_verified=False)
-        if require_verify and user.email_verified_at is None:
+        if require_verify and user.email_verified_at is None and not user.is_guest:
             return {"unverified": True, "email": user.email, "alias": user.alias, "version": VERSION}
+        if user.is_guest:
+            request.session["seen"] = int(real_now().timestamp() // 86400)
         return state(s, user)
 
     @app.post("/api/pets", status_code=201)
@@ -629,6 +708,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.get("/api/pets/{pet_id}/plaza")
     def plaza_view(pet_id: int, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         data = guarded(lambda: plaza.plaza(s, user, pet, now_(s)))
         s.commit()
         return data
@@ -636,6 +716,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/plaza/invite")
     def plaza_invite(pet_id: int, body: PlazaTarget, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         result = guarded(lambda: plaza.invite(s, user, pet, body.to, now_(s)))
         s.commit()
         return {"result": result, **state(s, user)}
@@ -643,6 +724,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/plaza/unfriend")
     def plaza_unfriend(pet_id: int, body: PlazaTarget, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         guarded(lambda: plaza.unfriend(s, user, pet, body.to, now_(s)))
         s.commit()
         return state(s, user)
@@ -725,6 +807,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/meet/{kind}")
     def plaza_meet(pet_id: int, kind: str, body: PlazaTarget, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         result = guarded(lambda: plaza.meet(s, user, pet, body.to, kind, now_(s)))
         s.commit()
         return {**result, **state(s, user)}
@@ -732,6 +815,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.get("/api/pets/{pet_id}/wardrobe")
     def wardrobe_list(pet_id: int, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         result = wardrobe.listing(s, user, pet, now_(s))
         s.commit()
         return result
@@ -739,6 +823,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/wear")
     def wardrobe_wear(pet_id: int, body: WardrobeItem, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         guarded(lambda: wardrobe.wear(s, user, pet, body.item, now_(s)))
         s.commit()
         return state(s, user)
@@ -746,6 +831,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/unwear")
     def wardrobe_unwear(pet_id: int, body: WardrobeItem, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         guarded(lambda: wardrobe.unwear(s, user, pet, body.item, now_(s)))
         s.commit()
         return state(s, user)
@@ -753,6 +839,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/pong")
     def pong_invite(pet_id: int, body: PlazaTarget, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         result = guarded(lambda: pong.invite(s, user, pet, body.to, now_(s), pong.clock()))
         s.commit()
         return {**result, **state(s, user)}
@@ -760,6 +847,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pong/{game_id}/accept")
     def pong_accept(game_id: int, request: Request, s: Session = Depends(session)):
         user = me(request, s)
+        no_guest(user)
         result = guarded(lambda: pong.answer(s, user, game_id, True, now_(s), pong.clock()))
         s.commit()
         return {**result, **state(s, user)}
@@ -767,6 +855,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pong/{game_id}/decline")
     def pong_decline(game_id: int, request: Request, s: Session = Depends(session)):
         user = me(request, s)
+        no_guest(user)
         result = guarded(lambda: pong.answer(s, user, game_id, False, now_(s), pong.clock()))
         s.commit()
         return {**result, **state(s, user)}
@@ -774,6 +863,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pong/{game_id}/move")
     def pong_move(game_id: int, body: PongMove, request: Request, s: Session = Depends(session)):
         user = me(request, s)
+        no_guest(user)
         user.last_seen_at = now_(s)
         result = guarded(lambda: pong.move(s, user, game_id, body.x, now_(s), pong.clock()))
         s.commit()
@@ -784,6 +874,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         if answer not in ("accept", "decline"):
             raise HTTPException(404, "no existe")
         user = me(request, s)
+        no_guest(user)
         result = guarded(lambda: plaza.meeting_answer(s, user, meeting_id, answer == "accept", now_(s)))
         s.commit()
         return {**result, **state(s, user)}
@@ -793,6 +884,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         if answer not in ("accept", "decline"):
             raise HTTPException(404, "no existe")
         user = me(request, s)
+        no_guest(user)
         guarded(lambda: plaza.respond(s, user, inv_id, answer == "accept", now_(s)))
         s.commit()
         return state(s, user)
@@ -835,6 +927,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/clinic/{kind}")
     def clinic_service(pet_id: int, kind: str, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         guarded(lambda: pets.clinic_service(s, user, pet, kind, now_(s)))
         s.commit()
         return state(s, user)
@@ -842,6 +935,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/groom")
     def groom_pet(pet_id: int, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         guarded(lambda: pets.groom(s, user, pet, now_(s)))
         s.commit()
         return state(s, user)
@@ -849,6 +943,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/school/start")
     def school_start(pet_id: int, body: SchoolStart, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         game = guarded(lambda: school.start(s, user, pet, body.order, now_(s)))
         s.commit()
         return {"game": game, "state": state(s, user)}
@@ -856,6 +951,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/school/finish")
     def school_finish(pet_id: int, body: SchoolAnswer, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         result = guarded(lambda: school.finish(s, user, pet, body.answer, now_(s)))
         s.commit()
         return {"result": result, "state": state(s, user)}
@@ -863,6 +959,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/account/reminders")
     def set_reminders(body: RemindersIn, request: Request, s: Session = Depends(session)):
         user = me(request, s)
+        no_guest(user)
         user.mail_reminders = body.on
         s.commit()
         return state(s, user)
@@ -870,6 +967,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/holiday")
     def holiday_start(pet_id: int, body: HolidayIn, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         guarded(lambda: pets.start_holiday(s, user, pet, body.days, now_(s)))
         s.commit()
         return state(s, user)
@@ -877,6 +975,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets/{pet_id}/holiday/stop")
     def holiday_stop(pet_id: int, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
         guarded(lambda: pets.stop_holiday(s, user, pet, now_(s)))
         s.commit()
         return state(s, user)

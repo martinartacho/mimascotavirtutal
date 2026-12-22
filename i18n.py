@@ -156,6 +156,12 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("🏓 {s} ({s}) te invita a una partida de ping-pong con {s}. Tienes 5 minutos.", "🏓 {1} ({2}) et convida a una partida de ping-pong amb {3}. Tens 5 minuts.", "🏓 {1} ({2}) invites you to a game of ping-pong with {3}. You have 5 minutes."),
     ("🎁 Ya cuidas a tu mascota: +{n} ratos por venir con un código de amigo.", "🎁 Ja cuides la teva mascota: +{1} estones per venir amb un codi d'amic.", "🎁 You already care for your pet: +{1} moments for coming with a friend code."),
     ("🎁 {s} ya cuida a su mascota. +{n} ratos.", "🎁 {1} ja cuida la seva mascota. +{2} estones.", "🎁 {1} already cares for their pet. +{2} moments."),
+    ("Modo invitado: crea tu cuenta para usar esto.", "Mode convidat: crea el teu compte per fer servir això.", "Guest mode: create your account to use this."),
+    ("Modo invitado: crea tu cuenta para comprar esto.", "Mode convidat: crea el teu compte per comprar això.", "Guest mode: create your account to buy this."),
+    ("Con una cuenta puedes adoptar más mascotas: en modo invitado solo tienes una.", "Amb un compte pots adoptar més mascotes: en mode convidat només en tens una.", "With an account you can adopt more pets: in guest mode you only have one."),
+    ("esta cuenta ya está registrada", "aquest compte ja està registrat", "this account is already registered"),
+    ("demasiados invitados desde esta conexión hoy: crea una cuenta o prueba mañana", "massa convidats des d'aquesta connexió avui: crea un compte o prova demà", "too many guests from this connection today: create an account or try tomorrow"),
+    ("elige una especie", "tria una espècie", "pick a species"),
     ("ese código de amigo no existe", "aquest codi d'amic no existeix", "that friend code does not exist"),
     ("🏓 {s} ({s}) aceptó el ping-pong. ¡Entra a jugar!", "🏓 {1} ({2}) ha acceptat el ping-pong. Entra a jugar!", "🏓 {1} ({2}) accepted the ping-pong. Come and play!"),
     # --- adopción (textos fijos) ---

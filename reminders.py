@@ -5,7 +5,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 import db
@@ -72,6 +72,18 @@ def scan_adopt(s: Session, now: datetime, real_now: datetime, mailer, base_url: 
     return sent
 
 
+GUEST_IDLE = timedelta(days=14)
+
+
+def purge_guests(s: Session, now: datetime) -> int:
+    """Guest accounts nobody has opened for two weeks disappear together with their pet."""
+    ids = s.scalars(select(db.User.id).where(db.User.is_guest.is_(True), func.coalesce(db.User.last_seen_at, db.User.created_at) < now - GUEST_IDLE)).all()
+    for uid in ids:
+        s.delete(s.get(db.User, uid))
+    s.commit()
+    return len(ids)
+
+
 def start(session_factory, mailer, base_url: str, offset_hours) -> threading.Thread:
     from datetime import timezone
 
@@ -84,6 +96,7 @@ def start(session_factory, mailer, base_url: str, offset_hours) -> threading.Thr
                     now = real + timedelta(hours=offset_hours(s))
                     scan(s, now, real, mailer, base_url)
                     scan_adopt(s, now, real, mailer, base_url)
+                    purge_guests(s, now)
             except Exception:
                 log.exception("reminder scan failed")
 
