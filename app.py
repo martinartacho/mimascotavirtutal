@@ -546,6 +546,22 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         s.commit()
         return {"ok": True}
 
+    @app.get("/api/admin/users")
+    def admin_users(request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        counts = dict(s.execute(select(db.Pet.user_id, func.count()).group_by(db.Pet.user_id)).all())
+
+        def mask(email: str) -> str:
+            name, _, domain = email.partition("@")
+            return f"{name[:2]}***@{domain}"
+
+        rows = []
+        for u in s.scalars(select(db.User).where(db.User.is_system == False).order_by(db.User.created_at.desc())).all():  # noqa: E712
+            rows.append({"id": u.id, "alias": u.alias, "email": "(invitado)" if u.is_guest else mask(u.email), "created": u.created_at.isoformat(sep=" ")[:16],
+                         "seen": u.last_seen_at.isoformat(sep=" ")[:16] if u.last_seen_at else "", "guest": bool(u.is_guest), "verified": bool(u.email_verified_at),
+                         "admin": bool(u.is_admin), "pets": counts.get(u.id, 0), "ratos": u.ratos})
+        return {"users": rows, "total": len(rows), "guests": sum(r["guest"] for r in rows)}
+
     @app.get("/api/admin/usage")
     def admin_usage(request: Request, s: Session = Depends(session)):
         admin_user(request, s)

@@ -81,6 +81,7 @@
 <body>
 <dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><b id="cartInfo"></b><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
 <dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
+<dialog id="usersDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>👥 Usuarios</h2><div class="meta">Solo para administración. Los correos van ocultos en parte.</div><div id="usersBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="usersClose">Cerrar</button></div></dialog>
 <dialog id="activityDlg" style="border:0;border-radius:14px;max-width:640px;width:96%;padding:14px"><h2>📊 Actividad</h2><div class="meta">Solo para administración. Se recoge desde el 21 de diciembre de 2026.</div><div id="activityBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="activityClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
@@ -263,6 +264,15 @@ $('inviteCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(box.value); } catch (e) { document.execCommand('copy'); }
   $('inviteCopy').textContent = tx('✅ Copiado');
 };
+async function openUsers() {
+  const d = await go(() => api('/admin/users'));
+  if (!d) return;
+  const yn = v => v ? '✔' : '—';
+  const rows = d.users.map(u => `<tr>${[u.alias + (u.admin ? ' 🛠️' : ''), u.email, u.created, u.seen, u.pets, u.ratos, yn(u.verified), yn(u.guest)].map(c => `<td style="padding:3px 6px;border-bottom:1px solid #eee;white-space:nowrap">${esc(String(c))}</td>`).join('')}</tr>`).join('');
+  $('usersBody').innerHTML = `<div style="margin:8px 0"><b>${d.total}</b> cuentas · <b>${d.guests}</b> invitados</div><table style="border-collapse:collapse;width:100%;font-size:.85rem"><tr>${['Jugador', 'Correo', 'Alta', 'Visto', 'Mascotas', 'Ratos', 'Verificado', 'Invitado'].map(h => `<th style="text-align:left;padding:3px 6px;border-bottom:1px solid #ddd">${h}</th>`).join('')}</tr>${rows}</table>`;
+  $('usersDlg').showModal();
+}
+$('usersClose').onclick = () => $('usersDlg').close();
 async function openActivity() {
   const d = await go(() => api('/admin/activity'));
   const u = await go(() => api('/admin/usage'));
@@ -323,8 +333,9 @@ $('pantryBody').addEventListener('click', async e => {
   const r = await go(() => api(`/pets/${g.dataset.pet}/give`, 'POST', { item: g.dataset.give }));
   if (r) { $('pantryDlg').close(); say(`🤢 ${g.dataset.name} ha comido «${r.item}» y se ha puesto mala.`, true); show(r); }
 });
-let lastState = null, selectedPet = null;
+let lastState = null, selectedPet = null, adminOpen = false;
 function renderMenu() {
+  const wasOpen = $('adminMenu'); if (wasOpen) adminOpen = wasOpen.open;
   const items = [`<div style="padding:6px 8px;display:flex;gap:6px;align-items:center">🌐 Idioma: ${LANGS.map(l => `<button class="alt" data-lang="${l}" ${l === LANG ? 'disabled' : ''} style="padding:4px 10px">${l.toUpperCase()}</button>`).join('')}</div>`];
   if (lastState) items.push(`<div style="padding:8px 12px;font-size:.85rem;color:#666;border-bottom:1px solid #eee;word-break:break-all">👤 ${esc(lastState.email)}</div>`);
   (lastState ? lastState.pets : []).forEach(p => items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`));
@@ -332,7 +343,7 @@ function renderMenu() {
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState && lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuUp">🧒 Crear mi cuenta</button>');
   if (lastState && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
-  if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button>');
+  if (lastState && lastState.admin) items.push('<details id="adminMenu"' + (adminOpen ? ' open' : '') + '><summary style="padding:10px 12px;cursor:pointer;font-weight:600">🛠️ Admin</summary><div style="padding-left:10px"><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openUsers">👥 Usuarios</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button></div></details>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
   if (lastState && !lastState.guest) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuMail">📧 Avisos por correo: ${lastState.mail_reminders ? 'sí' : 'no'}</button>`);
   if (lastState && lastState.guide && lastState.guide.closed) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuGuide">🗨️ Ayuda para empezar</button>');
@@ -861,6 +872,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#pawBtn')) { if (lastState && lastState.guide) go(async () => { if (lastState.guide.closed) { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; } guideView = null; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
   if (e.target.closest('#menuGuide')) { $('menu').hidden = true; go(async () => { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
   if (e.target.closest('#menuShare')) { $('menu').hidden = true; return shareGame(); }
+  if (e.target.closest('#openUsers')) { $('menu').hidden = true; return openUsers(); }
   if (e.target.closest('#openActivity')) { $('menu').hidden = true; return openActivity(); }
   if (e.target.closest('#openSettings')) { $('menu').hidden = true; return openSettings(); }
   const sv = e.target.closest('[data-save-setting]');
