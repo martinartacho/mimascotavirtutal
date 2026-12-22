@@ -111,6 +111,10 @@ Si vas a estar fuera, desde 🏘️ Lugares → 🏖️ Vacaciones puedes mandar
 
 Cada jugador tiene un código personal (menú ☰). Si un amigo se apunta con tu enlace o con tu código y, ya con el correo confirmado, cuida de su mascota durante **3 días distintos**, los dos ganáis **10 ratos**. Cada jugador puede cobrar como máximo **5 premios**, y cada cuenta solo puede usar un código.
 
+## 🧒 Modo invitado
+
+Puedes jugar sin registrarte: eliges una mascota y empiezas. Como invitado cuidas a una sola mascota y usas el Súper básico, la despensa y el diario. La Plaza, las amistades, la Clínica, la Peluquería, la Escuela, las Vacaciones, los Accesorios y el código de amigo se desbloquean al crear tu cuenta, sin perder tu mascota. La sesión se guarda 30 días en tu navegador: si borras sus datos, o pasan **14 días sin entrar**, la cuenta de invitado y su mascota desaparecen.
+
 ## Tu cuenta
 
 Puedes borrar tu cuenta desde el menú ☰: escribes el nombre de una de tus mascotas y confirmas con un enlace que te llega al correo. Se borran tus datos y tus mascotas pasan a la protectora, donde otros jugadores pueden adoptarlas.

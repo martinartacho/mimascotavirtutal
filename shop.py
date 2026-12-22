@@ -101,9 +101,14 @@ def missing_text(need: str, species: str) -> str:
     return f"No te queda {NEED_LABEL[need]} en la despensa: ve al Súper o compra una ración de emergencia por {pets.CFG['emergency_price']} ratos."
 
 
-def catalog(species_owned: set[str]) -> list[dict]:
+GUEST_AISLES = ('food', 'clean', 'pharmacy', 'toys')
+
+
+def catalog(species_owned: set[str], guest: bool = False) -> list[dict]:
     out = []
     for aisle, title in AISLES.items():
+        if guest and aisle not in GUEST_AISLES:
+            continue
         items = [{"key": key, "icon": p["icon"], "sp": p["sp"], "name": p["name"] + (f" ({pets.CFG[p['units']]} partidas)" if p.get("units") else ""), "price": price(key)} for key, p in PRODUCTS.items() if p["aisle"] == aisle]
         out.append({"key": aisle, "title": title, "products": items})
     return out

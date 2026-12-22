@@ -61,6 +61,8 @@
   .plazaDetail { border-top:1px solid #eee; padding-top:10px; margin-top:6px; }
   #topbar { position:sticky; top:0; z-index:20; background:var(--bg); margin:0 -12px 6px; padding:6px 12px 0; }
   #guide[hidden] { display:none; }
+  .places button.locked { opacity:.55; } .places button.locked i::after { content:' 🔒'; font-size:.6em; }
+  #guestBar[hidden] { display:none; }
   #guide { display:flex; align-items:flex-end; gap:10px; margin:0 0 10px; }
   #guide .gpet { font-size:2.6rem; line-height:1; }
   #guide .bubble { position:relative; flex:1; background:#fff; border:2px solid #2c3e50; border-radius:18px; padding:10px 34px 10px 14px; }
@@ -79,6 +81,7 @@
 <body>
 <dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><b id="cartInfo"></b><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
 <dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
+<dialog id="usersDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>👥 Usuarios</h2><div class="meta">Solo para administración. Los correos van ocultos en parte.</div><div id="usersBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="usersClose">Cerrar</button></div></dialog>
 <dialog id="activityDlg" style="border:0;border-radius:14px;max-width:640px;width:96%;padding:14px"><h2>📊 Actividad</h2><div class="meta">Solo para administración. Se recoge desde el 21 de diciembre de 2026.</div><div id="activityBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="activityClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
@@ -90,6 +93,18 @@
 <dialog id="vacDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="vacTitle"></h2><div id="vacBody"></div><div style="margin-top:10px"><button class="alt" id="vacClose">Cerrar</button></div></dialog>
 <dialog id="clinicDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="clinicTitle"></h2><div id="clinicBody"></div><div style="margin-top:10px"><button class="alt" id="clinicClose">Cerrar</button></div></dialog>
 <dialog id="diaryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2 id="diaryTitle"></h2><div class="diary" id="diaryBody" style="max-height:60vh"></div><div style="margin-top:10px"><button class="alt" id="diaryClose">Cerrar</button></div></dialog>
+<dialog id="guestDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🧒 Jugar sin registrarme</h2>
+  <p>Elige tu mascota y empieza. Podrás crear tu cuenta cuando quieras, sin perderla.</p>
+  <input id="guestName" placeholder="Nombre (opcional)" maxlength="20">
+  <div class="row" style="gap:8px"><button data-guest="cat">🐱 Gato</button><button data-guest="dog">🐶 Perro</button><button data-guest="rabbit">🐰 Conejo</button></div>
+  <div style="margin-top:10px"><button class="alt" id="guestCancel">Cancelar</button></div></dialog>
+<dialog id="upDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🧒 Crear mi cuenta</h2>
+  <p>Guarda tu mascota y desbloquea todo: Plaza, amistades, Clínica, Peluquería, Escuela, Vacaciones y Accesorios. Seguirás con la misma mascota.</p>
+  <input id="upEmail" type="email" placeholder="Correo" autocomplete="email">
+  <input id="upPass" type="password" placeholder="Contraseña (mín. 8)" autocomplete="new-password">
+  <input id="upAlias" placeholder="Alias" maxlength="20">
+  <input id="upInvite" placeholder="Código de amigo (opcional)" maxlength="12" autocapitalize="characters" autocomplete="off">
+  <div class="row"><button id="upGo">Crear cuenta</button><button class="alt" id="upCancel">Cancelar</button></div></dialog>
 <dialog id="inviteDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>📣 Invitar a un amigo</h2>
   <p>Comparte este enlace con tu amigo:</p>
   <input id="inviteUrl" readonly style="width:100%;box-sizing:border-box" onfocus="this.select()">
@@ -117,8 +132,9 @@
       <li>👥 Conoce a otros jugadores en la plaza: amistades, quedadas y ping-pong.</li>
       <li>🏖️ Si te vas de viaje, la mandas de vacaciones.</li>
     </ul>
+    <div style="margin:12px 0"><button id="guestStart" style="width:100%">▶ Jugar ya, sin registrarme</button></div>
     <div class="meta">Sin puntos ni competiciones: solo tú y tu mascota. Gratis, desde el móvil o el ordenador.</div>
-    <div class="meta" style="margin-top:6px"><a href="/normas" id="welcomeRules">📜 Ver las normas del juego</a></div>
+    <div class="meta" style="margin-top:6px"><a href="/normas" id="welcomeRules">📜 Ver las normas del juego</a> · <a href="/privacidad" id="welcomePrivacy">🔒 Privacidad y cookies</a></div>
   </div>
 
   <div class="card" id="auth" hidden>
@@ -150,6 +166,7 @@
   </div>
 
   <div id="game" hidden>
+    <div id="guestBar" class="banner info" hidden>🧒 Modo invitado: crea tu cuenta para guardar tu mascota y desbloquearlo todo. Si borras los datos del navegador, la perderás. <button id="guestUp" style="margin-left:6px">Crear mi cuenta</button></div>
     <div id="guide" hidden><div class="gpet" id="guidePet">🐾</div><div class="bubble"><button class="gx" id="guideX" aria-label="Cerrar">✕</button><div class="meta" id="guideStep" style="display:flex;align-items:center;gap:8px"><button class="alt" id="guidePrev" aria-label="Anterior" style="padding:2px 10px">‹</button><span id="guideLabel"></span><button class="alt" id="guideNext" aria-label="Siguiente" style="padding:2px 10px">›</button></div><div id="guideText"></div><button id="guideOk" hidden style="margin-top:8px">Entendido</button></div></div>
     <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div id="meetInv"></div>
@@ -247,6 +264,15 @@ $('inviteCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(box.value); } catch (e) { document.execCommand('copy'); }
   $('inviteCopy').textContent = tx('✅ Copiado');
 };
+async function openUsers() {
+  const d = await go(() => api('/admin/users'));
+  if (!d) return;
+  const yn = v => v ? '✔' : '—';
+  const rows = d.users.map(u => `<tr>${[u.alias + (u.admin ? ' 🛠️' : ''), u.email, u.created, u.seen, u.pets, u.ratos, yn(u.verified), yn(u.guest)].map(c => `<td style="padding:3px 6px;border-bottom:1px solid #eee;white-space:nowrap">${esc(String(c))}</td>`).join('')}</tr>`).join('');
+  $('usersBody').innerHTML = `<div style="margin:8px 0"><b>${d.total}</b> cuentas · <b>${d.guests}</b> invitados</div><table style="border-collapse:collapse;width:100%;font-size:.85rem"><tr>${['Jugador', 'Correo', 'Alta', 'Visto', 'Mascotas', 'Ratos', 'Verificado', 'Invitado'].map(h => `<th style="text-align:left;padding:3px 6px;border-bottom:1px solid #ddd">${h}</th>`).join('')}</tr>${rows}</table>`;
+  $('usersDlg').showModal();
+}
+$('usersClose').onclick = () => $('usersDlg').close();
 async function openActivity() {
   const d = await go(() => api('/admin/activity'));
   const u = await go(() => api('/admin/usage'));
@@ -307,22 +333,25 @@ $('pantryBody').addEventListener('click', async e => {
   const r = await go(() => api(`/pets/${g.dataset.pet}/give`, 'POST', { item: g.dataset.give }));
   if (r) { $('pantryDlg').close(); say(`🤢 ${g.dataset.name} ha comido «${r.item}» y se ha puesto mala.`, true); show(r); }
 });
-let lastState = null, selectedPet = null;
+let lastState = null, selectedPet = null, adminOpen = false;
 function renderMenu() {
+  const wasOpen = $('adminMenu'); if (wasOpen) adminOpen = wasOpen.open;
   const items = [`<div style="padding:6px 8px;display:flex;gap:6px;align-items:center">🌐 Idioma: ${LANGS.map(l => `<button class="alt" data-lang="${l}" ${l === LANG ? 'disabled' : ''} style="padding:4px 10px">${l.toUpperCase()}</button>`).join('')}</div>`];
   if (lastState) items.push(`<div style="padding:8px 12px;font-size:.85rem;color:#666;border-bottom:1px solid #eee;word-break:break-all">👤 ${esc(lastState.email)}</div>`);
   (lastState ? lastState.pets : []).forEach(p => items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" data-open-diary="${p.id}" data-name="${esc(p.name)}">📖 Diario de ${esc(p.name)}</button>`));
   if (lastState && pushStatus !== 'unsupported') items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPush">📲 Avisos en este dispositivo: ${pushStatus === 'on' ? 'sí' : pushStatus === 'denied' ? 'no (bloqueados)' : pushStatus === 'ios-install' ? 'instalar la app' : 'no'}</button>`);
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
-  if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
-  if (lastState && lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button>');
+  if (lastState && lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuUp">🧒 Crear mi cuenta</button>');
+  if (lastState && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
+  if (lastState && lastState.admin) items.push('<details id="adminMenu"' + (adminOpen ? ' open' : '') + '><summary style="padding:10px 12px;cursor:pointer;font-weight:600">🛠️ Admin</summary><div style="padding-left:10px"><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openUsers">👥 Usuarios</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button></div></details>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
-  if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuMail">📧 Avisos por correo: ${lastState.mail_reminders ? 'sí' : 'no'}</button>`);
+  if (lastState && !lastState.guest) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuMail">📧 Avisos por correo: ${lastState.mail_reminders ? 'sí' : 'no'}</button>`);
   if (lastState && lastState.guide && lastState.guide.closed) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuGuide">🗨️ Ayuda para empezar</button>');
-  items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShare">📣 Invitar a un amigo</button>');
+  if (!(lastState && lastState.guest)) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShare">📣 Invitar a un amigo</button>');
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
-  if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
-  if (lastState && !lastState.admin) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="delAccount">🗑️ Borrar mi cuenta</button>');
+  items.push(`<a href="/privacidad?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">🔒 Privacidad y cookies</a>`);
+  if (lastState && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
+  if (lastState && !lastState.admin && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="delAccount">🗑️ Borrar mi cuenta</button>');
   items.push(`<div style="padding:6px 12px;font-size:.75rem;color:#999" data-i18n-skip>Mascotas · v${BUILD}</div>`);
   $('menu').innerHTML = items.join('');
 }
@@ -398,6 +427,8 @@ function render(s) {
   gb.innerHTML = `<i>✂️</i>Peluquería<small>${cur && cur.groomed ? '✂️' : ''}</small>`;
   const sb = $('schoolBtn'); sb.disabled = !cur || cur.state !== 'ok' || !!(cur.holiday && cur.holiday.on); sb.dataset.school = cur ? cur.id : '';
   sb.innerHTML = `<i>🎓</i>Escuela<small>${cur && cur.diploma ? '🎓' : ''}</small>`;
+  for (const id of ['clinicBtn', 'vacBtn', 'accBtn', 'groomBtn', 'schoolBtn']) { const b = $(id); b.classList.toggle('locked', !!s.guest); if (s.guest) b.disabled = false; }
+  $('guestBar').hidden = !s.guest;
   if ($('schoolDlg').open) drawSchool();
   if ($('groomDlg').open) drawGroom();
   if ($('vacDlg').open) drawVac();
@@ -579,8 +610,8 @@ function plazaTitle(d) {
 async function refreshPlaza() {
   applyFold();
   const cur = lastState && lastState.pets.find(p => p.id === selectedPet);
-  $('plazaCard').hidden = !cur;
-  if (!cur) return;
+  $('plazaCard').hidden = !cur || !!(lastState && lastState.guest);
+  if (!cur || (lastState && lastState.guest)) return;
   if (!['ok', 'ill'].includes(cur.state)) { $('plazaBody').innerHTML = `<div class="meta">${esc(cur.name)} no puede ir a la plaza ahora mismo.</div>`; return; }
   const d = await api(`/pets/${cur.id}/plaza`).catch(() => null);
   if (!d || cur.id !== selectedPet) return;
@@ -741,6 +772,8 @@ $('pongAgain').onclick = async () => {
 setInterval(() => { if (Date.now() < pongWaitUntil && !$('game').hidden && !document.hidden && !$('pongDlg').open) load(); }, 2000);
 $('ballClose').onclick = () => $('ballDlg').close();
 document.addEventListener('click', async e => {
+  if (lastState && lastState.guest && e.target.closest('#clinicBtn,#vacBtn,#accBtn,#groomBtn,#schoolBtn')) { e.stopPropagation(); say(tx('Modo invitado: crea tu cuenta para usar esto.'), true); return; }
+  if (e.target.closest('#guestUp,#menuUp')) { $('menu').hidden = true; $('upInvite').value = localStorage.getItem('invite') || ''; $('upDlg').showModal(); return; }
   const lg = e.target.closest('[data-lang]');
   if (lg) return setLang(lg.dataset.lang);
   const sp = e.target.closest('[data-psp]');
@@ -839,6 +872,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#pawBtn')) { if (lastState && lastState.guide) go(async () => { if (lastState.guide.closed) { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; } guideView = null; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
   if (e.target.closest('#menuGuide')) { $('menu').hidden = true; go(async () => { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
   if (e.target.closest('#menuShare')) { $('menu').hidden = true; return shareGame(); }
+  if (e.target.closest('#openUsers')) { $('menu').hidden = true; return openUsers(); }
   if (e.target.closest('#openActivity')) { $('menu').hidden = true; return openActivity(); }
   if (e.target.closest('#openSettings')) { $('menu').hidden = true; return openSettings(); }
   const sv = e.target.closest('[data-save-setting]');
@@ -902,6 +936,14 @@ $('vacClose').onclick = () => $('vacDlg').close();
 $('groomClose').onclick = () => $('groomDlg').close();
 $('schoolClose').onclick = () => { schoolGame = null; $('schoolDlg').close(); };
 $('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
+$('guestStart').onclick = () => $('guestDlg').showModal();
+$('guestCancel').onclick = () => $('guestDlg').close();
+$('guestDlg').addEventListener('click', async e => {
+  const b = e.target.closest('[data-guest]'); if (!b) return;
+  if (await go(() => api('/guest', 'POST', { species: b.dataset.guest, name: $('guestName').value }))) { $('guestDlg').close(); load(); }
+});
+$('upCancel').onclick = () => $('upDlg').close();
+$('upGo').onclick = async () => { if (await go(() => api('/guest/upgrade', 'POST', { email: $('upEmail').value, password: $('upPass').value, alias: $('upAlias').value, invite: $('upInvite').value }))) { localStorage.removeItem('invite'); $('upDlg').close(); load(); } };
 $('registerBtn').onclick = async () => { if (await go(() => api('/register', 'POST', { email: $('email').value, password: $('password').value, alias: $('alias').value, invite: $('inviteCode').value }))) { localStorage.removeItem('invite'); load(); } };
 $('inviteCode').value = localStorage.getItem('invite') || '';
 $('forgotLink').onclick = async e => { e.preventDefault(); if (!$('email').value.trim()) return say('Escribe tu correo arriba y pulsa de nuevo.', true); if (await go(() => api('/forgot', 'POST', { email: $('email').value }))) say('Si el correo está registrado, te hemos enviado un enlace.'); };
@@ -940,6 +982,7 @@ $('pingBtn').onclick = async () => { const r = await go(() => api('/test/ping', 
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
 loadCatalog();
 $('welcomeRules').href = '/normas?lang=' + LANG;
+$('welcomePrivacy').href = '/privacidad?lang=' + LANG;
 if (location.hash.startsWith('#reset=')) { $('auth').hidden = true; $('welcome').hidden = true; $('resetCard').hidden = false; }
 else if (location.hash.startsWith('#delete=')) { $('auth').hidden = true; $('welcome').hidden = true; $('deleteCard').hidden = false; }
 else if (location.hash.startsWith('#verify=')) { const t = location.hash.slice(8); history.replaceState(null, '', location.pathname); api('/verify', 'POST', { token: t }).then(() => say('Correo confirmado. ¡Ya puedes jugar!'), e => say(e.message, true)).then(() => loadDev().then(load)); }
