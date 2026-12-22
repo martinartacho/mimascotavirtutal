@@ -14,6 +14,7 @@
   const E = [
     ['▶ Jugar ya, sin registrarme', '▶ Juga ara, sense registrar-me', '▶ Play now, no sign-up'], ['🧒 Jugar sin registrarme', '🧒 Jugar sense registrar-me', '🧒 Play without signing up'],
     ['Elige tu mascota y empieza. Podrás crear tu cuenta cuando quieras, sin perderla.', 'Tria la teva mascota i comença. Podràs crear el teu compte quan vulguis, sense perdre-la.', 'Pick your pet and start. You can create your account whenever you like, without losing it.'],
+    ['=Anterior', 'Anterior', 'Previous'], ['=Siguiente', 'Següent', 'Next'], ['=Página', 'Pàgina', 'Page'], ['=de', 'de', 'of'],
     ['=Nombre (opcional)', 'Nom (opcional)', 'Name (optional)'], ['=Alias', 'Àlies', 'Alias'], ['🐱 Gato', '🐱 Gat', '🐱 Cat'], ['🐶 Perro', '🐶 Gos', '🐶 Dog'], ['🐰 Conejo', '🐰 Conill', '🐰 Rabbit'],
     ['🧒 Crear mi cuenta', '🧒 Crear el meu compte', '🧒 Create my account'], ['=Crear mi cuenta', 'Crear el meu compte', 'Create my account'],
     ['Guarda tu mascota y desbloquea todo: Plaza, amistades, Clínica, Peluquería, Escuela, Vacaciones y Accesorios. Seguirás con la misma mascota.', 'Guarda la teva mascota i desbloqueja-ho tot: Plaça, amistats, Clínica, Perruqueria, Escola, Vacances i Accessoris. Continuaràs amb la mateixa mascota.', 'Save your pet and unlock everything: Square, friendships, Clinic, Groomer, School, Holidays and Accessories. You keep the same pet.'],

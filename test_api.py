@@ -768,6 +768,70 @@ class PlazaBase(Base):
 
 
 
+    def clone_pets(self, source_id, count, species=None):
+        with self.engine.begin() as c:
+            cols = [r[0] for r in c.execute(text("SHOW COLUMNS FROM pets")) if r[0] != "id"]
+            names = ", ".join(f"`{x}`" for x in cols)
+            sel = ", ".join("CONCAT(`name`, :n)" if x == "name" else f"`{x}`" for x in cols)
+            for i in range(count):
+                c.execute(text(f"INSERT INTO pets ({names}) SELECT {sel} FROM pets WHERE id = :id"), {"n": str(i), "id": source_id})
+        if species:
+            with self.engine.begin() as c:
+                c.execute(text("UPDATE pets SET species = :sp WHERE id % 3 = 0 AND name LIKE 'Rex%'"), {"sp": species})
+
+
+class PlazaPagingTest(PlazaBase):
+    def setUp(self):
+        super().setUp()
+        self.mine = self.chipped_pet(self.client, "Misi")
+        self.bea = self.other_player()
+        src = self.chipped_pet(self.bea, "Rex")
+        self.clone_pets(src, 29, species="dog")
+
+    def get(self, **q):
+        return self.client.get(f"/api/pets/{self.mine}/plaza", params=q).json()
+
+    def test_pages_of_24_with_no_repeats_and_clamped_out_of_range(self):
+        p1, p2 = self.get(page=1), self.get(page=2)
+        self.assertEqual((len(p1["plaza"]), len(p2["plaza"])), (24, 6))
+        self.assertEqual(p1["page"], {"n": 1, "pages": 2, "size": 24, "total": 30, "species": "all"})
+        ids = [e["id"] for e in p1["plaza"] + p2["plaza"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        last = self.get(page=99)
+        self.assertEqual(last["page"]["n"], 2)
+        self.assertEqual(self.get(page="nope")["page"]["n"], 1)
+
+    def test_species_filter_and_counts_are_real_totals(self):
+        d = self.get(species="dog")
+        self.assertEqual(d["counts"]["all"], 30)
+        self.assertEqual(d["counts"]["dog"], d["page"]["total"])
+        self.assertEqual(d["counts"]["dog"] + d["counts"]["cat"], 30)
+        self.assertTrue(all(e["species"] == "dog" for e in d["plaza"]))
+        self.assertEqual(self.get(species="nonsense")["page"]["species"], "all")
+
+    def test_owners_who_are_online_come_first(self):
+        carl = TestClient(self.client.app)
+        self.assertEqual(carl.post("/api/register", json={"email": "carl@example.com", "password": PW, "alias": "carl"}).status_code, 201)
+        newest = self.chipped_pet(carl, "Zeta")
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET last_seen_at = UTC_TIMESTAMP() WHERE alias = 'bea'"))
+            c.execute(text("UPDATE users SET last_seen_at = NULL WHERE alias = 'carl'"))
+        first = self.get(page=1)["plaza"]
+        self.assertNotIn(newest, [e["id"] for e in first])
+        self.assertIn(newest, [e["id"] for e in self.get(page=2)["plaza"]])
+
+    def test_friends_stay_on_top_and_out_of_the_pages(self):
+        friend = self.get()["plaza"][0]["id"]
+        self.assertEqual(self.client.post(f"/api/pets/{self.mine}/plaza/invite", json={"to": friend}).status_code, 200)
+        pend = self.bea.get(f"/api/pets/{friend}/plaza").json()["received"][0]["id"]
+        self.assertEqual(self.bea.post(f"/api/plaza/invitations/{pend}/accept").status_code, 200)
+        d = self.get()
+        self.assertEqual([f["id"] for f in d["friends"]], [friend])
+        self.assertNotIn(friend, [e["id"] for e in d["plaza"]])
+        self.assertEqual(d["page"]["total"], 29)
+        self.assertEqual(d["counts"]["all"], 30)
+
+
 class PlazaTest(PlazaBase):
     def test_only_chipped_pets_appear_and_need_chip_to_ask(self):
         b = self.other_player()
