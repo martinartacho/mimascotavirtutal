@@ -29,6 +29,7 @@ import pong
 import rules
 import wardrobe
 import push
+import ratelimit
 import reminders
 import guide
 import referrals
@@ -352,6 +353,9 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
 
     @app.post("/api/register", status_code=201)
     def register(body: Credentials, request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
+        ip = request.client.host if request.client else "?"
+        ratelimit.check(f"reg:{ip}", 5, 3600)
+        ratelimit.hit(f"reg:{ip}", 3600)
         email = body.email.strip().lower()
         if "@" not in email or len(body.password) < 8 or not 3 <= len(body.alias.strip()) <= 20:
             raise HTTPException(422, "correo válido, contraseña de 8 o más y alias de 3 a 20 letras")
@@ -570,9 +574,16 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
 
     @app.post("/api/login")
     def login(body: Credentials, request: Request, s: Session = Depends(session)):
-        user = s.scalar(select(db.User).where(db.User.email == body.email.strip().lower()))
+        ip = request.client.host if request.client else "?"
+        email = body.email.strip().lower()
+        ratelimit.check(f"login:{ip}", 30, 900)
+        ratelimit.check(f"login:{ip}:{email}", 8, 900)
+        user = s.scalar(select(db.User).where(db.User.email == email))
         if user is None or not check_password(body.password, user.password_hash):
+            ratelimit.hit(f"login:{ip}", 900)
+            ratelimit.hit(f"login:{ip}:{email}", 900)
             raise HTTPException(401, "correo o contraseña incorrectos")
+        ratelimit.reset(f"login:{ip}:{email}")
         request.session["uid"] = user.id
         return {"ok": True}
 

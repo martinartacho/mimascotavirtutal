@@ -16,6 +16,7 @@ from app import create_app
 os.environ["MASCOTAS2_REQUIRE_VERIFY"] = "0"
 os.environ["MASCOTAS2_RESIDENTS"] = "0"
 os.environ["MASCOTAS2_REMINDERS"] = "0"
+os.environ["MASCOTAS2_RATELIMIT"] = "0"
 TEST_URL = "mysql+pymysql://root@127.0.0.1:3306/mascotas2_testing"
 PW = secrets.token_urlsafe(16)
 
@@ -77,6 +78,33 @@ class Base(unittest.TestCase):
 
     def act(self, pid: int, need: str):
         return self.client.post(f"/api/pets/{pid}/act/{need}")
+
+
+class RateLimitTest(Base):
+    def setUp(self):
+        super().setUp()
+        import ratelimit
+        ratelimit.clear()
+        os.environ["MASCOTAS2_RATELIMIT"] = "1"
+        self.addCleanup(lambda: os.environ.__setitem__("MASCOTAS2_RATELIMIT", "0"))
+        self.addCleanup(ratelimit.clear)
+
+    def test_login_blocks_after_failures_and_success_resets(self):
+        other = TestClient(create_app(self.engine, secret="y" * 32))
+        bad = {"email": "ana@example.com", "password": secrets.token_urlsafe(12)}
+        for _ in range(7):
+            self.assertEqual(other.post("/api/login", json=bad).status_code, 401)
+        self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": PW}).status_code, 200)
+        for _ in range(8):
+            self.assertEqual(other.post("/api/login", json=bad).status_code, 401)
+        self.assertEqual(other.post("/api/login", json=bad).status_code, 429)
+        self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": PW}).status_code, 429)
+        self.assertEqual(other.post("/api/login", json={"email": "otra@example.com", "password": PW}).status_code, 401)
+
+    def test_register_blocks_sixth_per_ip(self):
+        other = TestClient(create_app(self.engine, secret="y" * 32))
+        codes = [other.post("/api/register", json={"email": f"n{i}@example.com", "password": PW, "alias": f"nom{i}"}).status_code for i in range(6)]
+        self.assertEqual(codes, [201, 201, 201, 201, 201, 429])
 
 
 class AccountTest(Base):
