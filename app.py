@@ -23,6 +23,7 @@ import db
 import i18n
 import mailer as mailer_mod
 import pets
+import privacy
 import activity
 import notify
 import plaza
@@ -1025,6 +1026,13 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def rules_page(request: Request):
         lang = request.query_params.get("lang") or request.headers.get("accept-language", "es")[:2]
         return HTMLResponse(rules_html(i18n.clean(lang)))
+
+    @app.get("/privacidad")
+    @app.get("/privacitat")
+    @app.get("/privacy")
+    def privacy_page(request: Request):
+        lang = request.query_params.get("lang") or request.headers.get("accept-language", "es")[:2]
+        return HTMLResponse(privacy.render(i18n.clean(lang)))
 
     @app.get("/")
     def index():

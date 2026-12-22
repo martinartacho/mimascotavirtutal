@@ -133,7 +133,7 @@
     </ul>
     <div style="margin:12px 0"><button id="guestStart" style="width:100%">▶ Jugar ya, sin registrarme</button></div>
     <div class="meta">Sin puntos ni competiciones: solo tú y tu mascota. Gratis, desde el móvil o el ordenador.</div>
-    <div class="meta" style="margin-top:6px"><a href="/normas" id="welcomeRules">📜 Ver las normas del juego</a></div>
+    <div class="meta" style="margin-top:6px"><a href="/normas" id="welcomeRules">📜 Ver las normas del juego</a> · <a href="/privacidad" id="welcomePrivacy">🔒 Privacidad y cookies</a></div>
   </div>
 
   <div class="card" id="auth" hidden>
@@ -338,6 +338,7 @@ function renderMenu() {
   if (lastState && lastState.guide && lastState.guide.closed) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuGuide">🗨️ Ayuda para empezar</button>');
   if (!(lastState && lastState.guest)) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShare">📣 Invitar a un amigo</button>');
   items.push(`<a href="/normas?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">📜 Normas del juego</a>`);
+  items.push(`<a href="/privacidad?lang=${LANG}" style="display:block;padding:10px 12px;color:inherit;text-decoration:none">🔒 Privacidad y cookies</a>`);
   if (lastState && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="logout">🚪 Salir</button>');
   if (lastState && !lastState.admin && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="delAccount">🗑️ Borrar mi cuenta</button>');
   items.push(`<div style="padding:6px 12px;font-size:.75rem;color:#999" data-i18n-skip>Mascotas · v${BUILD}</div>`);
@@ -969,6 +970,7 @@ $('pingBtn').onclick = async () => { const r = await go(() => api('/test/ping', 
 $('reset').onclick = async () => { const r = await go(() => api('/dev/reset', 'POST')); if (r) { say('Empezamos de cero.'); $('offset').textContent = 0; show(r); } };
 loadCatalog();
 $('welcomeRules').href = '/normas?lang=' + LANG;
+$('welcomePrivacy').href = '/privacidad?lang=' + LANG;
 if (location.hash.startsWith('#reset=')) { $('auth').hidden = true; $('welcome').hidden = true; $('resetCard').hidden = false; }
 else if (location.hash.startsWith('#delete=')) { $('auth').hidden = true; $('welcome').hidden = true; $('deleteCard').hidden = false; }
 else if (location.hash.startsWith('#verify=')) { const t = location.hash.slice(8); history.replaceState(null, '', location.pathname); api('/verify', 'POST', { token: t }).then(() => say('Correo confirmado. ¡Ya puedes jugar!'), e => say(e.message, true)).then(() => loadDev().then(load)); }
