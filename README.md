@@ -12,7 +12,7 @@ Web: https://mimascotavirtual.com · Las reglas están en [REGLAS.md](REGLAS.md)
 - **Ratos:** la moneda del juego. Paga semanal, banco central y descubierto limitado para lo esencial.
 - **Lugares:** Clínica, Súper, Despensa, Accesorios y Protectora (Peluquería y Escuela, pronto).
 - **Accesorios:** collar, jaula, sombrero y abrigo; frenan la pérdida de cariño.
-- **Plaza:** amistad entre mascotas con xip de distintos jugadores, quedadas virtuales y en línea, filtro por especie.
+- **Plaza:** amistad entre mascotas con xip de distintos jugadores, quedadas virtuales y en línea, filtro por especie, páginas de 24 (las que tienen al dueño conectado van primero) y las amigas siempre arriba.
 - **Ping-pong en directo** entre amigos, en dos tiempos, con premio por tiempo ganado y revancha.
 - **Avisos:** buzón 🔔 y notificaciones push (Web Push, sin Firebase). Instalable como app (PWA), también en iPhone.
 - **Tres idiomas:** castellano, catalán e inglés, elegidos en el menú ☰. El texto del juego se guarda en castellano y se traduce al mostrarlo (`i18n.py` en el servidor, `static/i18n.js` en la página).

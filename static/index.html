@@ -600,7 +600,8 @@ async function openBell() {
   $('bellPanel').innerHTML = (d.items.length ? `<div class="row" style="margin-bottom:6px"><b>🔔 Avisos</b><button class="alt" id="bellRead" style="padding:4px 8px;font-size:.85rem">Marcar leídos</button></div>` + d.items.map(n => `<div style="padding:6px 4px;border-bottom:1px solid #eee;${n.read ? 'opacity:.6' : 'font-weight:600'}"><small style="opacity:.7">${esc(n.at.slice(5, 16))}</small><div data-i18n-skip>${esc(n.text)}</div></div>`).join('') : '<div class="meta">No hay avisos.</div>');
   $('bellPanel').hidden = false;
 }
-let plazaData = null, plazaSel = null, plazaFor = null;
+let plazaData = null, plazaSel = null, plazaFor = null, plazaPage = 1;
+let plazaSp = localStorage.getItem('plazaSp') || 'all';
 const STAGE = { cria: w('cría'), joven: w('joven'), adulto: w('adulto') };
 function applyFold() {
   $('placesCard').classList.toggle('shut', localStorage.getItem('foldPlaces') === '1');
@@ -618,23 +619,24 @@ async function refreshPlaza() {
   $('plazaCard').hidden = !cur || !!(lastState && lastState.guest);
   if (!cur || (lastState && lastState.guest)) return;
   if (!['ok', 'ill'].includes(cur.state)) { $('plazaBody').innerHTML = `<div class="meta">${esc(cur.name)} no puede ir a la plaza ahora mismo.</div>`; return; }
-  const d = await api(`/pets/${cur.id}/plaza`).catch(() => null);
+  if (plazaFor !== cur.id) plazaPage = 1;
+  const d = await api(`/pets/${cur.id}/plaza?species=${plazaSp}&page=${plazaPage}`).catch(() => null);
   if (!d || cur.id !== selectedPet) return;
   if (plazaFor !== cur.id) { plazaSel = null; plazaFor = cur.id; }
-  plazaData = d; drawPlaza();
+  plazaPage = d.page.n; plazaData = d;
+  if (plazaSp !== 'all' && !d.counts[plazaSp]) { plazaSp = 'all'; plazaPage = 1; localStorage.setItem('plazaSp', 'all'); return refreshPlaza(); }
+  drawPlaza();
 }
 function plazaTile(e) {
   const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
   return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${(e.worn || []).join('')} ${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
 }
-let plazaSp = localStorage.getItem('plazaSp') || 'all';
 function drawPlaza() {
   const d = plazaData; if (!d) return;
   plazaTitle(d);
   const everyone = [...d.friends, ...d.plaza];
-  if (plazaSp !== 'all' && !everyone.some(x => x.species === plazaSp)) plazaSp = 'all';
-  const all = plazaSp === 'all' ? everyone : everyone.filter(x => x.species === plazaSp);
-  const filters = `<div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin:6px 0">${[['all', '🐾 Todas', everyone.length], ...Object.entries(ICON).map(([k, ic]) => [k, ic, everyone.filter(x => x.species === k).length])].map(([k, t, n]) => `<button class="alt ${plazaSp === k ? 'on' : ''}" ${n || k === 'all' ? '' : 'disabled'} data-psp="${k}" style="padding:6px 10px;${plazaSp === k ? 'outline:2px solid var(--accent);background:#fff' : ''}">${t} ${n}</button>`).join('')}</div>`;
+  const all = everyone;
+  const filters = `<div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin:6px 0">${[['all', '🐾 Todas', d.counts.all], ...Object.entries(ICON).map(([k, ic]) => [k, ic, d.counts[k]])].map(([k, t, n]) => `<button class="alt ${plazaSp === k ? 'on' : ''}" ${n || k === 'all' ? '' : 'disabled'} data-psp="${k}" style="padding:6px 10px;${plazaSp === k ? 'outline:2px solid var(--accent);background:#fff' : ''}">${t} ${n}</button>`).join('')}</div>`;
   const recv = d.received.map(r => `<div class="banner info"><b>${ICON[r.from.species]} ${esc(r.from.name)}</b> (de ${esc(r.from.owner)}) quiere ser amiga de ${esc(r.to_pet.name)}. <button data-inv="${r.id}" data-ans="accept">Aceptar</button> <button class="alt" data-inv="${r.id}" data-ans="decline">No</button></div>`).join('');
   const o = all.find(x => x.id === plazaSel);
   let detail = '';
@@ -650,6 +652,7 @@ function drawPlaza() {
     + filters
     + `<div class="legend"><i style="border-color:#2e7d5b;background:#e1f3e7"></i>amiga<i style="border-color:#5b8fd6;border-style:dashed;background:#eaf1fb"></i>petición</div>`
     + (all.length ? `<div class="chips">${all.map(plazaTile).join('')}</div>` : `<div class="meta">${plazaSp === 'all' ? 'Ahora mismo no hay más mascotas con xip en la plaza.' : 'No hay mascotas de esa especie en la plaza.'}</div>`)
+    + (d.page.pages > 1 ? `<div class="row" style="justify-content:center;gap:8px;margin:8px 0"><button class="alt" data-ppage="${d.page.n - 1}" ${d.page.n <= 1 ? 'disabled' : ''}>‹ ${tx('Anterior')}</button><span class="meta">${tx('Página')} ${d.page.n} ${tx('de')} ${d.page.pages}</span><button class="alt" data-ppage="${d.page.n + 1}" ${d.page.n >= d.page.pages ? 'disabled' : ''}>${tx('Siguiente')} ›</button></div>` : '')
     + detail;
 }
 function playBall(pet, cfg) {
@@ -782,7 +785,9 @@ document.addEventListener('click', async e => {
   const lg = e.target.closest('[data-lang]');
   if (lg) return setLang(lg.dataset.lang);
   const sp = e.target.closest('[data-psp]');
-  if (sp) { plazaSp = sp.dataset.psp; localStorage.setItem('plazaSp', plazaSp); plazaSel = null; return drawPlaza(); }
+  if (sp) { plazaSp = sp.dataset.psp; localStorage.setItem('plazaSp', plazaSp); plazaSel = null; plazaPage = 1; return refreshPlaza(); }
+  const pp = e.target.closest('[data-ppage]');
+  if (pp && !pp.disabled) { plazaPage = Number(pp.dataset.ppage); plazaSel = null; return refreshPlaza(); }
   const fd = e.target.closest('[data-fold]');
   if (fd && fd.dataset.fold === 'places') { localStorage.setItem('foldPlaces', localStorage.getItem('foldPlaces') === '1' ? '0' : '1'); applyFold(); return; }
   if (fd) { const k = fd.dataset.fold; localStorage.setItem('fold', (localStorage.getItem('fold') || '') === k ? '' : k); applyFold(); if (k === 'plaza') drawPlaza(); return; }

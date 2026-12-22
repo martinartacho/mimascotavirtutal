@@ -736,7 +736,11 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     def plaza_view(pet_id: int, request: Request, s: Session = Depends(session)):
         user, pet = pet_of(request, s, pet_id)
         no_guest(user)
-        data = guarded(lambda: plaza.plaza(s, user, pet, now_(s)))
+        try:
+            page = int(request.query_params.get("page", "1"))
+        except ValueError:
+            page = 1
+        data = guarded(lambda: plaza.plaza(s, user, pet, now_(s), request.query_params.get("species", "all"), page))
         s.commit()
         return data
 

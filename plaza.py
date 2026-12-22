@@ -15,7 +15,8 @@ INVITATION_TTL = timedelta(days=7)
 MEETING_TTL = timedelta(minutes=5)
 ONLINE_WINDOW = timedelta(minutes=2)
 MAX_PENDING_SENT = 5
-PLAZA_LIMIT = 100
+PLAZA_PAGE = 24
+SPECIES_FILTERS = ('cat', 'dog', 'rabbit')
 
 
 def can_socialize(pet: db.Pet) -> bool:
@@ -159,14 +160,30 @@ def _entry(s: Session, pet: db.Pet, alias: str, now: datetime, relation: str = "
             "owner": alias, "worn": [shop.PRODUCTS[k]["icon"] for k in pets.worn(pet)] + (["🎓"] if pet.diploma_at else []), "relation": relation, "invitation_id": invitation_id}
 
 
-def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
+def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime, species: str = "all", page: int = 1) -> dict:
     pets.tick(s, pet, now)
     rel: dict[int, tuple[str, int]] = {}
     for inv in s.scalars(select(db.Invitation).where(or_(db.Invitation.from_pet_id == pet.id, db.Invitation.to_pet_id == pet.id), _alive_invitation(now))).all():
         other = inv.to_pet_id if inv.from_pet_id == pet.id else inv.from_pet_id
         rel[other] = ("friends" if inv.status == "accepted" else "sent" if inv.from_pet_id == pet.id else "received", inv.id)
-    rows = s.execute(select(db.Pet, db.User.alias).join(db.User, db.User.id == db.Pet.user_id).where(
-        db.Pet.user_id != user.id, db.User.email != residents.SHELTER_EMAIL, db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill"))).order_by(db.Pet.id).limit(PLAZA_LIMIT)).all()
+    friend_set = {i for i, (kind, _) in rel.items() if kind == "friends"}
+    eligible = (db.Pet.user_id != user.id, db.User.email != residents.SHELTER_EMAIL, db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill")))
+    if species not in SPECIES_FILTERS:
+        species = "all"
+    base = select(db.Pet, db.User.alias).join(db.User, db.User.id == db.Pet.user_id).where(*eligible)
+    if friend_set:
+        base = base.where(db.Pet.id.not_in(friend_set))
+    counts = {"all": 0, **{k: 0 for k in SPECIES_FILTERS}}
+    for sp, n in s.execute(select(db.Pet.species, func.count()).join(db.User, db.User.id == db.Pet.user_id).where(*eligible, *([db.Pet.id.not_in(friend_set)] if friend_set else [])).group_by(db.Pet.species)).all():
+        if sp in counts:
+            counts[sp] += n
+            counts["all"] += n
+    total = counts[species]
+    pages = max(1, -(-total // PLAZA_PAGE))
+    page = min(max(1, page), pages)
+    online = func.coalesce(db.User.last_seen_at > now - ONLINE_WINDOW, False)
+    listing = base.where(db.Pet.species == species) if species != "all" else base
+    rows = s.execute(listing.order_by(online.desc(), db.Pet.id.desc()).limit(PLAZA_PAGE).offset((page - 1) * PLAZA_PAGE)).all()
     entries = [_entry(s, p, alias, now, *rel.get(p.id, ("none", None))) for p, alias in rows]
     friends = []
     for fid in friend_ids(s, pet.id):
@@ -178,12 +195,18 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime) -> dict:
             import pong
             entry["pong"] = pong.blocker(s, pet, fp, now, pong.clock(), fp.user_id)
             friends.append(entry)
+    for f in friends:
+        if f["species"] in counts:
+            counts[f["species"]] += 1
+            counts["all"] += 1
+    if species != "all":
+        friends = [f for f in friends if f["species"] == species]
     received = []
     for inv in pending_received(s, user.id, now):
         fp, tp = s.get(db.Pet, inv.from_pet_id), s.get(db.Pet, inv.to_pet_id)
         received.append({"id": inv.id, "from": _entry(s, fp, s.get(db.User, fp.user_id).alias, now, "received", inv.id), "to_pet": {"id": tp.id, "name": tp.name}})
     return {"pet": {"id": pet.id, "name": pet.name, "social": can_socialize(pet), "chipped": pet.chip_at is not None},
-            "plaza": [e for e in entries if e["relation"] != "friends"], "friends": friends, "received": received,
+            "plaza": entries, "friends": friends, "page": {"n": page, "pages": pages, "size": PLAZA_PAGE, "total": total, "species": species}, "counts": counts, "received": received,
             "meet_cfg": {"va": pets.CFG["meet_virtual_affection"], "vr": pets.CFG["meet_virtual_ratos"], "oa": pets.CFG["meet_online_affection"], "or": pets.CFG["meet_online_ratos"]}}
 
 
