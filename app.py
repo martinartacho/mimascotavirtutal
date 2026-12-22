@@ -6,7 +6,6 @@ import hmac
 import json
 import os
 import secrets
-import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -374,18 +373,17 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
             "adult_days": pets.ADULT_DAYS,
         }
 
-    guest_hits: dict[str, list[float]] = {}
 
     @app.post("/api/guest", status_code=201)
     def start_guest(body: GuestIn, request: Request, s: Session = Depends(session)):
         if body.species not in pets.SPECIES:
             raise HTTPException(422, "elige una especie")
-        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "?")).split(",")[0].strip()
-        nowt = time.time()
-        recent = [t for t in guest_hits.get(ip, []) if t > nowt - 86400]
-        if len(recent) >= GUEST_PER_IP_DAY:
+        ip = ratelimit.client_ip(request)
+        try:
+            ratelimit.check(f"guest:{ip}", GUEST_PER_IP_DAY, 86400)
+        except HTTPException:
             raise HTTPException(429, "demasiados invitados desde esta conexión hoy: crea una cuenta o prueba mañana")
-        guest_hits[ip] = recent + [nowt]
+        ratelimit.hit(f"guest:{ip}", 86400)
         lang = i18n.clean(request.headers.get("x-lang"))
         name = body.name.strip()[:20] or GUEST_NAMES[lang if lang in ("ca", "en") else "es"][body.species]
         now = now_(s)
@@ -431,7 +429,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
 
     @app.post("/api/register", status_code=201)
     def register(body: Credentials, request: Request, tasks: BackgroundTasks, s: Session = Depends(session)):
-        ip = request.client.host if request.client else "?"
+        ip = ratelimit.client_ip(request)
         ratelimit.check(f"reg:{ip}", 5, 3600)
         ratelimit.hit(f"reg:{ip}", 3600)
         email = body.email.strip().lower()
@@ -668,7 +666,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
 
     @app.post("/api/login")
     def login(body: Credentials, request: Request, s: Session = Depends(session)):
-        ip = request.client.host if request.client else "?"
+        ip = ratelimit.client_ip(request)
         email = body.email.strip().lower()
         ratelimit.check(f"login:{ip}", 30, 900)
         ratelimit.check(f"login:{ip}:{email}", 8, 900)

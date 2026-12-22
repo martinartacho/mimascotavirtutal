@@ -80,6 +80,37 @@ class Base(unittest.TestCase):
         return self.client.post(f"/api/pets/{pid}/act/{need}")
 
 
+class ClientIpTest(unittest.TestCase):
+    def ip(self, peer, header=None):
+        from types import SimpleNamespace
+        import ratelimit
+        headers = {"cf-connecting-ip": header} if header else {}
+        return ratelimit.client_ip(SimpleNamespace(client=SimpleNamespace(host=peer), headers=headers))
+
+    def test_behind_cloudflare_the_real_visitor_ip_is_used(self):
+        self.assertEqual(self.ip("104.22.139.6", "83.45.1.9"), "83.45.1.9")
+        self.assertEqual(self.ip("2606:4700::1", "83.45.1.9"), "83.45.1.9")
+
+    def test_a_forged_header_from_outside_cloudflare_is_ignored(self):
+        self.assertEqual(self.ip("203.0.113.7", "1.2.3.4"), "203.0.113.7")
+
+    def test_a_bad_header_from_cloudflare_falls_back_to_the_peer(self):
+        self.assertEqual(self.ip("104.22.139.6", "no-es-ip"), "104.22.139.6")
+        self.assertEqual(self.ip("104.22.139.6"), "104.22.139.6")
+
+    def test_two_visitors_behind_the_same_edge_do_not_block_each_other(self):
+        import ratelimit
+        ratelimit.clear()
+        os.environ["MASCOTAS2_RATELIMIT"] = "1"
+        self.addCleanup(lambda: os.environ.__setitem__("MASCOTAS2_RATELIMIT", "0"))
+        self.addCleanup(ratelimit.clear)
+        for _ in range(5):
+            ratelimit.hit(f"reg:{self.ip('104.22.139.6', '83.45.1.9')}", 3600)
+        with self.assertRaises(Exception):
+            ratelimit.check(f"reg:{self.ip('104.22.139.6', '83.45.1.9')}", 5, 3600)
+        ratelimit.check(f"reg:{self.ip('104.22.139.6', '90.1.2.3')}", 5, 3600)
+
+
 class RateLimitTest(Base):
     def setUp(self):
         super().setUp()
@@ -2072,6 +2103,11 @@ class GuestTest(Base):
             self.assertIn("invitado", r.json()["detail"].lower())
 
     def test_at_most_five_guests_a_day_from_the_same_place(self):
+        import ratelimit
+        ratelimit.clear()
+        os.environ["MASCOTAS2_RATELIMIT"] = "1"
+        self.addCleanup(lambda: os.environ.__setitem__("MASCOTAS2_RATELIMIT", "0"))
+        self.addCleanup(ratelimit.clear)
         app = create_app(self.engine, secret=secrets.token_urlsafe(24))
         c = TestClient(app)
         codes = [c.post("/api/guest", json={"species": "cat"}).status_code for _ in range(6)]
