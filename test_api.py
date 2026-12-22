@@ -301,6 +301,15 @@ class AdminSettingsTest(Base):
         self.assertEqual(self.client.patch("/api/admin/settings", json={"key": "treat_cost", "value": 9}).status_code, 403)
         self.assertFalse(self.client.get("/api/state").json()["admin"])
 
+    def test_user_list_is_admin_only_and_masks_emails(self):
+        self.assertEqual(self.client.get("/api/admin/users").status_code, 403)
+        self.make_admin()
+        r = self.client.get("/api/admin/users")
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertEqual(d["total"], len(d["users"]))
+        self.assertTrue(all("***@" in u["email"] or u["email"] == "(invitado)" for u in d["users"]))
+
     def test_a_changed_value_applies_everywhere_and_is_validated(self):
         self.make_admin()
         self.assertTrue(self.client.get("/api/state").json()["admin"])
