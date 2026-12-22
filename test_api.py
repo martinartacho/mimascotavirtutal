@@ -80,6 +80,41 @@ class Base(unittest.TestCase):
         return self.client.post(f"/api/pets/{pid}/act/{need}")
 
 
+class SeoTest(Base):
+    def test_robots_blocks_only_the_api_and_points_to_the_sitemap(self):
+        r = self.client.get("/robots.txt")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Disallow: /api/", r.text)
+        self.assertIn("/sitemap.xml", r.text)
+        self.assertNotIn("Disallow: /\n", r.text)
+
+    def test_sitemap_lists_home_rules_and_privacy_in_three_languages(self):
+        r = self.client.get("/sitemap.xml")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("xml", r.headers["content-type"])
+        for path in ("/normas?lang=ca", "/privacidad?lang=es", "/privacitat?lang=ca", "/privacy?lang=en"):
+            self.assertIn(path, r.text)
+        self.assertEqual(r.text.count("<url>"), 7)
+        self.assertNotIn("/api/", r.text)
+
+    def test_public_pages_have_canonical_hreflang_and_description(self):
+        for path, lang in (("/normas?lang=ca", "ca"), ("/privacy?lang=en", "en")):
+            html = self.client.get(path).text
+            self.assertIn('rel="canonical"', html)
+            self.assertIn('hreflang="x-default"', html)
+            self.assertIn('name="description"', html)
+            self.assertIn(f'<html lang="{lang}">', html)
+
+    def test_home_has_title_canonical_share_image_and_structured_data(self):
+        html = self.client.get("/").text
+        self.assertIn("juego gratis", html)
+        self.assertIn('rel="canonical"', html)
+        self.assertIn("/static/og.png", html)
+        self.assertIn("application/ld+json", html)
+        self.assertNotIn("__BASE__", html)
+        self.assertEqual(self.client.get("/static/og.png").status_code, 200)
+
+
 class ClientIpTest(unittest.TestCase):
     def ip(self, peer, header=None):
         from types import SimpleNamespace
@@ -1904,8 +1939,8 @@ class RulesFileTest(Base):
 class ShareTest(Base):
     def test_page_has_a_preview_for_shared_links_and_a_share_button(self):
         page = self.client.get("/").text
-        self.assertIn('<meta property="og:title" content="Mascotas">', page)
-        self.assertRegex(page, r'<meta property="og:image" content="https?://[^"]+/static/icons/icon-512\.png">')
+        self.assertIn('<meta property="og:title" content="Mascotas: juego gratis para cuidar tu mascota virtual">', page)
+        self.assertRegex(page, r'<meta property="og:image" content="https?://[^"]+/static/og\.png">')
         self.assertNotIn("__BASE__", page)
         self.assertIn("menuShare", page)
         self.assertEqual(self.client.get("/static/icons/icon-512.png").status_code, 200)
