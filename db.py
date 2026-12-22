@@ -195,7 +195,7 @@ class ActivityLog(Base):
     __tablename__ = "activity_log"
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    at: Mapped[datetime] = mapped_column(DateTime)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
     kind: Mapped[str] = mapped_column(String(60))
     tag: Mapped[str | None] = mapped_column(String(16), nullable=True)
     is_action: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -277,6 +277,8 @@ def make_engine(url: str):
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection INT NOT NULL DEFAULT 60"))
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))
+        if not conn.execute(text("SHOW INDEX FROM activity_log WHERE Key_name = 'ix_activity_log_at'")).first():
+            conn.execute(text("CREATE INDEX ix_activity_log_at ON activity_log (at)"))
     return engine
 
 

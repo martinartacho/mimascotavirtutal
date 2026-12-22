@@ -20,7 +20,7 @@ Web: https://mimascotavirtual.com · Las reglas están en [REGLAS.md](REGLAS.md)
 - **Protectora de adopción:** al borrar la cuenta, las mascotas pasan a un usuario del sistema (`is_system`) y esperan casa. Otro jugador puede adoptarlas gratis, con las mismas reglas de adopción.
 - **Vecindario:** 12 mascotas fijas en la Plaza (`residents.py`), congeladas en el tiempo, para que los jugadores nuevos siempre tengan con quién hacer amistad. Aceptan la amistad al momento, con un máximo de 2 por jugador, y no juegan al ping-pong ni quedan.
 - **Administración:** en ☰ → 🛠️ Admin están 👥 Usuarios (lista con correos ocultos en parte), 📊 Actividad y ⚙️ Valores. Solo la ven las cuentas marcadas como administradoras.
-- **Actividad (solo administración):** cada acción y cada movimiento de ratos se apunta (`activity.py`, tabla `activity_log`); se ve en ☰ → 📊 Actividad. Si un jugador borra su cuenta, sus datos quedan sin identificar.
+- **Actividad (solo administración):** cada acción y cada movimiento de ratos se apunta (`activity.py`, tabla `activity_log`); se ve en ☰ → 🛠️ Admin → 📊 Actividad. Se guardan 90 días: lo anterior se borra solo cada 15 minutos, por lotes. Si un jugador borra su cuenta, sus datos quedan sin identificar.
 - **Bienestar:** se mide el tiempo con el juego a la vista (`usage.py`, tabla `usage_day`). Al jugador se le da un aviso amable pasado un tiempo al día; la administración ve una tabla con quién se pasa varios días seguidos. Los umbrales se cambian en ⚙️ Valores.
 - **Versión visible** en el menú, y aviso «Hay una versión nueva» si la página abierta ya no coincide con el servidor.
 

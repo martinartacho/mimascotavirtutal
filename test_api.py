@@ -2135,6 +2135,20 @@ class GuestTest(Base):
         self.assertEqual(guest.post("/api/guest/upgrade", json={"email": "ana@example.com", "password": PW, "alias": "ana2"}).status_code, 409)
         self.assertTrue(guest.get("/api/state").json()["guest"])
 
+    def test_activity_older_than_90_days_is_purged(self):
+        import reminders
+        from sqlalchemy.orm import Session
+
+        self.client.get("/api/state")
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO activity_log (user_id, at, kind, is_action, ratos_in, ratos_out) VALUES (NULL, :a, 'old', 1, 0, 0), (NULL, :b, 'new', 1, 0, 0)"),
+                      {"a": self.gnow() - timedelta(days=91), "b": self.gnow() - timedelta(days=89)})
+        with Session(self.engine) as s:
+            self.assertEqual(reminders.purge_activity(s, self.gnow()), 1)
+        with self.engine.connect() as c:
+            self.assertEqual(c.execute(text("SELECT COUNT(*) FROM activity_log WHERE kind = 'old'")).scalar(), 0)
+            self.assertEqual(c.execute(text("SELECT COUNT(*) FROM activity_log WHERE kind = 'new'")).scalar(), 1)
+
     def test_idle_guests_are_deleted_with_their_pet(self):
         import reminders
         from sqlalchemy.orm import Session

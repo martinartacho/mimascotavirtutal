@@ -5,7 +5,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 import db
@@ -73,6 +73,7 @@ def scan_adopt(s: Session, now: datetime, real_now: datetime, mailer, base_url: 
 
 
 GUEST_IDLE = timedelta(days=14)
+ACTIVITY_KEEP = timedelta(days=90)
 
 
 def purge_guests(s: Session, now: datetime) -> int:
@@ -82,6 +83,18 @@ def purge_guests(s: Session, now: datetime) -> int:
         s.delete(s.get(db.User, uid))
     s.commit()
     return len(ids)
+
+
+def purge_activity(s: Session, now: datetime) -> int:
+    """The activity log keeps 90 days; older rows go in small batches so the table is never locked for long."""
+    total = 0
+    while True:
+        ids = s.scalars(select(db.ActivityLog.id).where(db.ActivityLog.at < now - ACTIVITY_KEEP).limit(5000)).all()
+        if not ids:
+            return total
+        s.execute(delete(db.ActivityLog).where(db.ActivityLog.id.in_(ids)))
+        s.commit()
+        total += len(ids)
 
 
 def start(session_factory, mailer, base_url: str, offset_hours) -> threading.Thread:
@@ -97,6 +110,7 @@ def start(session_factory, mailer, base_url: str, offset_hours) -> threading.Thr
                     scan(s, now, real, mailer, base_url)
                     scan_adopt(s, now, real, mailer, base_url)
                     purge_guests(s, now)
+                    purge_activity(s, now)
             except Exception:
                 log.exception("reminder scan failed")
 
