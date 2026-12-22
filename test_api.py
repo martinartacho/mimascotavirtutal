@@ -1984,3 +1984,104 @@ class AdoptReminderTest(Base):
     def test_an_old_account_is_left_alone(self):
         self.advance(24 * 15)
         self.assertEqual(self.scan(), 0)
+
+
+class GuestTest(Base):
+    def new_guest(self, species="cat", name="", lang=None):
+        app = create_app(self.engine, secret=secrets.token_urlsafe(24))
+        guest = TestClient(app)
+        headers = {"x-lang": lang} if lang else {}
+        r = guest.post("/api/guest", json={"species": species, "name": name}, headers=headers)
+        return guest, r
+
+    def test_a_guest_starts_with_one_pet_and_the_basic_ratos(self):
+        guest, r = self.new_guest("dog")
+        self.assertEqual(r.status_code, 201)
+        state = guest.get("/api/state").json()
+        self.assertTrue(state["guest"])
+        self.assertIsNone(state["invite"])
+        self.assertEqual(state["ratos"], pets.CFG["start_ratos"] + pets.CFG["pay_weekly"])
+        self.assertEqual([(p["species"], p["name"], p["stage"]) for p in state["pets"]], [("dog", "Mi perro", "adulto")])
+        self.assertEqual(guest.post("/api/pets", json={"name": "Otra", "species": "cat"}).status_code, 409)
+        _, r = self.new_guest("dragon")
+        self.assertEqual(r.status_code, 422)
+        g2, _ = self.new_guest("rabbit", "Nube")
+        self.assertEqual(g2.get("/api/state").json()["pets"][0]["name"], "Nube")
+        g3, _ = self.new_guest("cat", lang="ca")
+        self.assertEqual(g3.get("/api/state").json()["pets"][0]["name"], "El meu gat")
+
+    def test_basic_care_and_the_basic_shop_work(self):
+        guest, _ = self.new_guest()
+        pid = guest.get("/api/state").json()["pets"][0]["id"]
+        self.assertEqual(guest.post("/api/shop/checkout", json={"items": {"food_cat": 1, "water": 1}}).status_code, 200)
+        self.assertEqual(guest.post(f"/api/pets/{pid}/act/water").status_code, 200)
+        aisles = [a["key"] for a in guest.get("/api/shop").json()["aisles"]]
+        self.assertNotIn("services", aisles)
+        self.assertNotIn("acc", aisles)
+        self.assertIn("food", aisles)
+        self.assertEqual(guest.post("/api/shop/checkout", json={"items": {"groom": 1}}).status_code, 403)
+
+    def test_the_social_and_premium_places_are_locked(self):
+        guest, _ = self.new_guest()
+        pid = guest.get("/api/state").json()["pets"][0]["id"]
+        for method, url, body in (
+            ("get", f"/api/pets/{pid}/plaza", None), ("post", f"/api/pets/{pid}/plaza/invite", {"to": 1}),
+            ("post", f"/api/pets/{pid}/clinic/chip", None), ("post", f"/api/pets/{pid}/groom", None),
+            ("post", f"/api/pets/{pid}/holiday", {"days": 1}), ("get", f"/api/pets/{pid}/wardrobe", None),
+            ("post", f"/api/pets/{pid}/school/start", {"order": "sit"}), ("post", "/api/account/reminders", {"on": False}),
+        ):
+            r = guest.request(method, url, json=body) if body is not None else guest.request(method, url)
+            self.assertEqual(r.status_code, 403, url)
+            self.assertIn("invitado", r.json()["detail"].lower())
+
+    def test_at_most_five_guests_a_day_from_the_same_place(self):
+        app = create_app(self.engine, secret=secrets.token_urlsafe(24))
+        c = TestClient(app)
+        codes = [c.post("/api/guest", json={"species": "cat"}).status_code for _ in range(6)]
+        self.assertEqual(codes, [201] * 5 + [429])
+
+    def test_registering_keeps_the_pet_and_unlocks_everything(self):
+        guest, _ = self.new_guest("rabbit", "Nube")
+        before = guest.get("/api/state").json()
+        r = guest.post("/api/guest/upgrade", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"})
+        self.assertEqual(r.status_code, 200)
+        after = guest.get("/api/state").json()
+        self.assertFalse(after["guest"])
+        self.assertEqual([p["name"] for p in after["pets"]], ["Nube"])
+        self.assertEqual(after["ratos"], before["ratos"])
+        self.assertEqual(after["alias"], "nuevo")
+        pid = after["pets"][0]["id"]
+        self.assertNotEqual(guest.get(f"/api/pets/{pid}/plaza").status_code, 403)
+        self.assertEqual(guest.post("/api/guest/upgrade", json={"email": "otro@example.com", "password": PW, "alias": "otro"}).status_code, 409)
+        other = TestClient(create_app(self.engine, secret=secrets.token_urlsafe(24)))
+        self.assertEqual(other.post("/api/login", json={"email": "nuevo@example.com", "password": PW}).status_code, 200)
+
+    def test_upgrade_checks_the_form_and_the_email(self):
+        guest, _ = self.new_guest()
+        self.assertEqual(guest.post("/api/guest/upgrade", json={"email": "mal", "password": PW, "alias": "ok1"}).status_code, 422)
+        self.assertEqual(guest.post("/api/guest/upgrade", json={"email": "ana@example.com", "password": PW, "alias": "ana2"}).status_code, 409)
+        self.assertTrue(guest.get("/api/state").json()["guest"])
+
+    def test_idle_guests_are_deleted_with_their_pet(self):
+        import reminders
+        from sqlalchemy.orm import Session
+
+        guest, _ = self.new_guest()
+        with Session(self.engine) as s:
+            self.assertEqual(reminders.purge_guests(s, self.gnow() + timedelta(days=13)), 0)
+            self.assertEqual(reminders.purge_guests(s, self.gnow() + timedelta(days=15)), 1)
+        with self.engine.connect() as c:
+            self.assertEqual(c.execute(text("SELECT COUNT(*) FROM users WHERE is_guest = 1")).scalar(), 0)
+            self.assertEqual(c.execute(text("SELECT COUNT(*) FROM pets WHERE user_id NOT IN (SELECT id FROM users)")).scalar(), 0)
+        self.assertEqual(self.client.get("/api/state").status_code, 200)
+
+    def test_a_guest_plays_even_when_the_server_asks_for_verified_emails(self):
+        strict = TestClient(create_app(self.engine, secret=secrets.token_urlsafe(24), require_verify=True, mailer=lambda *a: None))
+        self.assertEqual(strict.post("/api/guest", json={"species": "cat"}).status_code, 201)
+        state = strict.get("/api/state").json()
+        self.assertTrue(state["guest"])
+        pid = state["pets"][0]["id"]
+        self.assertEqual(strict.post("/api/shop/checkout", json={"items": {"food_cat": 1, "water": 1}}).status_code, 200)
+        self.assertEqual(strict.post(f"/api/pets/{pid}/act/food").status_code, 200)
+        self.assertEqual(strict.post("/api/guest/upgrade", json={"email": "estricto@example.com", "password": PW, "alias": "estricto"}).status_code, 200)
+        self.assertTrue(strict.get("/api/state").json()["unverified"])
