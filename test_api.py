@@ -2085,3 +2085,19 @@ class GuestTest(Base):
         self.assertEqual(strict.post(f"/api/pets/{pid}/act/food").status_code, 200)
         self.assertEqual(strict.post("/api/guest/upgrade", json={"email": "estricto@example.com", "password": PW, "alias": "estricto"}).status_code, 200)
         self.assertTrue(strict.get("/api/state").json()["unverified"])
+
+
+class PrivacyTest(Base):
+    def test_the_privacy_page_exists_in_three_languages(self):
+        for lang, word in (("es", "Qué datos guardamos"), ("ca", "Quines dades guardem"), ("en", "What data we keep")):
+            r = self.client.get(f"/privacidad?lang={lang}")
+            self.assertEqual(r.status_code, 200)
+            self.assertIn(word, r.text)
+            self.assertIn("hartachoorg@gmail.com", r.text)
+            self.assertNotIn("{contact}", r.text)
+        self.assertEqual(self.client.get("/privacitat?lang=ca").status_code, 200)
+
+    def test_the_game_links_to_it(self):
+        page = self.client.get("/").text
+        self.assertIn("welcomePrivacy", page)
+        self.assertIn("/privacidad?lang=", page)
