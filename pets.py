@@ -66,6 +66,9 @@ def affection_now(s: Session, pet: db.Pet, now: datetime) -> float:
 def add_affection(s: Session, pet: db.Pet, points: int, now: datetime) -> int:
     new = min(100, round(affection_now(s, pet, now)) + points)
     pet.affection, pet.affection_at = new, now
+    if new >= 100:
+        import achievements
+        achievements.grant(s, pet, "affection_100", now)
     return new
 
 

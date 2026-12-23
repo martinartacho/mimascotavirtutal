@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 import db
@@ -1479,6 +1479,91 @@ class SchoolTimingTest(SchoolBase):
         self.assertEqual(school.marker(1000, 1.0), 1)
         self.assertAlmostEqual(school.marker(1500, 1.0), 0.5)
         self.assertAlmostEqual(school.marker(2000, 1.0), 0)
+
+
+class AchievementsTest(PlazaBase):
+    def setUp(self):
+        super().setUp()
+        self.mine = self.chipped_pet(self.client, "Misi")
+        self.bea = self.other_player()
+        self.theirs = self.chipped_pet(self.bea, "Rex")
+
+    def view(self, client, pid):
+        r = client.get(f"/api/pets/{pid}/plaza")
+        self.assertEqual(r.status_code, 200)
+        return r.json()
+
+    def keys(self, pid):
+        with self.engine.begin() as c:
+            return {r[0] for r in c.execute(text("SELECT `key` FROM achievements WHERE pet_id = :p"), {"p": pid})}
+
+    def sql(self, q, **p):
+        with self.engine.begin() as c:
+            c.execute(text(q), p)
+
+    def test_home_days_accessories_and_affection_are_granted_once(self):
+        self.sql("UPDATE events SET at = :t WHERE pet_id = :p AND kind = 'adopted'", t=self.gnow() - timedelta(days=101), p=self.mine)
+        self.sql("UPDATE pets SET accessories = 'collar,hat', affection = 100, affection_at = :n WHERE id = :p", n=self.gnow(), p=self.mine)
+        self.view(self.client, self.mine)
+        got = self.keys(self.mine)
+        self.assertTrue({"home_30", "home_100", "acc_1", "acc_2", "affection_100"} <= got)
+        self.assertNotIn("home_365", got)
+        self.view(self.client, self.mine)
+        self.assertEqual(self.keys(self.mine), got)
+
+    def test_friendship_and_pong_wins_count(self):
+        self.sql("INSERT INTO invitations (from_pet_id, to_pet_id, status, created_at) VALUES (:a, :b, 'accepted', :n)", a=self.mine, b=self.theirs, n=self.gnow())
+        with Session(self.engine) as s:
+            s.add(db.PongGame(from_pet_id=self.mine, to_pet_id=self.theirs, status="done", created_at=self.gnow(), done_at=self.gnow(), winner="a", counted=True))
+            s.add(db.PongGame(from_pet_id=self.theirs, to_pet_id=self.mine, status="done", created_at=self.gnow(), done_at=self.gnow(), winner="a", counted=True))
+            s.commit()
+        self.view(self.client, self.mine)
+        self.assertEqual(self.keys(self.mine), {"friend_1", "pong_win_1"})
+        self.view(self.bea, self.theirs)
+        self.assertEqual(self.keys(self.theirs), {"friend_1", "pong_win_1"})
+
+    def test_news_show_recent_chipped_pets_only_and_newest_first(self):
+        self.sql("UPDATE pets SET accessories = 'hat' WHERE id = :p", p=self.mine)
+        self.view(self.client, self.mine)
+        self.sql("INSERT INTO achievements (pet_id, `key`, at) VALUES (:p, 'diploma', :t)", p=self.mine, t=self.gnow() + timedelta(minutes=0))
+        news = self.view(self.bea, self.theirs)["news"]
+        self.assertIn("acc_1", [n["key"] for n in news if n["pet"] == "Misi"])
+        self.assertTrue(all(not n["mine"] for n in news if n["pet"] == "Misi"))
+        self.assertTrue(all(n["owner"] == "ana" for n in news if n["pet"] == "Misi"))
+        self.sql("UPDATE achievements SET at = :t", t=self.gnow() - timedelta(days=61))
+        self.assertEqual(self.view(self.bea, self.theirs)["news"], [])
+        self.sql("UPDATE achievements SET at = :t", t=self.gnow())
+        self.sql("UPDATE pets SET chip_at = NULL WHERE id = :p", p=self.mine)
+        self.assertFalse([n for n in self.view(self.bea, self.theirs)["news"] if n["pet"] == "Misi"])
+
+    def test_news_are_limited_to_twenty(self):
+        import achievements
+
+        for i in range(25):
+            self.sql("INSERT INTO achievements (pet_id, `key`, at) VALUES (:p, :k, :t)", p=self.mine, k=f"x{i}", t=self.gnow() - timedelta(minutes=i))
+        with Session(self.engine) as s:
+            n = len(achievements.news(s, s.scalars(select(db.User).limit(1)).one(), self.gnow()))
+        self.assertEqual(n, achievements.NEWS_MAX)
+
+    def test_each_tile_carries_up_to_three_medals_newest_first(self):
+        for i, k in enumerate(["acc_1", "friend_1", "home_30", "diploma"]):
+            self.sql("INSERT INTO achievements (pet_id, `key`, at) VALUES (:p, :k, :t)", p=self.mine, k=k, t=self.gnow() - timedelta(hours=4 - i))
+        entry = next(e for e in self.view(self.bea, self.theirs)["plaza"] if e["id"] == self.mine)
+        self.assertEqual(entry["medals"], ["diploma", "home_30", "friend_1"])
+
+    def test_backfill_gives_old_medals_without_flooding_the_news_and_runs_once(self):
+        import achievements
+
+        self.sql("UPDATE pets SET accessories = 'hat' WHERE id = :p", p=self.mine)
+        self.sql("DELETE FROM kv WHERE `key` = :k", k=achievements.BACKFILL_FLAG)
+        with Session(self.engine) as s:
+            achievements.backfill(s, self.gnow())
+        self.assertIn("acc_1", self.keys(self.mine))
+        self.assertEqual(self.view(self.bea, self.theirs)["news"], [])
+        self.sql("DELETE FROM achievements")
+        with Session(self.engine) as s:
+            achievements.backfill(s, self.gnow())
+        self.assertEqual(self.keys(self.mine), set())
 
 
 class LandingTest(Base):

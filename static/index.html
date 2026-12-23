@@ -670,9 +670,18 @@ async function refreshPlaza() {
   if (plazaSp !== 'all' && !d.counts[plazaSp]) { plazaSp = 'all'; plazaPage = 1; localStorage.setItem('plazaSp', 'all'); return refreshPlaza(); }
   drawPlaza();
 }
+const ACH = { order_sit: ['🎓', 'aprendió «Sentarse»'], order_paw: ['🎓', 'aprendió «Dar la pata»'], order_stay: ['🎓', 'aprendió «Quieto»'], order_come: ['🎓', 'aprendió «Ven»'], diploma: ['🎓', 'se diplomó en la escuela'], affection_100: ['💗', 'llegó a cariño 100'],
+  pong_win_1: ['🏓', 'ganó su primer ping-pong'], pong_win_10: ['🏓', 'ha ganado 10 partidas de ping-pong'], acc_1: ['🎀', 'se puso su primer accesorio'], acc_2: ['🎀', 'va con 2 accesorios a la vez'],
+  friend_1: ['🤝', 'hizo su primera amistad'], friend_5: ['🤝', 'ya tiene 5 amistades'], home_30: ['🏠', 'cumple 30 días en casa'], home_100: ['🏠', 'cumple 100 días en casa'], home_365: ['🏠', 'cumple un año en casa'] };
+const medalIcons = e => (e.medals || []).map(k => (ACH[k] || [''])[0]).join('');
+const agoText = m => m < 1 ? tx('ahora mismo') : m < 60 ? tx(`hace ${m} min`) : m < 1440 ? tx(`hace ${Math.floor(m / 60)} h`) : tx(`hace ${Math.floor(m / 1440)} d`);
+function newsBlock(list) {
+  if (!list || !list.length) return '';
+  return `<details class="newsBox" style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">📣 ${tx('Vida social')}</summary>${list.map(n => { const a = ACH[n.key]; return a ? `<div class="meta" style="margin:4px 0">${a[0]} ${ICON[n.species]} <b data-i18n-skip>${esc(n.pet)}</b> <span data-i18n-skip>(${esc(n.owner)})</span> ${tx(a[1])} · ${agoText(n.minutes)}</div>` : ''; }).join('')}</details>`;
+}
 function plazaTile(e) {
   const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
-  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${(e.worn || []).join('')} ${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
+  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${(e.worn || []).join('')}${medalIcons(e)} ${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
 }
 function drawPlaza() {
   const d = plazaData; if (!d) return;
@@ -688,10 +697,11 @@ function drawPlaza() {
       : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
       : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
     const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`], ['pong', '🏓 Ping-pong en directo', 'dos tiempos · cariño y ratos']].map(([k, t, g]) => `<div style="margin:6px 0"><button ${(k === 'pong' ? o.pong : o.meet[k]) ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${(k === 'pong' ? o.pong : o.meet[k]) ? esc(k === 'pong' ? o.pong : o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
-    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div><div class="meta">${STAGE[o.stage]} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
+    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div>${(o.medals || []).length ? `<div class="meta">${o.medals.map(k => ACH[k] ? `${ACH[k][0]} ${tx(ACH[k][1])}` : '').join(' · ')}</div>` : ''}<div class="meta">${STAGE[o.stage]} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
   }
   $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
     + recv
+    + newsBlock(d.news)
     + filters
     + `<div class="legend"><i style="border-color:#2e7d5b;background:#e1f3e7"></i>amiga<i style="border-color:#5b8fd6;border-style:dashed;background:#eaf1fb"></i>petición</div>`
     + (all.length ? `<div class="chips">${all.map(plazaTile).join('')}</div>` : `<div class="meta">${plazaSp === 'all' ? 'Ahora mismo no hay más mascotas con xip en la plaza.' : 'No hay mascotas de esa especie en la plaza.'}</div>`)
