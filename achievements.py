@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 import db
@@ -23,8 +23,14 @@ def has(s: Session, pet_id: int, key: str) -> bool:
     return s.get(db.Achievement, (pet_id, key)) is not None
 
 
+def eligible(s: Session, pet: db.Pet) -> bool:
+    import residents
+
+    return not residents.is_resident(s, pet)
+
+
 def grant(s: Session, pet: db.Pet, key: str, at: datetime) -> bool:
-    if has(s, pet.id, key):
+    if has(s, pet.id, key) or not eligible(s, pet):
         return False
     s.add(db.Achievement(pet_id=pet.id, key=key, at=at))
     return True
@@ -61,6 +67,8 @@ def reached(s: Session, pet: db.Pet, now: datetime, have: set[str]) -> list[str]
 
 
 def check(s: Session, pet: db.Pet, now: datetime, at: datetime | None = None) -> None:
+    if not eligible(s, pet):
+        return
     have = set(s.scalars(select(db.Achievement.key).where(db.Achievement.pet_id == pet.id)).all())
     for key in reached(s, pet, now, have):
         if key not in have:
@@ -69,7 +77,16 @@ def check(s: Session, pet: db.Pet, now: datetime, at: datetime | None = None) ->
     s.flush()
 
 
+def purge_residents(s: Session) -> None:
+    import residents
+
+    ids = select(db.Pet.id).join(db.User, db.User.id == db.Pet.user_id).where(db.User.email == residents.RESIDENTS_EMAIL)
+    s.execute(delete(db.Achievement).where(db.Achievement.pet_id.in_(ids)))
+    s.commit()
+
+
 def backfill(s: Session, now: datetime) -> None:
+    purge_residents(s)
     if s.get(db.Kv, BACKFILL_FLAG) is not None:
         return
     old = now - timedelta(days=NEWS_DAYS + 40)
@@ -93,6 +110,6 @@ def news(s: Session, user: db.User, now: datetime) -> list[dict]:
     import residents
 
     rows = s.execute(select(db.Achievement, db.Pet, db.User.alias).join(db.Pet, db.Pet.id == db.Achievement.pet_id).join(db.User, db.User.id == db.Pet.user_id).where(
-        db.Achievement.at > now - timedelta(days=NEWS_DAYS), db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill")), db.User.email != residents.SHELTER_EMAIL
+        db.Achievement.at > now - timedelta(days=NEWS_DAYS), db.Pet.chip_at.is_not(None), db.Pet.state.in_(("ok", "ill")), db.User.email.not_in((residents.SHELTER_EMAIL, residents.RESIDENTS_EMAIL))
     ).order_by(db.Achievement.at.desc(), db.Achievement.key).limit(NEWS_MAX)).all()
     return [{"pet": p.name, "species": p.species, "owner": alias, "key": a.key, "minutes": max(0, int((now - a.at).total_seconds() // 60)), "mine": p.user_id == user.id} for a, p, alias in rows]
