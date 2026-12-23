@@ -106,6 +106,8 @@ def _pay(s: Session, pet: db.Pet, other: db.Pet, now: datetime, affection: int, 
     pets.add_affection(s, pet, affection, now)
     s.get(db.User, pet.user_id).ratos += ratos
     pets.log(s, pet, now, "pong", text)
+    import achievements
+    achievements.check(s, pet, now)
     notify.send(s, pet.user_id, "pong", f"🏓 {text}", now)
 
 

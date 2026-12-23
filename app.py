@@ -189,6 +189,8 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     with Session_() as boot:
         pets.backfill_diary(boot)
         pets.load_settings(boot)
+        import achievements
+        achievements.backfill(boot, datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0))
         if seed_residents if seed_residents is not None else os.environ.get("MASCOTAS2_RESIDENTS", "1") == "1":
             residents.setup(boot, hash_password(secrets.token_urlsafe(32)), datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0))
     if os.environ.get("MASCOTAS2_REMINDERS", "1") == "1":

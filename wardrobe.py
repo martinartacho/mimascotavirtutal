@@ -48,6 +48,8 @@ def wear(s: Session, user: db.User, pet: db.Pet, key: str, now: datetime) -> Non
     pets.add_affection(s, pet, 0, now)
     pet.accessories = ",".join(on + [key])
     pets.log(s, pet, now, "acc", f"Se pone: {item['name']}.")
+    import achievements
+    achievements.check(s, pet, now)
 
 
 def unwear(s: Session, user: db.User, pet: db.Pet, key: str, now: datetime) -> None:

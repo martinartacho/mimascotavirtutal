@@ -161,7 +161,9 @@ def _entry(s: Session, pet: db.Pet, alias: str, now: datetime, relation: str = "
 
 
 def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime, species: str = "all", page: int = 1) -> dict:
+    import achievements
     pets.tick(s, pet, now)
+    achievements.check(s, pet, now)
     rel: dict[int, tuple[str, int]] = {}
     for inv in s.scalars(select(db.Invitation).where(or_(db.Invitation.from_pet_id == pet.id, db.Invitation.to_pet_id == pet.id), _alive_invitation(now))).all():
         other = inv.to_pet_id if inv.from_pet_id == pet.id else inv.from_pet_id
@@ -205,14 +207,20 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime, species: str = 
     for inv in pending_received(s, user.id, now):
         fp, tp = s.get(db.Pet, inv.from_pet_id), s.get(db.Pet, inv.to_pet_id)
         received.append({"id": inv.id, "from": _entry(s, fp, s.get(db.User, fp.user_id).alias, now, "received", inv.id), "to_pet": {"id": tp.id, "name": tp.name}})
+    med = achievements.medals(s, [e["id"] for e in entries + friends])
+    for e in entries + friends:
+        e["medals"] = med.get(e["id"], [])
     return {"pet": {"id": pet.id, "name": pet.name, "social": can_socialize(pet), "chipped": pet.chip_at is not None},
-            "plaza": entries, "friends": friends, "page": {"n": page, "pages": pages, "size": PLAZA_PAGE, "total": total, "species": species}, "counts": counts, "received": received,
+            "news": achievements.news(s, user, now), "plaza": entries, "friends": friends, "page": {"n": page, "pages": pages, "size": PLAZA_PAGE, "total": total, "species": species}, "counts": counts, "received": received,
             "meet_cfg": {"va": pets.CFG["meet_virtual_affection"], "vr": pets.CFG["meet_virtual_ratos"], "oa": pets.CFG["meet_online_affection"], "or": pets.CFG["meet_online_ratos"]}}
 
 
 def _link(s: Session, a: db.Pet, b: db.Pet, now: datetime) -> None:
     pets.log(s, a, now, "friend", f"Ahora es amiga de {b.name} ({s.get(db.User, b.user_id).alias}).".replace("amiga", "amiga" if a.sex == "f" else "amigo"))
     pets.log(s, b, now, "friend", f"Ahora es amiga de {a.name} ({s.get(db.User, a.user_id).alias}).".replace("amiga", "amiga" if b.sex == "f" else "amigo"))
+    import achievements
+    achievements.check(s, a, now)
+    achievements.check(s, b, now)
     for x, y in ((a, b), (b, a)):
         notify.send(s, x.user_id, "friend", f"🤝 {x.name} y {y.name} ({s.get(db.User, y.user_id).alias}) ya son amigas.", now)
 

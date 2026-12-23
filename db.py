@@ -77,6 +77,14 @@ class Pet(Base):
     diploma_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class Achievement(Base):
+    __tablename__ = "achievements"
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(16), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime)
+    __table_args__ = (Index("achievements_at", "at"),)
+
+
 class Invitation(Base):
     __tablename__ = "invitations"
     id: Mapped[int] = mapped_column(primary_key=True)
