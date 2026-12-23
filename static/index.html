@@ -480,7 +480,7 @@ function drawSchool() {
   if (schoolGame) return;
   const sc = p.school;
   const rows = sc.orders.map(o => `<div class="row" style="margin:6px 0;align-items:center"><div><b>${esc(o.name)}</b> <span class="meta">${o.learned ? '✅ Aprendida' : o.playable ? '●'.repeat(o.passes) + '○'.repeat(sc.needed - o.passes) : 'pronto'}</span></div>${o.playable && !o.learned && sc.can && sc.have > 0 ? `<button data-schoolgo="${o.key}">Clase</button>` : ''}</div>`).join('');
-  $('schoolBody').innerHTML = `<div class="meta">Imita el gesto: mira la secuencia y repítela. Sin castigos: si hoy no sale, se prueba otro día.</div>${rows}<div class="meta">${sc.have > 0 ? `Tienes ${sc.have} «Clase de adiestramiento» en la despensa.` : (sc.cost === 1 ? 'Se compra en el 🛒 Súper (🎟️ Servicios): 1 rato.' : `Se compra en el 🛒 Súper (🎟️ Servicios): ${sc.cost} ratos.`)}</div>`
+  $('schoolBody').innerHTML = `<div class="meta">Imita el gesto: mira la secuencia y repítela. Sin castigos: si hoy no sale, se prueba otro día.</div><div class="meta">Quieto y Ven: da el premio cuando el marcador esté en la zona verde. Con 2 aciertos de 3, la clase está superada.</div>${rows}<div class="meta">${sc.have > 0 ? `Tienes ${sc.have} «Clase de adiestramiento» en la despensa.` : (sc.cost === 1 ? 'Se compra en el 🛒 Súper (🎟️ Servicios): 1 rato.' : `Se compra en el 🛒 Súper (🎟️ Servicios): ${sc.cost} ratos.`)}</div>`
     + (sc.reason ? `<div class="banner" style="margin-top:10px">${esc(sc.reason)}</div>` : '') + (sc.diploma ? '<div class="banner info" style="margin-top:10px">🎓 ¡Diplomada!</div>' : '');
 }
 async function schoolStart(order) {
@@ -488,6 +488,7 @@ async function schoolStart(order) {
   if (!r) return;
   show(r.state);
   const g = schoolGame = { ...r.game, answer: [] };
+  if (g.kind === 'timing') return schoolTiming(g);
   for (let i = 0; i < g.sequence.length; i++) {
     if (schoolGame !== g) return;
     $('schoolBody').innerHTML = `<div class="meta">Mira bien los gestos…</div><div style="font-size:4rem;text-align:center;min-height:5rem">${GEST[g.sequence[i]]}</div>`;
@@ -496,6 +497,36 @@ async function schoolStart(order) {
     await wait(g.show_seconds * 420);
   }
   if (schoolGame === g) drawSchoolInput();
+}
+function schoolTiming(g) {
+  g.taps = []; g.marks = [];
+  const t0 = performance.now(), at = () => Math.round(performance.now() - t0);
+  const pos = ms => { const u = (ms / 1000 / g.trip) % 2; return u <= 1 ? u : 2 - u; };
+  const margin = 0.15 / g.trip;
+  const paint = () => {
+    const i = g.taps.length;
+    $('schoolBody').innerHTML = `<div class="meta">${tx('Dale el premio cuando el marcador esté en la zona verde.')}</div><div class="meta">${tx('Intento')} ${Math.min(i + 1, g.tries)}/${g.tries} · ${g.marks.map(m => m ? '✅' : '❌').join(' ')}</div><div id="schoolBar" style="position:relative;height:34px;border-radius:17px;background:#eee;margin:14px 0;overflow:hidden"><div style="position:absolute;top:0;bottom:0;left:${g.zones[i] * 100}%;width:${g.width * 100}%;background:#8fd19e"></div><div id="schoolMark" style="position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#2d6a4f;border-radius:3px"></div></div><div class="row" style="justify-content:center"><button id="schoolTap" data-schooltap style="font-size:1.4rem">${tx('🍖 ¡Premio!')}</button></div>`;
+  };
+  paint();
+  const loop = () => {
+    if (schoolGame !== g) return;
+    const m = $('schoolMark'); if (m) m.style.left = pos(at()) * 100 + '%';
+    requestAnimationFrame(loop);
+  };
+  g.tap = async () => {
+    const i = g.taps.length; if (i >= g.tries) return;
+    const ms = at(), p = pos(ms);
+    g.taps.push(ms); g.marks.push(p >= g.zones[i] - margin && p <= g.zones[i] + g.width + margin);
+    if (g.taps.length < g.tries) return paint();
+    schoolGame = null;
+    const r = await go(() => api(`/pets/${schoolPet}/school/finish`, 'POST', { answer: g.taps }));
+    if (!r) return drawSchool();
+    show(r.state);
+    const x = r.result;
+    say(tx(x.too_fast ? 'Vamos más despacio: hoy no estaban atentos.' : x.diploma ? '🎓 ¡Se ha diplomado!' : x.learned ? '🎉 ¡Ha aprendido la orden!' : x.passed ? '¡Muy bien!' : 'Hoy no ha salido: otro día.'));
+    drawSchool();
+  };
+  loop();
 }
 function drawSchoolInput() {
   const g = schoolGame;
@@ -857,6 +888,7 @@ document.addEventListener('click', async e => {
   if (sc1) { schoolPet = Number(sc1.dataset.school); schoolGame = null; drawSchool(); $('schoolDlg').showModal(); return; }
   const sgo = e.target.closest('[data-schoolgo]');
   if (sgo) { schoolStart(sgo.dataset.schoolgo); return; }
+  if (e.target.closest('[data-schooltap]') && schoolGame && schoolGame.tap) { schoolGame.tap(); return; }
   const spk = e.target.closest('[data-schoolpick]');
   if (spk) { schoolPick(Number(spk.dataset.schoolpick)); return; }
   const go1 = e.target.closest('[data-groom]');
