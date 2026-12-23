@@ -1536,6 +1536,29 @@ class AchievementsTest(PlazaBase):
         self.sql("UPDATE pets SET chip_at = NULL WHERE id = :p", p=self.mine)
         self.assertFalse([n for n in self.view(self.bea, self.theirs)["news"] if n["pet"] == "Misi"])
 
+    def test_neighbourhood_pets_never_get_medals(self):
+        import achievements
+        import residents
+
+        with Session(self.engine) as s:
+            residents.setup(s, "x", self.gnow())
+            s.commit()
+            owner = s.scalar(select(db.User).where(db.User.email == residents.RESIDENTS_EMAIL))
+            res = s.scalars(select(db.Pet).where(db.Pet.user_id == owner.id)).first()
+            res_id = res.id
+            res.affection, res.affection_at = 100, self.gnow()
+            s.commit()
+            achievements.check(s, res, self.gnow())
+            achievements.grant(s, res, "friend_1", self.gnow())
+            s.commit()
+        self.assertEqual(self.keys(res_id), set())
+        self.sql("INSERT INTO achievements (pet_id, `key`, at) VALUES (:p, 'friend_1', :t)", p=res_id, t=self.gnow())
+        with Session(self.engine) as s:
+            achievements.backfill(s, self.gnow())
+        self.assertEqual(self.keys(res_id), set())
+        self.sql("INSERT INTO achievements (pet_id, `key`, at) VALUES (:p, 'friend_1', :t)", p=res_id, t=self.gnow())
+        self.assertFalse([n for n in self.view(self.bea, self.theirs)["news"] if n["key"] == "friend_1"])
+
     def test_news_are_limited_to_twenty(self):
         import achievements
 
