@@ -86,6 +86,7 @@
 <body>
 <dialog id="shopDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🛒 Súper</h2><div id="shopBody" style="max-height:58vh;overflow:auto"></div><div class="row" style="margin-top:10px"><b id="cartInfo"></b><button id="payCart">💳 Pagar compra</button></div><div style="margin-top:8px"><button class="alt" id="shopClose">Cerrar</button></div></dialog>
 <dialog id="pantryDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>🥫 Despensa</h2><div id="pantryBody"></div><div class="meta">Comer, beber y limpiar gastan una ración cada vez. Se llena comprando en el Súper.</div><div style="margin-top:10px"><button class="alt" id="pantryClose">Cerrar</button></div></dialog>
+<dialog id="retDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>📈 Retención</h2><div class="meta">Solo para administración. Sin cuentas de administración, de prueba ni del Vecindario.</div><div id="retBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="retClose">Cerrar</button></div></dialog>
 <dialog id="usersDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>👥 Usuarios</h2><div class="meta">Solo para administración. Los correos van ocultos en parte.</div><div id="usersBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="usersClose">Cerrar</button></div></dialog>
 <dialog id="activityDlg" style="border:0;border-radius:14px;max-width:640px;width:96%;padding:14px"><h2>📊 Actividad</h2><div class="meta">Solo para administración. Se guardan los últimos 90 días.</div><div id="activityBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="activityClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
@@ -269,6 +270,17 @@ $('inviteCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(box.value); } catch (e) { document.execCommand('copy'); }
   $('inviteCopy').textContent = tx('✅ Copiado');
 };
+async function openRetention() {
+  const d = await go(() => api('/admin/retention'));
+  if (!d) return;
+  const cell = c => c.of ? `${c.back}/${c.of} (${Math.round(100 * c.back / c.of)} %)` : '—';
+  const tbl = rows => rows.length ? `<table style="border-collapse:collapse;width:100%;font-size:.85rem;margin:6px 0 14px"><tr>${['Semana de alta', 'Altas', 'Día 1', 'Día 3', 'Día 7', 'Día 14', 'Adoptaron', `Cuidaron ${d.care_days}+ días`].map(h => `<th style="text-align:left;padding:3px 6px;border-bottom:1px solid #ddd">${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${[r.week, r.users, cell(r.back['1']), cell(r.back['3']), cell(r.back['7']), cell(r.back['14']), `${r.adopted}/${r.users}`, `${r.cared}/${r.users}`].map(c => `<td style="padding:3px 6px;border-bottom:1px solid #eee;white-space:nowrap">${esc(String(c))}</td>`).join('')}</tr>`).join('')}</table>` : '<div class="meta">Todavía no hay altas.</div>';
+  $('retBody').innerHTML = '<div class="meta" style="margin-top:8px">«Día 3» = abrió el juego exactamente 3 días después de darse de alta. Con «—» aún no ha llegado ese día. Con pocas altas, un solo jugador cambia mucho el porcentaje.</div>'
+    + '<h3>Cuentas registradas</h3>' + tbl(d.accounts)
+    + `<h3>Invitados</h3><div class="meta">${d.guests_converted} de ${d.guests_total} han creado cuenta (solo se cuenta desde que existe este dato). Los invitados sin actividad 14 días se borran, así que su retención sale baja.</div>` + tbl(d.guests);
+  $('retDlg').showModal();
+}
+$('retClose').onclick = () => $('retDlg').close();
 async function openUsers() {
   const d = await go(() => api('/admin/users'));
   if (!d) return;
@@ -348,7 +360,7 @@ function renderMenu() {
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState && lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuUp">🧒 Crear mi cuenta</button>');
   if (lastState && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
-  if (lastState && lastState.admin) items.push('<details id="adminMenu"' + (adminOpen ? ' open' : '') + '><summary style="padding:10px 12px;cursor:pointer;font-weight:600">🛠️ Admin</summary><div style="padding-left:10px"><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openUsers">👥 Usuarios</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button></div></details>');
+  if (lastState && lastState.admin) items.push('<details id="adminMenu"' + (adminOpen ? ' open' : '') + '><summary style="padding:10px 12px;cursor:pointer;font-weight:600">🛠️ Admin</summary><div style="padding-left:10px"><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openUsers">👥 Usuarios</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openRetention">📈 Retención</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button></div></details>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
   if (lastState && !lastState.guest) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuMail">📧 Avisos por correo: ${lastState.mail_reminders ? 'sí' : 'no'}</button>`);
   if (lastState && lastState.guide && lastState.guide.closed) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuGuide">🗨️ Ayuda para empezar</button>');
@@ -882,6 +894,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#pawBtn')) { if (lastState && lastState.guide) go(async () => { if (lastState.guide.closed) { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; } guideView = null; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
   if (e.target.closest('#menuGuide')) { $('menu').hidden = true; go(async () => { const d = await api('/guide/open', 'POST'); lastState.guide = d.guide; drawGuide(lastState); renderMenu(); window.scrollTo(0, 0); }); return; }
   if (e.target.closest('#menuShare')) { $('menu').hidden = true; return shareGame(); }
+  if (e.target.closest('#openRetention')) { $('menu').hidden = true; return openRetention(); }
   if (e.target.closest('#openUsers')) { $('menu').hidden = true; return openUsers(); }
   if (e.target.closest('#openActivity')) { $('menu').hidden = true; return openActivity(); }
   if (e.target.closest('#openSettings')) { $('menu').hidden = true; return openSettings(); }

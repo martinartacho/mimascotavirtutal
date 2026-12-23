@@ -28,6 +28,7 @@ class User(Base):
     mail_reminders: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     invite_code: Mapped[str | None] = mapped_column(String(12), unique=True, nullable=True)
     is_guest: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    was_guest: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     adopt_reminders: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     adopt_reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     guide_bought_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -277,6 +278,8 @@ def make_engine(url: str):
         if not conn.execute(text("SHOW COLUMNS FROM pets LIKE 'affection'")).first():
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection INT NOT NULL DEFAULT 60"))
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'was_guest'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN was_guest TINYINT(1) NOT NULL DEFAULT 0"))
         if not conn.execute(text("SHOW INDEX FROM activity_log WHERE Key_name = 'ix_activity_log_at'")).first():
             conn.execute(text("CREATE INDEX ix_activity_log_at ON activity_log (at)"))
     return engine

@@ -115,6 +115,61 @@ class SeoTest(Base):
         self.assertEqual(self.client.get("/static/og.png").status_code, 200)
 
 
+class RetentionTest(Base):
+    def make_me_admin(self):
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET is_admin = 1 WHERE email = 'ana@example.com'"))
+
+    def add_usage(self, alias, days_after_signup):
+        with self.engine.begin() as c:
+            uid, born = c.execute(text("SELECT id, created_at FROM users WHERE alias = :a"), {"a": alias}).one()
+            for n in days_after_signup:
+                day = (born + timedelta(days=n)).date()
+                c.execute(text("INSERT INTO usage_day (user_id, day, visible_s, sessions, first_at, last_at, longest_s, cur_visible_s, warned) VALUES (:u, :d, 60, 1, :t, :t, 60, 0, 0)"), {"u": uid, "d": day, "t": born + timedelta(days=n)})
+
+    def test_only_admins_see_it(self):
+        self.assertEqual(self.client.get("/api/admin/retention").status_code, 403)
+
+    def test_return_rates_count_only_days_that_have_arrived(self):
+        bea = TestClient(self.client.app)
+        self.assertEqual(bea.post("/api/register", json={"email": "bea@example.com", "password": PW, "alias": "bea"}).status_code, 201)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET created_at = :t WHERE alias = 'bea'"), {"t": self.gnow() - timedelta(days=10)})
+        self.add_usage("bea", [1, 7])
+        self.make_me_admin()
+        d = self.client.get("/api/admin/retention").json()
+        self.assertEqual(len(d["accounts"]), 1)
+        row = d["accounts"][0]
+        self.assertEqual(row["users"], 1)
+        self.assertEqual(row["back"]["1"], {"back": 1, "of": 1})
+        self.assertEqual(row["back"]["3"], {"back": 0, "of": 1})
+        self.assertEqual(row["back"]["7"], {"back": 1, "of": 1})
+        self.assertEqual(row["back"]["14"], {"back": 0, "of": 0})
+        self.assertEqual((row["adopted"], row["cared"]), (0, 0))
+        self.assertEqual(d["guests"], [])
+
+    def test_admins_are_left_out_and_adoption_is_counted(self):
+        self.make_me_admin()
+        self.assertEqual(self.client.get("/api/admin/retention").json()["accounts"], [])
+        bea = TestClient(self.client.app)
+        bea.post("/api/register", json={"email": "bea@example.com", "password": PW, "alias": "bea"})
+        bea.post("/api/pets", json={"name": "Luna", "species": "cat", "age": "adulto", "sex": "f"})
+        row = self.client.get("/api/admin/retention").json()["accounts"][0]
+        self.assertEqual((row["users"], row["adopted"]), (1, 1))
+
+    def test_guests_are_apart_and_conversions_are_remembered(self):
+        g = TestClient(create_app(self.engine, secret=secrets.token_urlsafe(24)))
+        g2 = TestClient(create_app(self.engine, secret=secrets.token_urlsafe(24)))
+        self.assertEqual(g.post("/api/guest", json={"species": "cat"}).status_code, 201)
+        self.assertEqual(g2.post("/api/guest", json={"species": "dog"}).status_code, 201)
+        self.assertEqual(g.post("/api/guest/upgrade", json={"email": "nuevo@example.com", "password": PW, "alias": "nuevo"}).status_code, 200)
+        self.make_me_admin()
+        d = self.client.get("/api/admin/retention").json()
+        self.assertEqual((d["guests_total"], d["guests_converted"]), (2, 1))
+        self.assertEqual(d["accounts"], [])
+        self.assertEqual(d["guests"][0]["users"], 2)
+
+
 class ClientIpTest(unittest.TestCase):
     def ip(self, peer, header=None):
         from types import SimpleNamespace
