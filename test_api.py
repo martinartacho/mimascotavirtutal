@@ -2056,6 +2056,19 @@ class RulesFileTest(Base):
 
 
 class ShareTest(Base):
+    def test_shared_link_preview_follows_the_lang_param(self):
+        ca = self.client.get("/?amigo=CUID-X&lang=ca").text
+        self.assertIn('<meta property="og:title" content="Mascotas: joc gratuït per cuidar la teva mascota virtual">', ca)
+        self.assertIn("Cuidar també es juga.", ca)
+        self.assertIn('<html lang="ca">', ca)
+        self.assertIn("joc gratuït", self.client.get("/?amic=CUID-X").text)
+        self.assertIn("free game", self.client.get("/?friend=CUID-X").text)
+        self.assertIn("juego gratis", self.client.get("/?amigo=CUID-X").text)
+        en = self.client.get("/?lang=en").text
+        self.assertIn('<meta property="og:title" content="Mascotas: free game to look after your virtual pet">', en)
+        for odd in ("", "?lang=xx", "?lang=es"):
+            self.assertIn("juego gratis", self.client.get("/" + odd).text)
+
     def test_page_has_a_preview_for_shared_links_and_a_share_button(self):
         page = self.client.get("/").text
         self.assertIn('<meta property="og:title" content="Mascotas: juego gratis para cuidar tu mascota virtual">', page)

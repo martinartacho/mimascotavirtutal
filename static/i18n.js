@@ -3,7 +3,8 @@
    "=" delante = la frase debe ser todo el texto del nodo. Sin "=" = fragmento dentro de un texto. */
 (function () {
   const LANGS = ['es', 'ca', 'en'];
-  const qLang = new URLSearchParams(location.search).get('lang');
+  const qs = new URLSearchParams(location.search);
+  const qLang = qs.get('lang') || (qs.has('amic') ? 'ca' : qs.has('friend') ? 'en' : '');
   if (LANGS.includes(qLang)) localStorage.setItem('lang', qLang);
   let lang = localStorage.getItem('lang');
   if (!LANGS.includes(lang)) { const n = (navigator.language || 'es').slice(0, 2); lang = LANGS.includes(n) ? n : 'es'; }

@@ -225,7 +225,7 @@
 <script src="/static/i18n.js"></script>
 <script>
 const BUILD = '__BUILD__', SHARE_URL = '__BASE__';
-(() => { const q = new URLSearchParams(location.search).get('amigo'); if (q) localStorage.setItem('invite', q.slice(0, 12)); })();
+(() => { const p = new URLSearchParams(location.search), q = p.get('amigo') || p.get('amic') || p.get('friend'); if (q) localStorage.setItem('invite', q.slice(0, 12)); })();
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON = { cat: '🐱', dog: '🐶', rabbit: '🐰' };
@@ -258,7 +258,7 @@ async function openSettings() { const d = await go(() => api('/admin/settings'))
 function shareGame() {
   let url = SHARE_URL.startsWith('http') ? SHARE_URL : location.origin;
   const iv = lastState && lastState.invite;
-  if (iv) url += '/?amigo=' + encodeURIComponent(iv.code) + '&lang=' + window.LANG;
+  if (iv) url += '/?' + ({ ca: 'amic', en: 'friend' }[window.LANG] || 'amigo') + '=' + encodeURIComponent(iv.code);
   $('inviteUrl').value = url;
   $('inviteInfo').innerHTML = iv ? `<span>🎁 Tu código de amigo:</span> <b data-i18n-skip>${esc(iv.code)}</b><br><span>Tú y tu amigo ganáis ${iv.reward} ratos cuando él haya cuidado su mascota ${iv.days} días.</span><br><span>Premios cobrados:</span> <span data-i18n-skip>${Math.min(iv.rewarded, iv.cap)}/${iv.cap}</span>` : '';
   $('inviteCopy').textContent = '📋 Copiar';
