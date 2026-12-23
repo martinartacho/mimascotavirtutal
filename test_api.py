@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import secrets
@@ -1308,7 +1309,7 @@ class GroomTest(Base):
         self.assertGreaterEqual(self.groom(pid).status_code, 400)
 
 
-class SchoolTest(Base):
+class SchoolBase(Base):
     def setUp(self):
         super().setUp()
         import school
@@ -1338,12 +1339,13 @@ class SchoolTest(Base):
         with self.engine.begin() as c:
             c.execute(text("UPDATE pets SET schooled_at = :t"), {"t": self.gnow() - timedelta(days=1)})
 
+class SchoolTest(SchoolBase):
     def test_a_class_needs_a_ticket_and_the_right_order(self):
         before = self.client.get("/api/state").json()["ratos"]
         self.assertGreaterEqual(self.start().status_code, 400)
         self.buy()
         self.assertEqual(self.client.get("/api/state").json()["ratos"], before - pets.CFG["school_cost"])
-        self.assertGreaterEqual(self.start("stay").status_code, 400)
+        self.assertGreaterEqual(self.start("jump").status_code, 400)
         r = self.start()
         self.assertEqual(r.status_code, 200)
         self.assertEqual(len(r.json()["game"]["sequence"]), 3)
@@ -1400,6 +1402,83 @@ class SchoolTest(Base):
         self.assertEqual(r.status_code, 200)
         res = self.finish(r.json()["game"]["sequence"]).json()["result"]
         self.assertTrue(res["too_fast"] and not res["passed"])
+
+
+class SchoolTimingTest(SchoolBase):
+    def taps_for(self, g, hits):
+        import school
+
+        taps, last = [], 0
+        for i in range(3):
+            ms, margin = last + 500, school.LAG_SECONDS / g["trip"]
+            while True:
+                p = school.marker(ms, g["trip"])
+                inside = g["zones"][i] - margin <= p <= g["zones"][i] + g["width"] + margin
+                near = g["zones"][i] - margin - 0.1 <= p <= g["zones"][i] + g["width"] + margin + 0.1
+                if (inside and p >= g["zones"][i] and p <= g["zones"][i] + g["width"]) if i < hits else not near:
+                    break
+                ms += 10
+            taps.append(ms)
+            last = ms
+        return taps
+
+    def run_class(self, order="stay", hits=3, wait=True):
+        r = self.start(order)
+        self.assertEqual(r.status_code, 200)
+        g = r.json()["game"]
+        self.assertEqual(g["kind"], "timing")
+        taps = self.taps_for(g, hits)
+        if wait:
+            with self.engine.begin() as c:
+                data = json.loads(c.execute(text("SELECT value FROM kv WHERE `key` LIKE 'school:%'")).scalar())
+                data["at"] = (self.gnow() - timedelta(seconds=taps[-1] / 1000 + 1)).isoformat()
+                c.execute(text("UPDATE kv SET value = :v WHERE `key` LIKE 'school:%'"), {"v": json.dumps(data)})
+        return self.finish(taps).json()["result"]
+
+    def test_timing_orders_are_playable_and_use_a_bar(self):
+        self.buy(2)
+        for key in ("stay", "come"):
+            o = next(o for o in self.pet(self.pid)["school"]["orders"] if o["key"] == key)
+            self.assertTrue(o["playable"])
+        g = self.start("stay").json()["game"]
+        self.assertEqual((g["tries"], g["trip"], g["width"]), (3, 1.2, 0.3))
+        self.assertEqual(len(g["zones"]), 3)
+
+    def test_three_hits_or_two_pass_but_one_does_not(self):
+        self.buy(3)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET affection = 40, affection_at = :n"), {"n": self.gnow()})
+        res = self.run_class(hits=3)
+        self.assertTrue(res["passed"] and res["mistakes"] == 0)
+        self.new_day()
+        self.assertTrue(self.run_class(hits=2)["passed"])
+        self.new_day()
+        res = self.run_class(hits=1)
+        self.assertFalse(res["passed"])
+        stay = next(o for o in self.pet(self.pid)["school"]["orders"] if o["key"] == "stay")
+        self.assertEqual(stay["passes"], 2)
+
+    def test_taps_that_are_too_quick_do_not_count(self):
+        self.buy()
+        res = self.run_class(wait=False)
+        self.assertTrue(res["too_fast"] and not res["passed"])
+
+    def test_the_green_zone_shrinks_with_each_pass_down_to_a_minimum(self):
+        import school
+
+        self.assertEqual(school.zone_width("stay", 0), 0.30)
+        self.assertEqual(school.zone_width("come", 0), 0.22)
+        self.assertEqual(school.zone_width("stay", 2), 0.24)
+        self.assertEqual(school.zone_width("come", 3), 0.13)
+        self.assertEqual(school.zone_width("come", 9), 0.12)
+
+    def test_marker_is_a_triangle_wave(self):
+        import school
+
+        self.assertEqual(school.marker(0, 1.0), 0)
+        self.assertEqual(school.marker(1000, 1.0), 1)
+        self.assertAlmostEqual(school.marker(1500, 1.0), 0.5)
+        self.assertAlmostEqual(school.marker(2000, 1.0), 0)
 
 
 class LandingTest(Base):

@@ -91,7 +91,7 @@ Clínica, Súper, Despensa, Accesorios, Peluquería, Escuela, Vacaciones y Prote
 
 ## 🎓 Escuela
 
-En 🏘️ Lugares → 🎓 Escuela, una mascota sana, en casa y contenta puede ir a clase una vez al día. La clase se compra antes en el 🛒 Súper (🎟️ Servicios) por **3 ratos**. Hay cuatro órdenes (Sentarse, Dar la pata, Quieto y Ven) y cada una se aprende tras **3 clases** superadas. Por ahora se practican Sentarse y Dar la pata con el juego «Imita el gesto»: miras una secuencia de gestos y la repites (se permite 1 fallo). Nunca hay castigo: si no sale, se prueba otro día, y cada clase da **5** puntos de cariño. Con las cuatro órdenes llega el diploma 🎓, que se ve en su nombre y en la Plaza y le frena **1** punto de cariño al día.
+En 🏘️ Lugares → 🎓 Escuela, una mascota sana, en casa y contenta puede ir a clase una vez al día. La clase se compra antes en el 🛒 Súper (🎟️ Servicios) por **3 ratos**. Hay cuatro órdenes (Sentarse, Dar la pata, Quieto y Ven) y cada una se aprende tras **3 clases** superadas. Sentarse y Dar la pata se practican con el juego «Imita el gesto»: miras una secuencia de gestos y la repites (se permite 1 fallo). Quieto y Ven, con «Premio a tiempo»: un marcador va de lado a lado y pulsas «Premio» cuando está en la zona verde; hay 3 intentos y con 2 aciertos la clase está superada (la zona verde se estrecha un poco a medida que aprende). Nunca hay castigo: si no sale, se prueba otro día, y cada clase da **5** puntos de cariño. Con las cuatro órdenes llega el diploma 🎓, que se ve en su nombre y en la Plaza y le frena **1** punto de cariño al día.
 
 ## ✂️ Peluquería
 
