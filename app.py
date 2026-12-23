@@ -31,6 +31,7 @@ import rules
 import wardrobe
 import push
 import ratelimit
+import retention
 import seo
 import reminders
 import guide
@@ -415,7 +416,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         if body.invite.strip() and inviter is None:
             raise HTTPException(422, "ese código de amigo no existe")
         user.email, user.password_hash, user.alias = email, hash_password(body.password), body.alias.strip()
-        user.is_guest, user.email_verified_at, user.invited_by = False, None, (inviter.id if inviter else None)
+        user.is_guest, user.was_guest, user.email_verified_at, user.invited_by = False, True, None, (inviter.id if inviter else None)
         try:
             s.commit()
         except IntegrityError:
@@ -548,6 +549,11 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         usage.ack(s, user.id, real_now())
         s.commit()
         return {"ok": True}
+
+    @app.get("/api/admin/retention")
+    def admin_retention(request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        return retention.report(s, real_now())
 
     @app.get("/api/admin/users")
     def admin_users(request: Request, s: Session = Depends(session)):
