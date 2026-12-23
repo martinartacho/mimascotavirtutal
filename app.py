@@ -1081,8 +1081,9 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         return Response(seo.sitemap(base_url), media_type="application/xml")
 
     @app.get("/")
-    def index():
+    def index(request: Request):
         page = (STATIC / "index.html").read_text(encoding="utf-8").replace("__BUILD__", VERSION).replace("__BASE__", base_url)
+        page = seo.localize_home(page, seo.lang_from_query(request.query_params))
         return HTMLResponse(page, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/version")

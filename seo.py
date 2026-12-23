@@ -21,6 +21,28 @@ DESCRIPTION = {
 }
 
 
+HOME = {
+    "es": ("Mascotas: juego gratis para cuidar tu mascota virtual", "Cuidar también se juega. Adopta un gato, un perro o un conejo y cuídalo de verdad."),
+    "ca": ("Mascotas: joc gratuït per cuidar la teva mascota virtual", "Cuidar també es juga. Adopta un gat, un gos o un conill i cuida'l de debò."),
+    "en": ("Mascotas: free game to look after your virtual pet", "Caring is also a game. Adopt a cat, a dog or a rabbit and look after it for real."),
+}
+
+
+def lang_from_query(params) -> str:
+    lang = params.get("lang", "")
+    if lang in HOME:
+        return lang
+    return "ca" if "amic" in params else "en" if "friend" in params else "es"
+
+
+def localize_home(html: str, lang: str) -> str:
+    if lang not in HOME or lang == "es":
+        return html
+    for old, new in zip(HOME["es"], HOME[lang]):
+        html = html.replace(old, new.replace("&", "&amp;").replace('"', "&quot;"))
+    return html.replace('<html lang="es">', f'<html lang="{lang}">', 1)
+
+
 def robots(base: str) -> str:
     return f"User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: {base}/sitemap.xml\n"
 
