@@ -12,6 +12,7 @@ TEXT = {
 <h2>Qué datos guardamos</h2><ul>
 <li><b>Tu cuenta:</b> correo, alias y contraseña (guardada cifrada: nadie puede verla). Si juegas como invitado, no guardamos correo.</li>
 <li><b>Tu juego:</b> tus mascotas, ratos, compras, diario, amistades y mensajes del buzón 🔔.</li>
+<li><b>Mensajes entre amigas:</b> las frases que se envían entre mascotas amigas. Solo las ve quien las recibe y se borran solas a los 30 días.</li>
 <li><b>Idioma</b> y ajustes del juego.</li>
 <li><b>Tiempo de uso diario,</b> solo para avisarte con cariño si llevas mucho rato jugando. Solo lo ve la administración.</li>
 <li><b>Avisos en el dispositivo:</b> si los activas, guardamos el permiso que te da el navegador para enviártelos.</li>
@@ -32,6 +33,7 @@ TEXT = {
 <h2>Quines dades guardem</h2><ul>
 <li><b>El teu compte:</b> correu, àlies i contrasenya (guardada xifrada: ningú no la pot veure). Si jugues com a convidat, no guardem correu.</li>
 <li><b>El teu joc:</b> les teves mascotes, estones, compres, diari, amistats i missatges de la bústia 🔔.</li>
+<li><b>Missatges entre amigues:</b> les frases que s'envien entre mascotes amigues. Només les veu qui les rep i s'esborren soles als 30 dies.</li>
 <li><b>Idioma</b> i ajustos del joc.</li>
 <li><b>Temps d'ús diari,</b> només per avisar-te amb afecte si portes molta estona jugant. Només ho veu l'administració.</li>
 <li><b>Avisos al dispositiu:</b> si els actives, guardem el permís que et dona el navegador per enviar-te'ls.</li>
@@ -52,6 +54,7 @@ TEXT = {
 <h2>What data we keep</h2><ul>
 <li><b>Your account:</b> email, alias and password (stored encrypted: nobody can see it). If you play as a guest, we keep no email.</li>
 <li><b>Your game:</b> your pets, moments, purchases, diary, friendships and 🔔 inbox messages.</li>
+<li><b>Messages between friends:</b> the phrases sent between friend pets. Only the person who receives them can see them, and they delete themselves after 30 days.</li>
 <li><b>Language</b> and game settings.</li>
 <li><b>Daily play time,</b> only to kindly warn you if you have been playing for a long while. Only the administration sees it.</li>
 <li><b>Device alerts:</b> if you turn them on, we keep the permission your browser gives us to send them.</li>

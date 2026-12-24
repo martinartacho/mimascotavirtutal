@@ -25,6 +25,7 @@ import pets
 import privacy
 import activity
 import notify
+import chat
 import plaza
 import pong
 import rules
@@ -159,6 +160,11 @@ class PushEndpoint(BaseModel):
 
 class PlazaTarget(BaseModel):
     to: int
+
+
+class ChatPhrase(BaseModel):
+    to: int
+    phrase: int
 
 
 class WardrobeItem(BaseModel):
@@ -767,6 +773,22 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         guarded(lambda: plaza.unfriend(s, user, pet, body.to, now_(s)))
         s.commit()
         return state(s, user)
+
+    @app.post("/api/pets/{pet_id}/chat/phrase")
+    def chat_phrase(pet_id: int, body: ChatPhrase, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
+        guarded(lambda: chat.send_phrase(s, user, pet, body.to, body.phrase, now_(s)))
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/chat/read")
+    def chat_read(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        no_guest(user)
+        chat.mark_read(s, user.id, now_(s))
+        s.commit()
+        return {"ok": True}
 
     @app.post("/api/test/advance")
     def test_advance(body: Advance, request: Request, s: Session = Depends(session)):

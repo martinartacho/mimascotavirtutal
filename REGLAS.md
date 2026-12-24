@@ -48,6 +48,7 @@ Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:
 - 🏘️ El **Vecindario** son mascotas fijas que siempre están en la Plaza: aceptan tu amistad al momento (hasta 2 amistades contigo cada una), pero no juegan ni quedan.
 - La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los 168 horas.
 - 📣 **Vida social y medallas:** la Plaza enseña en «Vida social» los logros recientes de las mascotas con xip (aprender una orden, el diploma, cariño 100, victorias de ping-pong, accesorios, amistades y días en casa) durante 60 días. Cada tarjeta lleva las 3 medallas más nuevas de esa mascota.
+- 💬 **Mensajes entre amigas:** en la ficha de una amiga puedes escribirle eligiendo una frase de una lista (saludos, ánimos, invitaciones a jugar). Solo entre amigas con xip. Máximo 10 mensajes al día a cada amiga y 3 seguidos sin respuesta: cuando te contesta (o pasan 7 días) vuelves a poder escribirle. Los mensajes se borran a los 30 días.
 
 ## ☕ Quedadas entre amigas
 - Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.

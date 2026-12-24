@@ -669,6 +669,7 @@ async function refreshPlaza() {
   plazaPage = d.page.n; plazaData = d;
   if (plazaSp !== 'all' && !d.counts[plazaSp]) { plazaSp = 'all'; plazaPage = 1; localStorage.setItem('plazaSp', 'all'); return refreshPlaza(); }
   drawPlaza();
+  if (d.chat && d.chat.inbox.some(m => m.unread)) api('/chat/read', 'POST').catch(() => null);
 }
 const ACH = { order_sit: ['🎓', 'aprendió «Sentarse»'], order_paw: ['🎓', 'aprendió «Dar la pata»'], order_stay: ['🎓', 'aprendió «Quieto»'], order_come: ['🎓', 'aprendió «Ven»'], diploma: ['🎓', 'se diplomó en la escuela'], affection_100: ['💗', 'llegó a cariño 100'],
   pong_win_1: ['🏓', 'ganó su primer ping-pong'], pong_win_10: ['🏓', 'ha ganado 10 partidas de ping-pong'], acc_1: ['🎀', 'se puso su primer accesorio'], acc_2: ['🎀', 'va con 2 accesorios a la vez'],
@@ -678,6 +679,11 @@ const agoText = m => m < 1 ? tx('ahora mismo') : m < 60 ? tx(`hace ${m} min`) : 
 function newsBlock(list) {
   if (!list || !list.length) return '';
   return `<details class="newsBox" style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">📣 ${tx('Vida social')}</summary>${list.map(n => { const a = ACH[n.key]; return a ? `<div class="meta" style="margin:4px 0">${a[0]} ${ICON[n.species]} <b data-i18n-skip>${esc(n.pet)}</b> <span data-i18n-skip>(${esc(n.owner)})</span> ${tx(a[1])} · ${agoText(n.minutes)}</div>` : ''; }).join('')}</details>`;
+}
+function chatBlock(c) {
+  if (!c || !c.inbox.length) return '';
+  const n = c.inbox.filter(m => m.unread).length;
+  return `<details class="newsBox" style="margin:8px 0" ${n ? 'open' : ''}><summary style="cursor:pointer;font-weight:600">💬 ${tx('Mensajes')}${n ? ` · ${n} ${tx('nuevos')}` : ''}</summary>${c.inbox.map(m => `<div class="meta" style="margin:4px 0">${m.unread ? '🆕 ' : ''}${ICON[m.from.species]} <b data-i18n-skip>${esc(m.from.name)}</b> <span data-i18n-skip>(${esc(m.from.owner)})</span> → <span data-i18n-skip>${esc(m.to_pet.name)}</span>: «${esc(m.text)}» · ${agoText(m.minutes)} <button class="alt" data-pzopen="${m.from.id}" style="padding:2px 8px">${tx('Responder')}</button></div>`).join('')}</details>`;
 }
 function plazaTile(e) {
   const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
@@ -697,10 +703,12 @@ function drawPlaza() {
       : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
       : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
     const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`], ['pong', '🏓 Ping-pong en directo', 'dos tiempos · cariño y ratos']].map(([k, t, g]) => `<div style="margin:6px 0"><button ${(k === 'pong' ? o.pong : o.meet[k]) ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${(k === 'pong' ? o.pong : o.meet[k]) ? esc(k === 'pong' ? o.pong : o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
-    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div>${(o.medals || []).length ? `<div class="meta">${o.medals.map(k => ACH[k] ? `${ACH[k][0]} ${tx(ACH[k][1])}` : '').join(' · ')}</div>` : ''}<div class="meta">${STAGE[o.stage]} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
+    const chatBox = o.relation === 'friends' && d.pet.social ? `<details style="margin-top:8px"><summary style="cursor:pointer">👋 ${tx('Escribir a')} <span data-i18n-skip>${esc(o.name)}</span></summary>${o.chat ? `<div class="meta">${esc(o.chat)}</div>` : `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${d.chat.phrases.map(([k, ph]) => `<button class="alt" data-greet="${k}" data-to="${o.id}" style="padding:6px 10px">${esc(ph)}</button>`).join('')}</div>`}</details>` : '';
+    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div>${(o.medals || []).length ? `<div class="meta">${o.medals.map(k => ACH[k] ? `${ACH[k][0]} ${tx(ACH[k][1])}` : '').join(' · ')}</div>` : ''}<div class="meta">${STAGE[o.stage]} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}${chatBox}</div>`;
   }
   $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
     + recv
+    + chatBlock(d.chat)
     + newsBlock(d.news)
     + filters
     + `<div class="legend"><i style="border-color:#2e7d5b;background:#e1f3e7"></i>amiga<i style="border-color:#5b8fd6;border-style:dashed;background:#eaf1fb"></i>petición</div>`
@@ -844,6 +852,10 @@ document.addEventListener('click', async e => {
   const fd = e.target.closest('[data-fold]');
   if (fd && fd.dataset.fold === 'places') { localStorage.setItem('foldPlaces', localStorage.getItem('foldPlaces') === '1' ? '0' : '1'); applyFold(); return; }
   if (fd) { const k = fd.dataset.fold; localStorage.setItem('fold', (localStorage.getItem('fold') || '') === k ? '' : k); applyFold(); if (k === 'plaza') drawPlaza(); return; }
+  const gr = e.target.closest('[data-greet]');
+  if (gr) { const r = await go(() => api(`/pets/${selectedPet}/chat/phrase`, 'POST', { to: Number(gr.dataset.to), phrase: Number(gr.dataset.greet) })); if (r) { say('👋 Mensaje enviado.'); show(r); } return; }
+  const po = e.target.closest('[data-pzopen]');
+  if (po) { plazaSel = Number(po.dataset.pzopen); return drawPlaza(); }
   const pz = e.target.closest('[data-pz]');
   if (pz) { plazaSel = Number(pz.dataset.pz) === plazaSel ? null : Number(pz.dataset.pz); return drawPlaza(); }
   if (e.target.closest('#bellBtn')) return openBell();
