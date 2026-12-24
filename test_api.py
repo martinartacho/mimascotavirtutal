@@ -5,6 +5,8 @@ import secrets
 import time
 import unittest
 from unittest.mock import patch
+
+from starlette.websockets import WebSocketDisconnect
 from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
@@ -237,6 +239,12 @@ class AccountTest(Base):
         self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": secrets.token_urlsafe(12)}).status_code, 401)
         self.assertEqual(other.post("/api/login", json={"email": "ana@example.com", "password": PW}).status_code, 200)
         self.assertEqual(other.post("/api/register", json={"email": "ana@example.com", "password": PW, "alias": "ana2"}).status_code, 409)
+
+    def test_login_returns_account_language(self):
+        self.client.get("/api/state", headers={"x-lang": "ca"})
+        other = TestClient(create_app(self.engine, secret="w" * 32))
+        r = other.post("/api/login", json={"email": "ana@example.com", "password": PW}, headers={"x-lang": "en"})
+        self.assertEqual(r.json()["lang"], "ca")
 
     def test_adopt_limits_and_privacy(self):
         pid = self.adopt()["id"]
@@ -2546,97 +2554,222 @@ class PrivacyTest(Base):
 
 
 class ChatTest(PlazaBase):
-    def friends(self):
-        b = self.other_player()
-        mine = self.chipped_pet(self.client, "Misi")
-        theirs = self.chipped_pet(b, "Luna")
-        self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
-        self.assertEqual(b.post(f"/api/pets/{theirs}/plaza/invite", json={"to": mine}).json()["result"], "accepted")
-        return b, mine, theirs
+    def setUp(self):
+        super().setUp()
+        import achievements
+        import chat as chat_mod
 
-    def say(self, client, pet, to, phrase=1):
-        return client.post(f"/api/pets/{pet}/chat/phrase", json={"to": to, "phrase": phrase})
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = NOW()"))
+        for target in (patch.object(achievements, "_home_days", return_value=10), patch.object(chat_mod, "MIN_GAP", timedelta(0))):
+            target.start()
+            self.addCleanup(target.stop)
+        self.b = self.other_player()
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = NOW()"))
+        self.mine = self.chipped_pet(self.client, "Misi")
+        self.theirs = self.chipped_pet(self.b, "Luna")
+        self.client.post(f"/api/pets/{self.mine}/plaza/invite", json={"to": self.theirs})
+        self.assertEqual(self.b.post(f"/api/pets/{self.theirs}/plaza/invite", json={"to": self.mine}).json()["result"], "accepted")
 
-    def inbox(self, client, pet):
-        return client.get(f"/api/pets/{pet}/plaza").json()["chat"]["inbox"]
+    def write(self, client, pet, to, body):
+        return client.post(f"/api/pets/{pet}/chat/text", json={"to": to, "body": body})
 
-    def test_friend_receives_the_phrase_and_one_notification(self):
-        b, mine, theirs = self.friends()
-        before = b.get("/api/state").json()["unread"]
-        self.assertEqual(self.say(self.client, mine, theirs, 1).status_code, 200)
-        self.assertEqual(self.say(self.client, mine, theirs, 5).status_code, 200)
-        self.assertEqual(b.get("/api/state").json()["unread"], before + 1)
-        box = self.inbox(b, theirs)
-        self.assertEqual([(m["text"], m["unread"], m["from"]["name"]) for m in box], [("¿Jugamos al ping-pong? 🏓", True, "Misi"), ("¡Hola! 👋", True, "Misi")])
-        self.assertEqual(self.inbox(self.client, mine), [])
+    def thread(self, client, pet, friend, **kw):
+        return client.get(f"/api/pets/{pet}/chat/{friend}", **kw).json()
 
-    def test_inbox_is_marked_read_and_phrases_follow_the_language(self):
-        b, mine, theirs = self.friends()
-        self.say(self.client, mine, theirs, 1)
-        self.assertEqual(b.post("/api/chat/read").status_code, 200)
-        self.assertFalse(self.inbox(b, theirs)[0]["unread"])
-        ca = b.get(f"/api/pets/{theirs}/plaza", headers={"x-lang": "ca"}).json()["chat"]
-        self.assertEqual(ca["inbox"][0]["text"], "Hola! 👋")
-        self.assertEqual(len(ca["phrases"]), 20)
+    def test_message_arrives_with_emoji_untranslated_and_bell_notice_without_text(self):
+        before = self.b.get("/api/state").json()["unread"]
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "  Hola   Luna, ¿jugamos? 👍😮‍💨  ").status_code, 200)
+        for lang in ("es", "ca", "en"):
+            got = self.thread(self.b, self.theirs, self.mine, headers={"x-lang": lang})["messages"]
+            self.assertEqual(got[-1]["body"], "Hola Luna, ¿jugamos? 👍😮‍💨")
+        self.assertEqual(self.b.get("/api/state").json()["unread"], before + 1)
+        bell = self.b.get("/api/notifications").json()["items"][0]["text"]
+        self.assertEqual(bell, "💬 Misi (ana) ha escrito a Luna.")
+        self.assertNotIn("jugamos", bell)
+        self.b.get("/api/state", headers={"x-lang": "ca"})
+        self.assertEqual(self.b.get("/api/notifications", headers={"x-lang": "ca"}).json()["items"][0]["text"], "💬 Misi (ana) ha escrit a Luna.")
 
-    def test_only_friends_and_real_phrases(self):
-        b = self.other_player()
-        mine = self.chipped_pet(self.client, "Misi")
-        theirs = self.chipped_pet(b, "Luna")
-        r = self.say(self.client, mine, theirs)
+    def test_inbox_lists_messages_and_marks_them_read(self):
+        self.write(self.client, self.mine, self.theirs, "primero")
+        box = self.b.get(f"/api/pets/{self.theirs}/plaza").json()["chat"]["inbox"]
+        self.assertEqual([(m["body"], m["unread"], m["from"]["name"]) for m in box], [("primero", True, "Misi")])
+        self.assertEqual(self.b.post("/api/chat/read").status_code, 200)
+        self.assertFalse(self.b.get(f"/api/pets/{self.theirs}/plaza").json()["chat"]["inbox"][0]["unread"])
+        self.assertEqual(self.client.get(f"/api/pets/{self.mine}/plaza").json()["chat"]["inbox"], [])
+
+    def test_only_friends_can_write(self):
+        c = self.other_player_c()
+        stranger = self.chipped_pet(c, "Rex")
+        r = self.write(self.client, self.mine, stranger, "hola")
         self.assertEqual((r.status_code, r.json()["detail"]), (409, "No sois amigas."))
 
-    def test_unknown_phrase_is_rejected(self):
-        b, mine, theirs = self.friends()
-        self.assertEqual(self.say(self.client, mine, theirs, 999).status_code, 404)
-        self.assertEqual(self.inbox(b, theirs), [])
+    def other_player_c(self):
+        c = TestClient(self.client.app)
+        self.assertEqual(c.post("/api/register", json={"email": "cris@example.com", "password": PW, "alias": "cris"}).status_code, 201)
+        return c
+
+    def test_thread_shows_both_sides_and_marks_read(self):
+        self.write(self.client, self.mine, self.theirs, "hola")
+        self.write(self.b, self.theirs, self.mine, "qué tal")
+        d = self.thread(self.b, self.theirs, self.mine)
+        self.assertEqual([(m["mine"], m["body"], m["unread"]) for m in d["messages"]], [(False, "hola", True), (True, "qué tal", False)])
+        self.assertFalse(self.thread(self.b, self.theirs, self.mine)["messages"][0]["unread"])
+        a = self.thread(self.client, self.mine, self.theirs)
+        self.assertEqual([m["mine"] for m in a["messages"]], [True, False])
+        self.assertEqual((a["blocker"], a["friend"]), ("", {"name": "Luna", "species": "cat"}))
+
+    def test_thread_needs_friendship_and_ownership(self):
+        c = self.other_player_c()
+        stranger = self.chipped_pet(c, "Rex")
+        self.assertEqual(self.client.get(f"/api/pets/{self.mine}/chat/{stranger}").status_code, 404)
+        self.assertEqual(self.client.get(f"/api/pets/{self.theirs}/chat/{self.mine}").status_code, 404)
 
     def test_three_unanswered_then_reply_unlocks(self):
-        b, mine, theirs = self.friends()
-        for _ in range(3):
-            self.assertEqual(self.say(self.client, mine, theirs).status_code, 200)
-        r = self.say(self.client, mine, theirs)
+        for i in range(3):
+            self.assertEqual(self.write(self.client, self.mine, self.theirs, f"hola {i}").status_code, 200)
+        r = self.write(self.client, self.mine, self.theirs, "otra")
         self.assertEqual(r.status_code, 409)
         self.assertIn("te responda", r.json()["detail"])
-        entry = next(f for f in self.client.get(f"/api/pets/{mine}/plaza").json()["friends"] if f["id"] == theirs)
-        self.assertIn("te responda", entry["chat"])
-        self.assertEqual(self.say(b, theirs, mine, 4).status_code, 200)
-        self.assertEqual(self.say(self.client, mine, theirs).status_code, 200)
+        self.assertIn("te responda", self.thread(self.client, self.mine, self.theirs)["blocker"])
+        self.assertEqual(self.write(self.b, self.theirs, self.mine, "dime").status_code, 200)
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "ya").status_code, 200)
 
     def test_unanswered_block_expires_after_a_week(self):
-        b, mine, theirs = self.friends()
-        for _ in range(3):
-            self.say(self.client, mine, theirs)
-        self.assertEqual(self.say(self.client, mine, theirs).status_code, 409)
+        for i in range(3):
+            self.write(self.client, self.mine, self.theirs, f"hola {i}")
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "otra").status_code, 409)
         with self.engine.begin() as c:
             c.execute(text("UPDATE messages SET at = at - INTERVAL 8 DAY"))
-        self.assertEqual(self.say(self.client, mine, theirs).status_code, 200)
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "otra").status_code, 200)
 
     def test_daily_limit_per_friend(self):
         import chat as chat_mod
-        b, mine, theirs = self.friends()
-        with patch.object(chat_mod, "MAX_UNANSWERED", 99):
-            for _ in range(chat_mod.DAILY_PER_FRIEND):
-                self.assertEqual(self.say(self.client, mine, theirs).status_code, 200)
-            r = self.say(self.client, mine, theirs)
+        with patch.object(chat_mod, "MAX_UNANSWERED", 99), patch.object(chat_mod, "DAILY_PER_FRIEND", 4):
+            for i in range(4):
+                self.assertEqual(self.write(self.client, self.mine, self.theirs, f"m{i}").status_code, 200)
+            r = self.write(self.client, self.mine, self.theirs, "m5")
             self.assertEqual(r.status_code, 409)
             self.assertIn("mañana", r.json()["detail"])
             with self.engine.begin() as c:
                 c.execute(text("UPDATE messages SET at = at - INTERVAL 1 DAY"))
-            self.assertEqual(self.say(self.client, mine, theirs).status_code, 200)
+            self.assertEqual(self.write(self.client, self.mine, self.theirs, "m6").status_code, 200)
 
     def test_old_messages_are_deleted(self):
-        import chat as chat_mod
-        b, mine, theirs = self.friends()
-        self.say(self.client, mine, theirs)
+        self.write(self.client, self.mine, self.theirs, "viejo")
         with self.engine.begin() as c:
             c.execute(text("UPDATE messages SET at = at - INTERVAL 31 DAY"))
-        self.say(b, theirs, mine, 2)
+        self.write(self.b, self.theirs, self.mine, "nuevo")
         with self.engine.connect() as c:
             self.assertEqual(c.execute(text("SELECT COUNT(*) FROM messages")).scalar(), 1)
 
-    def test_nobody_reads_someone_elses_mailbox(self):
-        b, mine, theirs = self.friends()
-        self.say(self.client, mine, theirs)
-        self.assertEqual(self.inbox(self.client, mine), [])
-        self.assertEqual(self.client.get(f"/api/pets/{theirs}/plaza").status_code, 404)
+    def test_gate_email_then_days_at_home_and_unlock_sticks(self):
+        import achievements
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = NULL WHERE alias = 'ana'"))
+        r = self.write(self.client, self.mine, self.theirs, "hola")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("confirma antes tu correo", r.json()["detail"])
+        self.assertFalse(self.thread(self.client, self.mine, self.theirs)["text_ok"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET email_verified_at = NOW()"))
+        with patch.object(achievements, "_home_days", return_value=3):
+            r = self.write(self.client, self.mine, self.theirs, "hola")
+            self.assertEqual(r.status_code, 409)
+            self.assertIn("7 días en casa", r.json()["detail"])
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "hola").status_code, 200)
+        with patch.object(achievements, "_home_days", return_value=0):
+            self.assertTrue(self.thread(self.client, self.mine, self.theirs)["text_ok"])
+
+    def test_bad_words_links_and_numbers_are_refused_and_not_stored(self):
+        for bad in ("eres un i.d.i.o.t.a", "mira www.algo.com", "llámame al 600 123 456", "escríbeme a x@y.com"):
+            r = self.write(self.client, self.mine, self.theirs, bad)
+            self.assertEqual(r.status_code, 409, bad)
+            self.assertIn("no se puede enviar", r.json()["detail"])
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "mi perra es genial").status_code, 200)
+        with self.engine.connect() as c:
+            self.assertEqual(c.execute(text("SELECT COUNT(*) FROM messages")).scalar(), 1)
+
+    def test_empty_and_too_long_text_and_a_gap_between_messages(self):
+        import chat as chat_mod
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "   ").status_code, 409)
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "a" * 81).status_code, 409)
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "b" * 80).status_code, 200)
+        with patch.object(chat_mod, "MIN_GAP", timedelta(seconds=60)):
+            r = self.write(self.b, self.theirs, self.mine, "y otra")
+            self.assertEqual(r.status_code, 200)
+            r = self.write(self.b, self.theirs, self.mine, "y otra más")
+            self.assertEqual(r.status_code, 409)
+            self.assertIn("Más despacio", r.json()["detail"])
+
+    def test_report_hides_the_message_and_three_reports_suspend_writing(self):
+        for i in range(3):
+            self.write(self.client, self.mine, self.theirs, f"mensaje {i}")
+            self.write(self.b, self.theirs, self.mine, "ok")
+        ids = [m["id"] for m in self.thread(self.b, self.theirs, self.mine)["messages"] if m["body"].startswith("mensaje")]
+        self.assertEqual(len(ids), 3)
+        self.assertEqual(self.client.post("/api/chat/report", json={"message_id": ids[0]}).status_code, 404)
+        for mid in ids:
+            self.assertEqual(self.b.post("/api/chat/report", json={"message_id": mid}).status_code, 200)
+        self.assertNotIn("mensaje 0", [m["body"] for m in self.thread(self.b, self.theirs, self.mine)["messages"]])
+        r = self.write(self.client, self.mine, self.theirs, "otra vez")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("no puede escribir hasta el", r.json()["detail"])
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET is_admin = 1 WHERE alias = 'ana'"))
+        rep = self.client.get("/api/admin/chat-reports").json()["reports"]
+        self.assertEqual((len(rep), rep[0]["reported_by"], rep[0]["from"]), (3, "bea", "Misi (ana)"))
+        self.assertTrue(rep[0]["banned_until"])
+        self.assertEqual(self.b.get("/api/admin/chat-reports").status_code, 403)
+        self.assertEqual(self.client.post(f"/api/admin/chat-reports/{self.mine}/lift").status_code, 200)
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "ya puedo").status_code, 200)
+
+    def test_block_and_mute_stop_writing(self):
+        r = self.b.post(f"/api/pets/{self.theirs}/chat/block", json={"to": self.mine, "on": True})
+        self.assertEqual((r.status_code, r.json()["blocked"]), (200, True))
+        self.assertTrue(self.thread(self.b, self.theirs, self.mine)["blocked"])
+        r = self.write(self.client, self.mine, self.theirs, "hola")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("no puede recibir mensajes", r.json()["detail"])
+        self.assertIn("Has bloqueado", self.write(self.b, self.theirs, self.mine, "hola").json()["detail"])
+        self.b.post(f"/api/pets/{self.theirs}/chat/block", json={"to": self.mine, "on": False})
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "hola").status_code, 200)
+        self.assertTrue(self.b.post("/api/account/chat-mute", json={"on": True}).json()["chat_muted"])
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "hola 2").status_code, 409)
+        self.assertFalse(self.b.post("/api/account/chat-mute", json={"on": False}).json()["chat_muted"])
+        self.assertEqual(self.write(self.client, self.mine, self.theirs, "hola 3").status_code, 200)
+
+    def test_clear_hides_the_conversation_only_for_who_clears_it(self):
+        self.write(self.client, self.mine, self.theirs, "antes")
+        self.write(self.b, self.theirs, self.mine, "respuesta")
+        self.assertEqual(self.client.post(f"/api/pets/{self.mine}/chat/{self.theirs}/clear").status_code, 200)
+        self.assertEqual(self.thread(self.client, self.mine, self.theirs)["messages"], [])
+        self.assertEqual(self.client.get(f"/api/pets/{self.mine}/plaza").json()["chat"]["inbox"], [])
+        self.assertEqual([m["body"] for m in self.thread(self.b, self.theirs, self.mine)["messages"]], ["antes", "respuesta"])
+        self.assertEqual(self.write(self.b, self.theirs, self.mine, "después").status_code, 200)
+        self.assertEqual([m["body"] for m in self.thread(self.client, self.mine, self.theirs)["messages"]], ["después"])
+        self.assertEqual(self.client.post(f"/api/pets/{self.theirs}/chat/{self.mine}/clear").status_code, 404)
+
+    def test_socket_needs_a_session_and_the_same_origin(self):
+        anon = TestClient(self.client.app)
+        with self.assertRaises(WebSocketDisconnect):
+            with anon.websocket_connect("/ws/chat"):
+                pass
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/ws/chat", headers={"origin": "https://evil.example"}):
+                pass
+
+    def test_socket_answers_ping_and_pushes_new_messages(self):
+        with self.b.websocket_connect("/ws/chat") as ws:
+            ws.send_text("ping")
+            self.assertEqual(ws.receive_text(), "pong")
+            self.assertTrue(self.thread(self.client, self.mine, self.theirs)["live"])
+            self.write(self.client, self.mine, self.theirs, "hola")
+            self.assertEqual(ws.receive_json(), {"type": "msg", "from_pet": self.mine, "to_pet": self.theirs})
+        self.assertFalse(self.thread(self.client, self.mine, self.theirs)["live"])
+
+    def test_chat_window_page_is_served(self):
+        page = self.client.get("/static/chat.html")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("/ws/chat", page.text)

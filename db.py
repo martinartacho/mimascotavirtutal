@@ -35,6 +35,7 @@ class User(Base):
     guide_closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     invited_by: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     invite_rewarded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    chat_muted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class AuthToken(Base):
@@ -99,13 +100,26 @@ class Message(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     from_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
     to_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(String(6))
-    phrase: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    kind: Mapped[str] = mapped_column(String(6), default="text")
     body: Mapped[str | None] = mapped_column(String(200), nullable=True)
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     at: Mapped[datetime] = mapped_column(DateTime)
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     __table_args__ = (Index("messages_to", "to_pet_id", "at"), Index("messages_at", "at"))
+
+
+class MessageReport(Base):
+    __tablename__ = "message_reports"
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True)
+    reporter_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ChatBlock(Base):
+    __tablename__ = "chat_blocks"
+    blocker_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    blocked_pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class Meeting(Base):
@@ -302,6 +316,8 @@ def make_engine(url: str):
             conn.execute(text("ALTER TABLE pets ADD COLUMN affection_at DATETIME NULL"))
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'was_guest'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN was_guest TINYINT(1) NOT NULL DEFAULT 0"))
+        if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'chat_muted'")).first():
+            conn.execute(text("ALTER TABLE users ADD COLUMN chat_muted TINYINT(1) NOT NULL DEFAULT 0"))
         if not conn.execute(text("SHOW INDEX FROM activity_log WHERE Key_name = 'ix_activity_log_at'")).first():
             conn.execute(text("CREATE INDEX ix_activity_log_at ON activity_log (at)"))
     return engine
