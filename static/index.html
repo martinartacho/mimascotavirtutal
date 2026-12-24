@@ -63,6 +63,15 @@
   .chip.sel { outline:2px solid var(--accent); background:#fff; }
   .chip.rel-friend { border-color:#2e7d5b; background:#e1f3e7; } .chip.rel-known { border-color:#5b8fd6; border-style:dashed; background:#eaf1fb; }
   .legend { font-size:.85rem; opacity:.8; margin:4px 0; } .legend i { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin:0 3px 0 8px; border:3px solid; }
+  .thread { max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; padding:6px; background:#f7f7f2; border-radius:10px; margin-top:6px; }
+  .bub { max-width:80%; padding:6px 10px; border-radius:14px; font-size:.95em; }
+  .bub small { display:block; font-size:.7em; opacity:.6; }
+  .emojiBox { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; max-height:130px; overflow-y:auto; padding:6px; background:#f7f7f2; border-radius:10px; }
+  .emojiBox[hidden] { display:none; }
+  .emojiBox .em { padding:4px 6px; font-size:1.3em; background:none; }
+  .bub .rep { background:none; color:#c0392b; padding:0 4px; font-size:.8em; border:0; }
+  .bub.me { align-self:flex-end; background:#dff1e6; }
+  .bub.them { align-self:flex-start; background:#fff; border:1px solid #e5e5dd; }
   .plazaDetail { border-top:1px solid #eee; padding-top:10px; margin-top:6px; }
   #topbar { position:sticky; top:0; z-index:20; background:var(--bg); margin:0 -12px 6px; padding:6px 12px 0; }
   #guide[hidden] { display:none; }
@@ -90,6 +99,7 @@
 <dialog id="usersDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>👥 Usuarios</h2><div class="meta">Solo para administración. Los correos van ocultos en parte.</div><div id="usersBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="usersClose">Cerrar</button></div></dialog>
 <dialog id="activityDlg" style="border:0;border-radius:14px;max-width:640px;width:96%;padding:14px"><h2>📊 Actividad</h2><div class="meta">Solo para administración. Se guardan los últimos 90 días.</div><div id="activityBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="activityClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
+<dialog id="reportsDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>🚩 Denuncias del chat</h2><div class="meta">Solo para administración. Con 3 mensajes denunciados, la mascota pierde el texto libre 7 días.</div><div id="reportsBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="reportsClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
 <dialog id="accDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2 id="accTitle">🎀 Accesorios</h2><div id="accBody"></div><div style="margin-top:10px"><button class="alt" id="accClose">Cerrar</button></div></dialog>
@@ -290,6 +300,13 @@ async function openUsers() {
   $('usersDlg').showModal();
 }
 $('usersClose').onclick = () => $('usersDlg').close();
+async function openChatReports() {
+  const d = await go(() => api('/admin/chat-reports'));
+  if (!d) return;
+  $('reportsBody').innerHTML = (d.reports.length ? `<table style="border-collapse:collapse;width:100%;font-size:.85rem;margin:6px 0"><tr>${['Fecha', 'Mascota', 'Mensaje', 'Denunciado por', 'Sin texto hasta', ''].map(h => `<th style="text-align:left;padding:3px 6px;border-bottom:1px solid #ddd">${h}</th>`).join('')}</tr>${d.reports.map(r => `<tr><td style="padding:3px 6px">${esc(r.at.slice(0, 16))}</td><td style="padding:3px 6px">${esc(r.from)}</td><td style="padding:3px 6px" data-i18n-skip>${esc(r.body)}</td><td style="padding:3px 6px">${esc(r.reported_by)}</td><td style="padding:3px 6px">${esc(r.banned_until)}</td><td>${r.banned_until ? `<button class="alt" data-liftban="${r.pet_id}" style="padding:2px 8px">Levantar</button>` : ''}</td></tr>`).join('')}</table>` : '<div class="meta">Todavía no hay denuncias.</div>');
+  $('reportsDlg').showModal();
+}
+$('reportsClose').onclick = () => $('reportsDlg').close();
 async function openActivity() {
   const d = await go(() => api('/admin/activity'));
   const u = await go(() => api('/admin/usage'));
@@ -360,8 +377,9 @@ function renderMenu() {
   if (lastState) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuSound">${soundOn() ? '🔊' : '🔇'} Sonido de avisos: ${soundOn() ? 'sí' : 'no'}</button>`);
   if (lastState && lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuUp">🧒 Crear mi cuenta</button>');
   if (lastState && !lastState.guest) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuAdopt">🐾 Adoptar una mascota</button>');
-  if (lastState && lastState.admin) items.push('<details id="adminMenu"' + (adminOpen ? ' open' : '') + '><summary style="padding:10px 12px;cursor:pointer;font-weight:600">🛠️ Admin</summary><div style="padding-left:10px"><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openUsers">👥 Usuarios</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openRetention">📈 Retención</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button></div></details>');
+  if (lastState && lastState.admin) items.push('<details id="adminMenu"' + (adminOpen ? ' open' : '') + '><summary style="padding:10px 12px;cursor:pointer;font-weight:600">🛠️ Admin</summary><div style="padding-left:10px"><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openUsers">👥 Usuarios</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openActivity">📊 Actividad</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openChatReports">🚩 Denuncias del chat</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openRetention">📈 Retención</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="openSettings">⚙️ Valores (ratos y precios)</button></div></details>');
   if (lastState) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShop">🛒 Súper</button><button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuPantry">🥫 Despensa</button>');
+  if (lastState && !lastState.guest) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuChatMute">🔕 ${tx('Silenciar charlas')}: ${lastState.chat_muted ? 'sí' : 'no'}</button>`);
   if (lastState && !lastState.guest) items.push(`<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuMail">📧 Avisos por correo: ${lastState.mail_reminders ? 'sí' : 'no'}</button>`);
   if (lastState && lastState.guide && lastState.guide.closed) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuGuide">🗨️ Ayuda para empezar</button>');
   if (!(lastState && lastState.guest)) items.push('<button class="alt" style="width:100%;margin:3px 0;text-align:left" id="menuShare">📣 Invitar a un amigo</button>');
@@ -461,6 +479,7 @@ function show(s) {
   $('verifyCard').hidden = !(s && s.unverified); if (s && s.unverified) $('verifyEmail').textContent = s.email;
   $('auth').hidden = !!s; $('welcome').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
   if (s) { render(s); $('dev').hidden = !(dev || s.tester); $('reset').hidden = !dev; if (s.tester) $('offset').textContent = s.clock_offset_h; }
+  if (s && !s.unverified && !s.guest) { liveStop = false; connectLive(); } else stopLive();
   if (s && !pushTried) { pushTried = true; refreshPushStatus().then(() => renderMenu()); }
 }
 async function load() { const s = await go(() => api('/state')); if (s) { show(s); if (s.version && s.version !== BUILD && BUILD[0] !== '_') $('updateBar').hidden = false; } }
@@ -669,7 +688,65 @@ async function refreshPlaza() {
   plazaPage = d.page.n; plazaData = d;
   if (plazaSp !== 'all' && !d.counts[plazaSp]) { plazaSp = 'all'; plazaPage = 1; localStorage.setItem('plazaSp', 'all'); return refreshPlaza(); }
   drawPlaza();
+  if (d.chat && d.chat.inbox.some(m => m.unread)) api('/chat/read', 'POST').catch(() => null);
 }
+let liveWS = null, liveOk = false, livePing = null, liveTry = 0, liveStop = false, liveIdle = false, lastAct = Date.now();
+const blockedState = {};
+const EMOJIS = ['😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '🙂', '😉', '😍', '🥰', '😘', '😋', '😜', '🤗', '🤔', '😮', '😢', '😭', '😡', '😴', '🥳', '😎', '👍', '👎', '👏', '🙏', '💪', '👋', '✌️', '🤝', '❤️', '💛', '💚', '💙', '💜', '🧡', '💔', '🎉', '🎂', '🎁', '⭐', '🔥', '🐱', '🐶', '🐰', '🐾', '🍖', '🥕', '🎾', '🏓', '☕', '🏆', '🏠', '☀️', '🌧️', '🌙'];
+const emojiGrid = fid => `<div class="emojiBox" data-f="${fid}" hidden>${EMOJIS.map(em => `<button type="button" class="alt em" data-em="${em}">${em}</button>`).join('')}</div>`;
+const bubble = m => `<div class="bub ${m.mine ? 'me' : 'them'}">${esc(m.body)}${!m.mine ? ` <button class="rep" data-report="${m.id}" title="${tx('Denunciar')}">⚑</button>` : ''}<small>${agoText(m.minutes)}</small></div>`;
+async function loadThread(fid) {
+  if (!document.querySelector(`.threadBox[data-f="${fid}"]`)) return;
+  const d = await api(`/pets/${selectedPet}/chat/${fid}`).catch(() => null);
+  if (!d) return;
+  blockedState[fid] = d.blocked;
+  const html = d.messages.length ? d.messages.map(bubble).join('') : `<div class="meta">${tx('Aún no habéis hablado: escribe el primer mensaje.')}</div>`;
+  const mode = d.blocker ? 'b:' + d.blocker : d.text_ok ? 'in' : 'no:' + d.text_reason;
+  document.querySelectorAll(`.threadBox[data-f="${fid}"]`).forEach(el => { el.innerHTML = html; el.scrollTop = el.scrollHeight; });
+  document.querySelectorAll(`.textBox[data-f="${fid}"]`).forEach(el => {
+    if (el.dataset.mode === mode) return;
+    el.dataset.mode = mode;
+    el.innerHTML = mode === 'in' ? `<div style="display:flex;gap:6px;margin-top:6px"><button class="alt" data-emojibtn="${fid}" title="${tx('Emoticonos')}">😊</button><input class="txtIn" data-f="${fid}" maxlength="${d.max_text}" placeholder="${tx('Escribe un mensaje…')}" style="flex:1;min-width:0;padding:8px;border:1px solid #ccd;border-radius:10px"><button data-sendtext="${fid}">➤</button></div>${emojiGrid(fid)}<div class="txtErr meta" data-f="${fid}" style="color:#c0392b"></div>` : `<div class="meta" style="margin-top:6px">${esc(d.blocker || d.text_reason)}</div>`;
+  });
+  document.querySelectorAll(`.liveDot[data-f="${fid}"]`).forEach(el => { el.textContent = d.live ? `🟢 ${tx('conectada')}` : ''; });
+}
+function putEmoji(box, em) {
+  const inp = box.querySelector('.txtIn'); if (!inp || inp.value.length + em.length > inp.maxLength) return;
+  const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a;
+  inp.setRangeText(em, a, b, 'end'); inp.focus();
+}
+async function sendText(fid, input) {
+  const body = input.value.trim(); if (!body) return;
+  const er = document.querySelector(`.txtErr[data-f="${fid}"]`); if (er) er.textContent = '';
+  try { await api(`/pets/${selectedPet}/chat/text`, 'POST', { to: fid, body }); input.value = ''; } catch (e) { if (er) er.textContent = e.message; }
+  loadThread(fid);
+}
+async function refreshBell() { const d = await api('/notifications').catch(() => null); if (d) drawBell(d); }
+function onLiveMsg(m) {
+  const cw = chatWins[m.from_pet]; if (cw && !cw.closed) return refreshBell();
+  if (document.querySelector(`.threadBox[data-f="${m.from_pet}"]`)) { loadThread(m.from_pet); return refreshBell(); }
+  refreshPlaza(); load();
+}
+const chatWins = {};
+function openChatWindow(fid) {
+  const win = window.open(`/static/chat.html?pet=${selectedPet}&friend=${fid}`, `chat_${selectedPet}_${fid}`, 'width=420,height=640');
+  if (win) { chatWins[fid] = win; win.focus(); }
+}
+function connectLive() {
+  if (liveWS || liveStop || !lastState || lastState.guest) return;
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/chat`);
+  liveWS = ws;
+  ws.onopen = () => { liveOk = true; liveTry = 0; document.querySelectorAll('.threadBox').forEach(el => loadThread(Number(el.dataset.f))); clearInterval(livePing); livePing = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 25000); };
+  ws.onmessage = ev => { if (ev.data === 'pong') return; let m = null; try { m = JSON.parse(ev.data); } catch (_) { return; } if (m && m.type === 'msg') onLiveMsg(m); };
+  ws.onclose = () => { liveOk = false; liveWS = null; clearInterval(livePing); if (!liveStop && !liveIdle) setTimeout(connectLive, Math.min(30000, 1000 * 2 ** Math.min(liveTry++, 5))); };
+}
+function wake() { lastAct = Date.now(); if (liveIdle) { liveIdle = false; connectLive(); } }
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, wake, { passive: true }));
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('txtIn')) sendText(Number(e.target.dataset.f), e.target); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+setInterval(() => { if (liveWS && !liveIdle && Date.now() - lastAct > 10 * 60 * 1000) { liveIdle = true; liveWS.close(); } }, 60000);
+function stopLive() { liveStop = true; if (liveWS) liveWS.close(); }
+setInterval(() => { if (!liveOk && document.visibilityState === 'visible') document.querySelectorAll('.threadBox').forEach(el => loadThread(Number(el.dataset.f))); }, 15000);
 const ACH = { order_sit: ['🎓', 'aprendió «Sentarse»'], order_paw: ['🎓', 'aprendió «Dar la pata»'], order_stay: ['🎓', 'aprendió «Quieto»'], order_come: ['🎓', 'aprendió «Ven»'], diploma: ['🎓', 'se diplomó en la escuela'], affection_100: ['💗', 'llegó a cariño 100'],
   pong_win_1: ['🏓', 'ganó su primer ping-pong'], pong_win_10: ['🏓', 'ha ganado 10 partidas de ping-pong'], acc_1: ['🎀', 'se puso su primer accesorio'], acc_2: ['🎀', 'va con 2 accesorios a la vez'],
   friend_1: ['🤝', 'hizo su primera amistad'], friend_5: ['🤝', 'ya tiene 5 amistades'], home_30: ['🏠', 'cumple 30 días en casa'], home_100: ['🏠', 'cumple 100 días en casa'], home_365: ['🏠', 'cumple un año en casa'] };
@@ -678,6 +755,11 @@ const agoText = m => m < 1 ? tx('ahora mismo') : m < 60 ? tx(`hace ${m} min`) : 
 function newsBlock(list) {
   if (!list || !list.length) return '';
   return `<details class="newsBox" style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">📣 ${tx('Vida social')}</summary>${list.map(n => { const a = ACH[n.key]; return a ? `<div class="meta" style="margin:4px 0">${a[0]} ${ICON[n.species]} <b data-i18n-skip>${esc(n.pet)}</b> <span data-i18n-skip>(${esc(n.owner)})</span> ${tx(a[1])} · ${agoText(n.minutes)}</div>` : ''; }).join('')}</details>`;
+}
+function chatBlock(c) {
+  if (!c || !c.inbox.length) return '';
+  const n = c.inbox.filter(m => m.unread).length;
+  return `<details class="newsBox" style="margin:8px 0" ${n ? 'open' : ''}><summary style="cursor:pointer;font-weight:600">💬 ${tx('Mensajes')}${n ? ` · ${n} ${tx('nuevos')}` : ''}</summary>${c.inbox.map(m => `<div class="meta" style="margin:4px 0">${m.unread ? '🆕 ' : ''}${ICON[m.from.species]} <b data-i18n-skip>${esc(m.from.name)}</b> <span data-i18n-skip>(${esc(m.from.owner)})</span> → <span data-i18n-skip>${esc(m.to_pet.name)}</span>: ${esc(m.body)} · ${agoText(m.minutes)} <button class="alt" data-pzopen="${m.from.id}" style="padding:2px 8px">${tx('Responder')}</button></div>`).join('')}</details>`;
 }
 function plazaTile(e) {
   const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
@@ -697,16 +779,19 @@ function drawPlaza() {
       : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
       : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
     const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`], ['pong', '🏓 Ping-pong en directo', 'dos tiempos · cariño y ratos']].map(([k, t, g]) => `<div style="margin:6px 0"><button ${(k === 'pong' ? o.pong : o.meet[k]) ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${(k === 'pong' ? o.pong : o.meet[k]) ? esc(k === 'pong' ? o.pong : o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
-    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div>${(o.medals || []).length ? `<div class="meta">${o.medals.map(k => ACH[k] ? `${ACH[k][0]} ${tx(ACH[k][1])}` : '').join(' · ')}</div>` : ''}<div class="meta">${STAGE[o.stage]} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}</div>`;
+    const chatBox = o.relation === 'friends' && d.pet.social ? `<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><span class="meta">💬 ${tx('Conversación con')} <b data-i18n-skip>${esc(o.name)}</b> <span class="liveDot" data-f="${o.id}"></span></span><span><button class="alt" data-chatclear="${o.id}" style="padding:2px 10px" title="${tx('Limpiar la conversación')}">🧹</button> <button class="alt" data-chatblock="${o.id}" style="padding:2px 10px" title="${tx('Bloquear o desbloquear')}">🚫</button> <button class="alt" data-chatopen="${o.id}" style="padding:2px 10px" title="${tx('Abrir en ventana')}">↗</button></span></div><div class="thread threadBox" data-f="${o.id}"></div><div class="textBox" data-f="${o.id}"></div></div>` : '';
+    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div>${(o.medals || []).length ? `<div class="meta">${o.medals.map(k => ACH[k] ? `${ACH[k][0]} ${tx(ACH[k][1])}` : '').join(' · ')}</div>` : ''}<div class="meta">${STAGE[o.stage]} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}${chatBox}</div>`;
   }
   $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
     + recv
+    + chatBlock(d.chat)
     + newsBlock(d.news)
     + filters
     + `<div class="legend"><i style="border-color:#2e7d5b;background:#e1f3e7"></i>amiga<i style="border-color:#5b8fd6;border-style:dashed;background:#eaf1fb"></i>petición</div>`
     + (all.length ? `<div class="chips">${all.map(plazaTile).join('')}</div>` : `<div class="meta">${plazaSp === 'all' ? 'Ahora mismo no hay más mascotas con xip en la plaza.' : 'No hay mascotas de esa especie en la plaza.'}</div>`)
     + (d.page.pages > 1 ? `<div class="row" style="justify-content:center;gap:8px;margin:8px 0"><button class="alt" data-ppage="${d.page.n - 1}" ${d.page.n <= 1 ? 'disabled' : ''}>‹ ${tx('Anterior')}</button><span class="meta">${tx('Página')} ${d.page.n} ${tx('de')} ${d.page.pages}</span><button class="alt" data-ppage="${d.page.n + 1}" ${d.page.n >= d.page.pages ? 'disabled' : ''}>${tx('Siguiente')} ›</button></div>` : '')
     + detail;
+  if (o && o.relation === 'friends' && d.pet.social) loadThread(o.id);
 }
 function playBall(pet, cfg) {
   const W = 300, H = 340, BX = W / 2, BY = H - 40, TY = 70, R = 30 * cfg.size, FLIGHT = 0.45, box = $('ballBox');
@@ -844,6 +929,26 @@ document.addEventListener('click', async e => {
   const fd = e.target.closest('[data-fold]');
   if (fd && fd.dataset.fold === 'places') { localStorage.setItem('foldPlaces', localStorage.getItem('foldPlaces') === '1' ? '0' : '1'); applyFold(); return; }
   if (fd) { const k = fd.dataset.fold; localStorage.setItem('fold', (localStorage.getItem('fold') || '') === k ? '' : k); applyFold(); if (k === 'plaza') drawPlaza(); return; }
+  const st = e.target.closest('[data-sendtext]');
+  if (st) { const inp = document.querySelector(`.txtIn[data-f="${st.dataset.sendtext}"]`); if (inp) sendText(Number(st.dataset.sendtext), inp); return; }
+  const rp = e.target.closest('[data-report]');
+  if (rp) { const box = rp.closest('.threadBox'); if (!confirm(tx('¿Denunciar este mensaje? Se ocultará y lo revisará la administración.'))) return; await go(() => api('/chat/report', 'POST', { message_id: Number(rp.dataset.report) })); if (box) loadThread(Number(box.dataset.f)); return; }
+  const cc = e.target.closest('[data-chatclear]');
+  if (cc) { const fid = Number(cc.dataset.chatclear); if (!confirm(tx('¿Limpiar esta conversación? Solo se borra de tu pantalla; tu amiga la sigue viendo.'))) return; await go(() => api(`/pets/${selectedPet}/chat/${fid}/clear`, 'POST')); loadThread(fid); return; }
+  const cb = e.target.closest('[data-chatblock]');
+  if (cb) { const fid = Number(cb.dataset.chatblock); const on = !blockedState[fid]; if (!confirm(on ? tx('¿Bloquear a esta amiga? No podréis escribiros hasta que la desbloquees.') : tx('¿Desbloquear a esta amiga?'))) return; await go(() => api(`/pets/${selectedPet}/chat/block`, 'POST', { to: fid, on })); loadThread(fid); return; }
+  if (e.target.closest('#menuChatMute')) { const r = await go(() => api('/account/chat-mute', 'POST', { on: !lastState.chat_muted })); if (r) { show(r); renderMenu(); } return; }
+  if (e.target.closest('#openChatReports')) { $('menu').hidden = true; return openChatReports(); }
+  const lf = e.target.closest('[data-liftban]');
+  if (lf) { await go(() => api(`/admin/chat-reports/${lf.dataset.liftban}/lift`, 'POST')); return openChatReports(); }
+  const eb = e.target.closest('[data-emojibtn]');
+  if (eb) { const g = document.querySelector(`.emojiBox[data-f="${eb.dataset.emojibtn}"]`); if (g) g.hidden = !g.hidden; return; }
+  const em = e.target.closest('[data-em]');
+  if (em) { putEmoji(em.closest('.textBox'), em.dataset.em); return; }
+  const co = e.target.closest('[data-chatopen]');
+  if (co) return openChatWindow(Number(co.dataset.chatopen));
+  const po = e.target.closest('[data-pzopen]');
+  if (po) { plazaSel = Number(po.dataset.pzopen); return drawPlaza(); }
   const pz = e.target.closest('[data-pz]');
   if (pz) { plazaSel = Number(pz.dataset.pz) === plazaSel ? null : Number(pz.dataset.pz); return drawPlaza(); }
   if (e.target.closest('#bellBtn')) return openBell();
@@ -1000,7 +1105,12 @@ $('clinicClose').onclick = () => $('clinicDlg').close();
 $('vacClose').onclick = () => $('vacDlg').close();
 $('groomClose').onclick = () => $('groomDlg').close();
 $('schoolClose').onclick = () => { schoolGame = null; $('schoolDlg').close(); };
-$('loginBtn').onclick = async () => { if (await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }))) load(); };
+$('loginBtn').onclick = async () => {
+  const r = await go(() => api('/login', 'POST', { email: $('email').value, password: $('password').value }));
+  if (!r) return;
+  if (r.lang && window.LANGS.includes(r.lang) && r.lang !== window.LANG) return setLang(r.lang);
+  load();
+};
 $('guestStart').onclick = () => $('guestDlg').showModal();
 $('guestCancel').onclick = () => $('guestDlg').close();
 $('guestDlg').addEventListener('click', async e => {

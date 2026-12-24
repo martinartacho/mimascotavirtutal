@@ -7,3 +7,4 @@ itsdangerous
 httpx
 pywebpush
 tzdata
+websockets

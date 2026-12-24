@@ -11,7 +11,7 @@ import pets
 ICONS = {
     "order_sit": "🎓", "order_paw": "🎓", "order_stay": "🎓", "order_come": "🎓", "diploma": "🎓",
     "affection_100": "💗", "pong_win_1": "🏓", "pong_win_10": "🏓", "acc_1": "🎀", "acc_2": "🎀",
-    "friend_1": "🤝", "friend_5": "🤝", "home_30": "🏠", "home_100": "🏠", "home_365": "🏠",
+    "friend_1": "🤝", "friend_5": "🤝", "home_30": "🏠", "home_100": "🏠", "home_365": "🏠"
 }
 NEWS_DAYS = 60
 NEWS_MAX = 20

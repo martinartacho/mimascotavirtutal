@@ -8,8 +8,9 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -25,6 +26,8 @@ import pets
 import privacy
 import activity
 import notify
+import chat
+import live
 import plaza
 import pong
 import rules
@@ -159,6 +162,20 @@ class PushEndpoint(BaseModel):
 
 class PlazaTarget(BaseModel):
     to: int
+
+
+class ChatText(BaseModel):
+    to: int
+    body: str
+
+
+class ChatBlockIn(BaseModel):
+    to: int
+    on: bool
+
+
+class ChatReportIn(BaseModel):
+    message_id: int
 
 
 class WardrobeItem(BaseModel):
@@ -300,7 +317,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         living = [p["species"] for p in shown if p["state"] in ("ok", "ill")]
         return {"email": user.email, "alias": user.alias, "ratos": user.ratos, "pets": shown, "adoption": adoption_status(shown, user.is_guest),
                 "pantry": shop.pantry_status(s, user.id, living),
-                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders), "invite": None if user.is_guest else referrals.info(s, user), "guest": bool(user.is_guest), "guide": guide.view(s, user, now)}
+                "pay": pets.pay_status(user, now), "admin": bool(user.is_admin), "tester": bool(user.is_tester), "clock_offset_h": round(offset(s).total_seconds() / 3600, 2) if user.is_tester else 0, "outbreak": outbreak, "plaza_pending": len(plaza.pending_received(s, user.id, now)), "meet_invites": plaza.pending_meetings(s, user.id, now), "pong_invites": pong.pending(s, user.id, now), "pong_game": pong.playing_id(s, user.id), "unread": notify.unread(s, user.id), "version": VERSION, "usage_notice": usage.notice_due(s, user.id, real_now()), "mail_reminders": bool(user.mail_reminders), "chat_muted": bool(user.chat_muted), "invite": None if user.is_guest else referrals.info(s, user), "guest": bool(user.is_guest), "guide": guide.view(s, user, now)}
 
     def admin_user(request: Request, s: Session) -> db.User:
         user = me(request, s)
@@ -686,7 +703,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
             raise HTTPException(401, "correo o contraseña incorrectos")
         ratelimit.reset(f"login:{ip}:{email}")
         request.session["uid"] = user.id
-        return {"ok": True}
+        return {"ok": True, "lang": user.lang}
 
     @app.post("/api/logout")
     def logout(request: Request):
@@ -767,6 +784,103 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         guarded(lambda: plaza.unfriend(s, user, pet, body.to, now_(s)))
         s.commit()
         return state(s, user)
+
+    @app.get("/api/pets/{pet_id}/chat/{friend_id}")
+    def chat_thread(pet_id: int, friend_id: int, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
+        friend = s.get(db.Pet, friend_id)
+        if friend is None:
+            raise HTTPException(404, "mascota no encontrada")
+        data = guarded(lambda: chat.thread(s, pet, friend, now_(s)))
+        s.commit()
+        return data
+
+    @app.websocket("/ws/chat")
+    async def chat_socket(ws: WebSocket):
+        origin = ws.headers.get("origin")
+        if origin and urlparse(origin).netloc != ws.headers.get("host"):
+            await ws.close(code=1008)
+            return
+        uid = ws.session.get("uid") or 0
+        if not uid:
+            await ws.close(code=1008)
+            return
+        await ws.accept()
+        live.hub.add(uid, ws)
+        try:
+            while True:
+                if await ws.receive_text() == "ping":
+                    await ws.send_text("pong")
+        except WebSocketDisconnect:
+            pass
+        finally:
+            live.hub.remove(uid, ws)
+
+    @app.post("/api/pets/{pet_id}/chat/text")
+    def chat_text(pet_id: int, body: ChatText, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
+        try:
+            target = chat.send_text(s, user, pet, body.to, body.body, now_(s))
+        except pets.GameError as e:
+            s.commit()
+            raise HTTPException(e.status, str(e))
+        s.commit()
+        live.hub.push(target.user_id, {"type": "msg", "from_pet": pet.id, "to_pet": target.id})
+        return {"ok": True}
+
+    @app.post("/api/chat/report")
+    def chat_report(body: ChatReportIn, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        no_guest(user)
+        guarded(lambda: chat.report(s, user, body.message_id, now_(s)))
+        s.commit()
+        return {"ok": True}
+
+    @app.post("/api/pets/{pet_id}/chat/{friend_id}/clear")
+    def chat_clear(pet_id: int, friend_id: int, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
+        guarded(lambda: chat.clear(s, user, pet, friend_id, now_(s)))
+        s.commit()
+        return {"ok": True}
+
+    @app.post("/api/pets/{pet_id}/chat/block")
+    def chat_block(pet_id: int, body: ChatBlockIn, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
+        result = guarded(lambda: chat.block(s, user, pet, body.to, body.on, now_(s)))
+        s.commit()
+        return {"blocked": result}
+
+    @app.post("/api/account/chat-mute")
+    def chat_mute(body: RemindersIn, request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        no_guest(user)
+        user.chat_muted = body.on
+        s.commit()
+        return state(s, user)
+
+    @app.get("/api/admin/chat-reports")
+    def admin_chat_reports(request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        return {"reports": chat.reports_for_admin(s, now_(s))}
+
+    @app.post("/api/admin/chat-reports/{pet_id}/lift")
+    def admin_chat_lift(pet_id: int, request: Request, s: Session = Depends(session)):
+        admin_user(request, s)
+        chat.lift_ban(s, pet_id)
+        s.commit()
+        return {"ok": True}
+
+    @app.post("/api/chat/read")
+    def chat_read(request: Request, s: Session = Depends(session)):
+        user = me(request, s)
+        no_guest(user)
+        chat.mark_read(s, user.id, now_(s))
+        s.commit()
+        return {"ok": True}
 
     @app.post("/api/test/advance")
     def test_advance(body: Advance, request: Request, s: Session = Depends(session)):

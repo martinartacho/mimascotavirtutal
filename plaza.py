@@ -162,6 +162,7 @@ def _entry(s: Session, pet: db.Pet, alias: str, now: datetime, relation: str = "
 
 def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime, species: str = "all", page: int = 1) -> dict:
     import achievements
+    import chat
     pets.tick(s, pet, now)
     achievements.check(s, pet, now)
     rel: dict[int, tuple[str, int]] = {}
@@ -196,6 +197,7 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime, species: str = 
             entry["meet"] = {k: meet_blocker(s, pet, fp, k, now) for k in ("virtual", "online")}
             import pong
             entry["pong"] = pong.blocker(s, pet, fp, now, pong.clock(), fp.user_id)
+            entry["chat"] = chat.blocker(s, pet, fp, now)
             friends.append(entry)
     for f in friends:
         if f["species"] in counts:
@@ -211,7 +213,7 @@ def plaza(s: Session, user: db.User, pet: db.Pet, now: datetime, species: str = 
     for e in entries + friends:
         e["medals"] = med.get(e["id"], [])
     return {"pet": {"id": pet.id, "name": pet.name, "social": can_socialize(pet), "chipped": pet.chip_at is not None},
-            "news": achievements.news(s, user, now), "plaza": entries, "friends": friends, "page": {"n": page, "pages": pages, "size": PLAZA_PAGE, "total": total, "species": species}, "counts": counts, "received": received,
+            "news": achievements.news(s, user, now), "chat": chat.view(s, user.id, now), "plaza": entries, "friends": friends, "page": {"n": page, "pages": pages, "size": PLAZA_PAGE, "total": total, "species": species}, "counts": counts, "received": received,
             "meet_cfg": {"va": pets.CFG["meet_virtual_affection"], "vr": pets.CFG["meet_virtual_ratos"], "oa": pets.CFG["meet_online_affection"], "or": pets.CFG["meet_online_ratos"]}}
 
 

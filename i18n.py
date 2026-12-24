@@ -168,10 +168,24 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("=Independiente y limpio. Necesita comer, beber, limpiar y moverse una vez al día.", "Independent i net. Necessita menjar, beure, netejar i moure's una vegada al dia.", "Independent and clean. Needs to eat, drink, clean and move once a day."),
     ("=Cariñoso y activo. Come y bebe una vez al día, pero necesita limpieza y ejercicio dos veces al día.", "Afectuós i actiu. Menja i beu una vegada al dia, però necessita neteja i exercici dues vegades al dia.", "Affectionate and active. Eats and drinks once a day, but needs cleaning and exercise twice a day."),
     ("=Tranquilo y delicado. Come dos veces al día (heno y pienso); beber, limpiar y moverse, una vez al día.", "Tranquil i delicat. Menja dues vegades al dia (fenc i pinso); beure, netejar i moure's, una vegada al dia.", "Calm and delicate. Eats twice a day (hay and pellets); drinks, cleans and moves once a day."),
+    ("{s} es del Vecindario: solo hace amistades: no lee mensajes.", "{1} és del Veïnat: només fa amistats: no llegeix missatges.", "{1} lives in the Neighbourhood: it only makes friends and does not read messages."),
+    ("Ya has escrito a {s} {n} veces hoy: mañana, más.", "Avui ja has escrit {2} vegades a {1}: demà, més.", "You have already written to {1} {2} times today: more tomorrow."),
+    ("Espera a que {s} te responda antes de escribirle otra vez.", "Espera que {1} et respongui abans d'escriure-li una altra vegada.", "Wait for {1} to answer before writing again."),
+    ("{s} no puede recibir mensajes ahora.", "{1} no pot rebre missatges ara.", "{1} cannot receive messages right now."),
+    ("Has bloqueado a {s}: desbloquéala para escribirle.", "Has bloquejat {1}: desbloqueja-la per escriure-li.", "You have blocked {1}: unblock to write to it."),
+    ("Escribe algo antes de enviar.", "Escriu alguna cosa abans d'enviar.", "Write something before sending."),
+    ("Máximo {n} caracteres.", "Màxim {1} caràcters.", "At most {1} characters."),
+    ("Más despacio: espera unos segundos.", "Més a poc a poc: espera uns segons.", "Slow down: wait a few seconds."),
+    ("Ese mensaje no existe.", "Aquest missatge no existeix.", "That message does not exist."),
+    ("Ese mensaje no se puede enviar: no uses palabras malsonantes, enlaces ni datos de contacto.", "Aquest missatge no es pot enviar: no facis servir paraules malsonants, enllaços ni dades de contacte.", "This message cannot be sent: do not use bad words, links or contact details."),
+    ("💬 {s} ({s}) ha escrito a {s}.", "💬 {1} ({2}) ha escrit a {3}.", "💬 {1} ({2}) wrote to {3}."),
+    ("Para escribir, confirma antes tu correo.", "Per escriure, confirma primer el teu correu.", "To write, confirm your email first."),
+    ("{s} no puede escribir hasta el {s}.", "{1} no pot escriure fins al {2}.", "{1} cannot write until {2}."),
+    ("Podrás escribir cuando {s} lleve {n} días en casa y esté sana.", "Podràs escriure quan {1} dugui {2} dies a casa i estigui sana.", "You will be able to write when {1} has been home for {2} days and is healthy."),
 ]
 
 _IDX = {"ca": 1, "en": 2}
-_SKIP_KEYS = {"name", "alias", "email", "owner", "label", "key", "item", "stage"}
+_SKIP_KEYS = {"body", "name", "alias", "email", "owner", "label", "key", "item", "stage"}
 _compiled: dict[str, tuple[dict[str, str], list]] = {}
 
 
