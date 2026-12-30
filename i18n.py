@@ -182,6 +182,22 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("Para escribir, confirma antes tu correo.", "Per escriure, confirma primer el teu correu.", "To write, confirm your email first."),
     ("{s} no puede escribir hasta el {s}.", "{1} no pot escriure fins al {2}.", "{1} cannot write until {2}."),
     ("Podrás escribir cuando {s} lleve {n} días en casa y esté {sano|sana}.", "Podràs escriure quan {1} dugui {2} dies a casa i estigui {sa|sana}.", "You will be able to write when {1} has been home for {2} days and is healthy."),
+    # --- objetivos y excursiones ---
+    ("Lleva a {s} de excursión {s} y encuentra {n} {s}.", "Porta {1} d'excursió {2} i troba {3} {4}.", "Take {1} on a trip {2} and find {3} {4}."),
+    ("Excursión {s}: encontró {n} {s}. Afecto +{n}, {s} +{n}.", "Excursió {1}: va trobar {2} {3}. Afecte +{4}, {5} +{6}.", "Trip {1}: found {2} {3}. Affection +{4}, {5} +{6}."),
+    ("=a la playa", "a la platja", "to the beach"), ("=al campo", "al camp", "to the countryside"), ("=al parque", "al parc", "to the park"),
+    ("=Necesidades fisiológicas", "Necessitats fisiològiques", "Physiological needs"), ("=Seguridad", "Seguretat", "Safety"), ("=Afiliación", "Afiliació", "Belonging"), ("=Reconocimiento", "Reconeixement", "Recognition"),
+    ("=concha", "petxina", "shell"), ("=conchas", "petxines", "shells"),
+    ("=cangrejo", "cranc", "crab"), ("=cangrejos", "crancs", "crabs"),
+    ("=pelota", "pilota", "ball"), ("=pelotas", "pilotes", "balls"),
+    ("=flor", "flor", "flower"), ("=flores", "flors", "flowers"),
+    ("=manzana", "poma", "apple"), ("=manzanas", "pomes", "apples"),
+    ("=seta", "bolet", "mushroom"), ("=setas", "bolets", "mushrooms"),
+    ("=mariposa", "papallona", "butterfly"), ("=mariposas", "papallones", "butterflies"),
+    ("=fresa", "maduixa", "strawberry"), ("=fresas", "maduixes", "strawberries"),
+    ("=hoja", "fulla", "leaf"), ("=hojas", "fulles", "leaves"),
+    ("=castaña", "castanya", "chestnut"), ("=castañas", "castanyes", "chestnuts"),
+    ("=hueso", "os", "bone"), ("=huesos", "ossos", "bones"),
 ]
 
 _IDX = {"ca": 1, "en": 2}

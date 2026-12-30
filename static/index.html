@@ -96,10 +96,23 @@
   .map .z-out { top:4%; height:28%; background:rgba(255,255,255,.55); }
   .map .z-town { top:35%; height:32%; background:#e9e4d8; border:2px dashed #cfc7b4; }
   .map .z-home { top:70%; height:27%; background:#f4e7d3; border:2px solid #e3cfae; }
-  .map button { position:absolute; transform:translate(-50%,-50%); width:21%; min-width:66px; display:flex; flex-direction:column; align-items:center; gap:1px; font-size:.78rem; padding:6px 2px; background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.15); border:0; border-radius:12px; color:inherit; }
+  .map button { position:absolute; transform:translate(-50%,-50%); width:20%; min-width:64px; display:flex; flex-direction:column; align-items:center; gap:1px; font-size:.78rem; padding:6px 2px; background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.15); border:0; border-radius:12px; color:inherit; }
   .map button i { font-style:normal; font-size:1.7rem; line-height:1.15; } .map button small { font-size:.68rem; opacity:.75; }
   .map button:disabled { opacity:.55; }
   .map button.locked { opacity:.55; } .map button.locked i::after { content:' 🔒'; font-size:.6em; }
+  .map .z-out { top:3%; height:25%; } 
+  .qBanner { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; }
+    .qDone { position:relative; overflow:hidden; text-align:center; padding:28px 8px 8px; min-height:240px; }
+  .qDone .qBig { font-size:4rem; animation:qpop .6s ease-out; } .qDone h3 { margin:6px 0; }
+  .qConfetti { position:absolute; inset:0; pointer-events:none; }
+  .qConfetti span { position:absolute; top:-10%; font-size:1.5rem; animation:qfall linear forwards; }
+  @keyframes qfall { to { transform:translateY(300px) rotate(360deg); opacity:.2; } }
+  @keyframes qpop { 0% { transform:scale(.2); } 70% { transform:scale(1.25); } 100% { transform:scale(1); } }
+  .qScene { position:relative; height:300px; border-radius:12px; overflow:hidden; margin-top:8px; }
+  .qScene button { position:absolute; transform:translate(-50%,-50%); background:none; border:0; font-size:2rem; padding:4px; line-height:1; box-shadow:none; cursor:pointer; }
+  .qScene button.got { opacity:0; pointer-events:none; transition:opacity .4s; }
+  .qScene button.nope { animation:qshake .35s; }
+  @keyframes qshake { 25% { transform:translate(-60%,-50%); } 75% { transform:translate(-40%,-50%); } }
 </style>
 </head>
 <body>
@@ -110,6 +123,7 @@
 <dialog id="activityDlg" style="border:0;border-radius:14px;max-width:640px;width:96%;padding:14px"><h2>📊 Actividad</h2><div class="meta">Solo para administración. Se guardan los últimos 90 días.</div><div id="activityBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="activityClose">Cerrar</button></div></dialog>
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="reportsDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>🚩 Denuncias del chat</h2><div class="meta">Solo para administración. Con 3 mensajes denunciados, la mascota pierde el texto libre 7 días.</div><div id="reportsBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="reportsClose">Cerrar</button></div></dialog>
+<dialog id="questDlg" style="border:0;border-radius:14px;max-width:460px;width:94%;padding:14px"><h2 id="questTitle">🎯 Objetivo</h2><div id="questText" style="font-weight:600"></div><div class="meta" id="questCount"></div><div id="questPlay"><div class="qScene" id="questScene"></div><div class="meta" style="margin-top:6px">Toca los objetos que pide el objetivo.</div><div style="margin-top:8px"><button class="alt" id="questClose">Cerrar</button></div></div><div id="questDone" class="qDone" hidden><div class="qConfetti" id="questConfetti"></div><div class="qBig">🎉</div><h3>¡Lo has conseguido!</h3><div id="questDoneText"></div><div style="margin-top:12px"><button id="questOk">Seguir</button></div></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
 <dialog id="accDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2 id="accTitle">🎀 Accesorios</h2><div id="accBody"></div><div style="margin-top:10px"><button class="alt" id="accClose">Cerrar</button></div></dialog>
@@ -203,15 +217,18 @@
     <div id="pets"></div>
     <div class="card" id="placesCard"><h2 class="fold" data-fold="places"><span>🏘️ Lugares</span><span class="chev">▾</span></h2>
       <div class="map">
-        <div class="zone z-out"><span>Afueras</span></div><div class="zone z-town"><span>Barrio</span></div><div class="zone z-home"><span>Casa</span></div>
-        <button class="alt" id="shelterBtn" style="left:22%;top:21%"><i>🏠</i>Protectora</button>
-        <button class="alt" id="vacBtn" disabled style="left:78%;top:21%"><i>🏖️</i>Vacaciones</button>
-        <button class="alt" id="shopBtn" style="left:13%;top:54%"><i>🛒</i>Súper</button>
+        <div class="zone z-out"><span>Naturaleza</span></div><div class="zone z-town"><span>Barrio</span></div><div class="zone z-home"><span>Casa y otros</span></div>
+        <button class="alt" id="parkBtn" data-place="park" style="left:17%;top:18%"><i>🌳</i>Parque</button>
+        <button class="alt" id="fieldBtn" data-place="field" style="left:50%;top:18%"><i>🌾</i>Campo</button>
+        <button class="alt" id="beachBtn" data-place="beach" style="left:83%;top:18%"><i>🏖️</i>Playa</button>
+        <button class="alt" id="shopBtn" style="left:14%;top:54%"><i>🛒</i>Súper</button>
         <button class="alt" id="clinicBtn" disabled style="left:38%;top:54%"><i>🏥</i>Clínica</button>
         <button class="alt" id="groomBtn" disabled style="left:62%;top:54%"><i>✂️</i>Peluquería</button>
-        <button class="alt" id="schoolBtn" disabled style="left:87%;top:54%"><i>🎓</i>Escuela</button>
-        <button class="alt" id="pantryBtn" style="left:30%;top:84%"><i>🥫</i>Despensa</button>
-        <button class="alt" id="accBtn" disabled style="left:70%;top:84%"><i>🎀</i>Accesorios</button>
+        <button class="alt" id="schoolBtn" disabled style="left:86%;top:54%"><i>🎓</i>Escuela</button>
+        <button class="alt" id="pantryBtn" style="left:15%;top:85%"><i>🥫</i>Despensa</button>
+        <button class="alt" id="accBtn" disabled style="left:38%;top:85%"><i>🎀</i>Accesorios</button>
+        <button class="alt" id="vacBtn" disabled style="left:62%;top:85%"><i>🏖️</i>Vacaciones</button>
+        <button class="alt" id="shelterBtn" style="left:85%;top:85%"><i>🏠</i>Protectora</button>
       </div></div>
     <div class="card" id="plazaCard" hidden><h2 class="fold" data-fold="plaza"><span id="plazaTitle">🏛️ Plaza</span><span class="chev">▾</span></h2><div id="plazaBody"></div></div>
     <dialog id="adoptDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px">
@@ -417,8 +434,62 @@ function petHtml(p) {
     ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">${GER[n][0]}</span> ${tx(GER[n][1])}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amistad' : 'amistades'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px">${b && b.need === 'pet' ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt ${b ? 'off' : ''}" ${b ? 'disabled' : ''} data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}<button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
-  return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
+  return `<div class="card">${questBanner(p)}${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
 }
+const PLACE_BG = {
+  beach: 'linear-gradient(180deg,#bfe6f7 0,#bfe6f7 35%,#f2e2b6 35%,#f2e2b6 100%)',
+  field: 'linear-gradient(180deg,#d6efff 0,#d6efff 28%,#bfe3a5 28%,#bfe3a5 100%)',
+  park: 'linear-gradient(180deg,#d6efff 0,#d6efff 22%,#cfe9c0 22%,#cfe9c0 100%)',
+};
+const PLACE_ICON = { beach: '🏖️', field: '🌾', park: '🌳' };
+const hhmm = secs => new Date(Date.now() + secs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function questBanner(p) {
+  const q = p.quest; if (!q) return '';
+  if (q.status === 'active') return `<div class="banner info qBanner"><b>🎯 ${esc(q.text)}</b></div>`;
+  return `<div class="banner qBanner"><span>⏳ Siguiente objetivo a las <b>${hhmm(q.wait_seconds)}</b></span></div>`;
+}
+let questRun = null;
+function openQuest(place) {
+  const p = lastState && lastState.pets.find(x => x.id === selectedPet);
+  if (!p) return;
+  if (lastState.guest) return say(tx('Modo invitado: crea tu cuenta para usar esto.'), true);
+  const q = p.quest;
+  if (!q) return say(`${p.name} no está en condiciones de salir.`, true);
+  if (q.status === 'waiting') return say(`⏳ Siguiente objetivo a las ${hhmm(q.wait_seconds)}`);
+  if (q.place !== place) return say(`🎯 ${q.text}`);
+  questRun = { pet: p.id, q, found: 0 };
+  $('questTitle').textContent = '🎯 Objetivo';
+  $('questText').textContent = q.text;
+  $('questScene').style.background = PLACE_BG[q.place];
+  const cols = 4, rows = Math.ceil(q.scene.length / cols);
+  $('questScene').innerHTML = q.scene.map((it, i) => {
+    const x = ((i % cols) + 0.5 + (Math.random() - 0.5) * 0.5) / cols * 100;
+    const y = (Math.floor(i / cols) + 0.5 + (Math.random() - 0.5) * 0.5) / rows * 100;
+    return `<button data-qk="${it.k}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%">${it.e}</button>`;
+  }).join('');
+  $('questDone').hidden = true; $('questPlay').hidden = false;
+  drawQuestCount();
+  $('questDlg').showModal();
+}
+function drawQuestCount() { $('questCount').textContent = `${questRun.found} de ${questRun.q.qty}`; }
+$('questScene').addEventListener('click', async e => {
+  const b = e.target.closest('[data-qk]');
+  if (!b || !questRun || b.classList.contains('got')) return;
+  if (b.dataset.qk !== questRun.q.item) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return; }
+  b.classList.add('got'); questRun.found++; drawQuestCount();
+  if (questRun.found < questRun.q.qty) return;
+  const run = questRun; questRun = null;
+  const r = await go(() => api(`/pets/${run.pet}/quest/complete`, 'POST', { place: run.q.place, found: run.found }));
+  if (!r) { $('questDlg').close(); return; }
+  show(r);
+  const pet = r.pets.find(x => x.id === run.pet) || {};
+  $('questPlay').hidden = true; $('questDone').hidden = false;
+  $('questDoneText').innerHTML = `<b>${esc(pet.name)}</b><br>Afecto +${run.q.affection} · ${tx(FLOOR_NAME[run.q.floor])} +${run.q.points}`; $('questCount').textContent = '';
+  $('questConfetti').innerHTML = Array.from({ length: 26 }, (_, i) => `<span style="left:${(Math.random() * 96).toFixed(0)}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.4).toFixed(2)}s">${['🎉', '✨', '⭐', '🐾', '💗'][i % 5]}</span>`).join('');
+});
+const FLOOR_NAME = { physio: 'Necesidades fisiológicas', safety: 'Seguridad', belonging: 'Afiliación', recognition: 'Reconocimiento' };
+$('questClose').onclick = () => { questRun = null; $('questDlg').close(); };
+$('questOk').onclick = () => { questRun = null; $('questDlg').close(); };
 const GUIDE = [
   n => `¡Hola! Tienes ${n} ratos: es el dinero del juego, no es dinero real. Adopta tu primera mascota.`,
   () => '¡Bien! Ve al 🛒 Súper (en 🏘️ Lugares) y haz tu primera compra: comida e higiene. El agua es gratis, pero hay que cargarla.',
@@ -474,6 +545,7 @@ function render(s) {
   gb.innerHTML = `<i>✂️</i>Peluquería<small>${cur && cur.groomed ? '✂️' : ''}</small>`;
   const sb = $('schoolBtn'); sb.disabled = !cur || cur.state !== 'ok' || !!(cur.holiday && cur.holiday.on); sb.dataset.school = cur ? cur.id : '';
   sb.innerHTML = `<i>🎓</i>Escuela<small>${cur && cur.diploma ? '🎓' : ''}</small>`;
+  for (const id of ['parkBtn', 'fieldBtn', 'beachBtn']) $(id).classList.toggle('locked', !!s.guest);
   for (const id of ['clinicBtn', 'vacBtn', 'accBtn', 'groomBtn', 'schoolBtn']) { const b = $(id); b.classList.toggle('locked', !!s.guest); if (s.guest) b.disabled = false; }
   $('guestBar').hidden = !s.guest;
   if ($('schoolDlg').open) drawSchool();
@@ -1032,6 +1104,8 @@ document.addEventListener('click', async e => {
   if (cl) { clinicPet = Number(cl.dataset.clinic); drawClinic(); $('clinicDlg').showModal(); return; }
   const svc = e.target.closest('[data-svc]');
   if (svc) { const r = await go(() => api(`/pets/${svc.dataset.id}/clinic/${svc.dataset.svc}`, 'POST')); if (r) { say('Hecho.'); show(r); } return; }
+  const pl = e.target.closest('[data-place]');
+  if (pl) return openQuest(pl.dataset.place);
   const n = e.target.closest('[data-need]');
   if (n) {
     let r = null;

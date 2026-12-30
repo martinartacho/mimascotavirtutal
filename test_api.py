@@ -1856,6 +1856,64 @@ class ManifestTest(Base):
         self.assertEqual(self.client.get("/static/icons/icon-180.png").status_code, 200)
 
 
+class QuestTest(Base):
+    def finish(self, pid, found=None):
+        q = self.pet(pid)["quest"]
+        return self.client.post(f"/api/pets/{pid}/quest/complete", json={"place": q["place"], "found": q["qty"] if found is None else found})
+
+    def test_a_pet_always_has_an_objective_with_a_scene_that_holds_the_items(self):
+        pid = self.adopt()["id"]
+        q = self.pet(pid)["quest"]
+        self.assertEqual(q["status"], "active")
+        self.assertIn(q["place"], ("beach", "field", "park"))
+        self.assertGreaterEqual([x["k"] for x in q["scene"]].count(q["item"]), q["qty"])
+        self.assertTrue(q["text"].startswith("Lleva a Misi de excursión"), q["text"])
+        self.assertEqual(self.pet(pid)["quest"]["scene"], q["scene"])
+
+    def test_completing_it_gives_affection_points_and_starts_the_wait(self):
+        pid = self.adopt()["id"]
+        before = self.pet(pid)
+        q = before["quest"]
+        self.assertEqual(self.finish(pid, found=q["qty"] - 1).status_code, 422)
+        r = self.client.post(f"/api/pets/{pid}/quest/complete", json={"place": "nowhere", "found": 9})
+        self.assertEqual(r.status_code, 422)
+        self.assertEqual(self.finish(pid).status_code, 200)
+        after = self.pet(pid)
+        self.assertEqual(after["affection"], min(100, before["affection"] + pets.CFG["quest_affection"]))
+        self.assertEqual(after["points"][q["floor"]], pets.CFG["quest_points"])
+        self.assertEqual((after["quest"]["status"], after["quest"]["total"]), ("waiting", 1))
+        self.assertAlmostEqual(after["quest"]["wait_seconds"], pets.CFG["quest_wait_min"] * 60, delta=5)
+        diary = [e["text"] for e in self.client.get(f"/api/pets/{pid}/diary").json()["entries"]]
+        self.assertTrue(any(t.startswith("Excursión ") and "Afecto +" in t for t in diary), diary)
+
+    def test_nothing_can_be_done_while_waiting_and_a_new_one_comes_after(self):
+        pid = self.adopt()["id"]
+        q = self.pet(pid)["quest"]
+        self.finish(pid)
+        r = self.client.post(f"/api/pets/{pid}/quest/complete", json={"place": q["place"], "found": 9})
+        self.assertEqual(r.status_code, 409)
+        self.advance((pets.CFG["quest_wait_min"] + 1) / 60)
+        self.assertEqual(self.pet(pid)["quest"]["status"], "active")
+        self.assertEqual(self.finish(pid).status_code, 200)
+        self.assertEqual(self.pet(pid)["points"]["recognition"] + self.pet(pid)["points"]["belonging"], 2 * pets.CFG["quest_points"])
+
+    def test_guests_have_no_objectives(self):
+        g = TestClient(create_app(self.engine, secret="x" * 32))
+        self.assertEqual(g.post("/api/guest", json={"species": "cat"}).status_code, 201)
+        st = g.get("/api/state").json()
+        self.assertIsNone(st["pets"][0]["quest"])
+        r = g.post(f"/api/pets/{st['pets'][0]['id']}/quest/complete", json={"place": "beach", "found": 3})
+        self.assertEqual(r.status_code, 403)
+
+    def test_the_texts_translate(self):
+        pid = self.adopt()["id"]
+        self.finish(pid)
+        ca = self.client.get(f"/api/pets/{pid}/diary", headers={"X-Lang": "ca"}).json()["entries"]
+        self.assertTrue(any(e["text"].startswith("Excursió ") and "Afecte +" in e["text"] for e in ca), ca)
+        st = self.client.get("/api/state", headers={"X-Lang": "ca"}).json()["pets"][0]
+        self.assertEqual(st["quest"]["status"], "waiting")
+
+
 class I18nTest(Base):
     def test_errors_follow_the_language_header_and_default_to_spanish(self):
         pid = self.adopt()["id"]
