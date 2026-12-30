@@ -90,6 +90,16 @@
   .places button { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.85rem; padding:8px 4px; }
   .places button i { font-style:normal; font-size:1.6rem; line-height:1.2; } .places button small { font-size:.7rem; opacity:.7; }
   .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  .map { position:relative; height:320px; border-radius:14px; overflow:hidden; background:linear-gradient(180deg,#dff0fb 0,#dff0fb 30%,#cfe6c2 30%,#cfe6c2 100%); }
+  .map .zone { position:absolute; left:3%; right:3%; border-radius:12px; }
+  .map .zone span { position:absolute; left:10px; top:5px; font-size:.68rem; letter-spacing:.04em; text-transform:uppercase; color:rgba(0,0,0,.45); }
+  .map .z-out { top:4%; height:28%; background:rgba(255,255,255,.55); }
+  .map .z-town { top:35%; height:32%; background:#e9e4d8; border:2px dashed #cfc7b4; }
+  .map .z-home { top:70%; height:27%; background:#f4e7d3; border:2px solid #e3cfae; }
+  .map button { position:absolute; transform:translate(-50%,-50%); width:21%; min-width:66px; display:flex; flex-direction:column; align-items:center; gap:1px; font-size:.78rem; padding:6px 2px; background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.15); border:0; border-radius:12px; color:inherit; }
+  .map button i { font-style:normal; font-size:1.7rem; line-height:1.15; } .map button small { font-size:.68rem; opacity:.75; }
+  .map button:disabled { opacity:.55; }
+  .map button.locked { opacity:.55; } .map button.locked i::after { content:' 🔒'; font-size:.6em; }
 </style>
 </head>
 <body>
@@ -192,15 +202,16 @@
     <div id="petTabs"></div>
     <div id="pets"></div>
     <div class="card" id="placesCard"><h2 class="fold" data-fold="places"><span>🏘️ Lugares</span><span class="chev">▾</span></h2>
-      <div class="places">
-        <button class="alt" id="clinicBtn" disabled><i>🏥</i>Clínica</button>
-        <button class="alt" id="vacBtn" disabled><i>🏖️</i>Vacaciones</button>
-        <button class="alt" id="shopBtn"><i>🛒</i>Súper</button>
-        <button class="alt" id="pantryBtn"><i>🥫</i>Despensa</button>
-        <button class="alt" id="accBtn" disabled><i>🎀</i>Accesorios</button>
-        <button class="alt" id="shelterBtn"><i>🏠</i>Protectora</button>
-        <button class="alt" id="groomBtn" disabled><i>✂️</i>Peluquería</button>
-        <button class="alt" id="schoolBtn" disabled><i>🎓</i>Escuela</button>
+      <div class="map">
+        <div class="zone z-out"><span>Afueras</span></div><div class="zone z-town"><span>Barrio</span></div><div class="zone z-home"><span>Casa</span></div>
+        <button class="alt" id="shelterBtn" style="left:22%;top:21%"><i>🏠</i>Protectora</button>
+        <button class="alt" id="vacBtn" disabled style="left:78%;top:21%"><i>🏖️</i>Vacaciones</button>
+        <button class="alt" id="shopBtn" style="left:13%;top:54%"><i>🛒</i>Súper</button>
+        <button class="alt" id="clinicBtn" disabled style="left:38%;top:54%"><i>🏥</i>Clínica</button>
+        <button class="alt" id="groomBtn" disabled style="left:62%;top:54%"><i>✂️</i>Peluquería</button>
+        <button class="alt" id="schoolBtn" disabled style="left:87%;top:54%"><i>🎓</i>Escuela</button>
+        <button class="alt" id="pantryBtn" style="left:30%;top:84%"><i>🥫</i>Despensa</button>
+        <button class="alt" id="accBtn" disabled style="left:70%;top:84%"><i>🎀</i>Accesorios</button>
       </div></div>
     <div class="card" id="plazaCard" hidden><h2 class="fold" data-fold="plaza"><span id="plazaTitle">🏛️ Plaza</span><span class="chev">▾</span></h2><div id="plazaBody"></div></div>
     <dialog id="adoptDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px">
