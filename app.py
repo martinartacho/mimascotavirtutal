@@ -406,7 +406,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
             raise HTTPException(429, "demasiados invitados desde esta conexión hoy: crea una cuenta o prueba mañana")
         ratelimit.hit(f"guest:{ip}", 86400)
         lang = i18n.clean(request.headers.get("x-lang"))
-        name = body.name.strip()[:20] or GUEST_NAMES[lang if lang in ("ca", "en") else "es"][body.species]
+        name = pets.clean_name(body.name)[:20] or GUEST_NAMES[lang if lang in ("ca", "en") else "es"][body.species]
         now = now_(s)
         token = secrets.token_hex(8)
         user = db.User(email=f"invitado-{token}@guest.invalid", password_hash=hash_password(secrets.token_urlsafe(32)), alias="Invitado", created_at=now,
@@ -418,7 +418,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         s.add(pet)
         s.flush()
         pets.skip_past_outbreaks(s, pet, now)
-        pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[pet.species]} {pets.SEX_NAME[pet.sex]}, adulto.")
+        pets.log(s, pet, now, "adopted", f"{{Adoptado|Adoptada}}: {pets.SPECIES[pet.species]} {pets.SEX_NAME[pet.sex]}, {{adulto|adulta}}.")
         pets.log(s, pet, now, "pay", f"Primera paga por adoptar: +{pets.CFG['pay_weekly']} ratos.")
         s.commit()
         request.session["uid"] = user.id
@@ -640,7 +640,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         shelter = s.scalar(select(db.User).where(db.User.email == residents.SHELTER_EMAIL))
         if pet is None or shelter is None or pet.user_id != shelter.id:
             raise HTTPException(404, "esa mascota ya no está en la protectora")
-        name = body.name.strip() or pet.name
+        name = pets.clean_name(body.name) or pet.name
         if not 1 <= len(name) <= 20:
             raise HTTPException(422, "elige un nombre de 1 a 20 letras")
         current = state(s, user)["adoption"]
@@ -651,7 +651,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         pet.user_id, pet.name = user.id, name
         pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at, pet.frozen = "ok", None, now, now, now, False
         pets.skip_past_outbreaks(s, pet, now)
-        pets.log(s, pet, now, "adopted", "Adoptada de la protectora.")
+        pets.log(s, pet, now, "adopted", "{Adoptado|Adoptada} de la protectora.")
         welcome = 0
         if first:
             welcome = pets.CFG["pay_weekly"]
@@ -724,7 +724,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
     @app.post("/api/pets", status_code=201)
     def adopt(body: NewPet, request: Request, s: Session = Depends(session)):
         user = me(request, s)
-        name = body.name.strip()
+        name = pets.clean_name(body.name)
         if body.species not in pets.SPECIES or body.sex not in pets.SEX_NAME or body.age not in pets.AGES or not 1 <= len(name) <= 20:
             raise HTTPException(422, "elige especie, sexo, edad y un nombre de 1 a 20 letras")
         current = state(s, user)["adoption"]
@@ -736,7 +736,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         s.add(pet)
         s.flush()
         pets.skip_past_outbreaks(s, pet, now)
-        pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[body.species]} {pets.SEX_NAME[body.sex]}, {pets.AGE_NAME[body.age].lower()}.")
+        pets.log(s, pet, now, "adopted", f"{{Adoptado|Adoptada}}: {pets.SPECIES[body.species]} {pets.SEX_NAME[body.sex]}, {pets.age_label(body.age)}.")
         welcome = 0
         if not s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == user.id, db.Pet.id != pet.id)):
             welcome = pets.CFG["pay_weekly"]

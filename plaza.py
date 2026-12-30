@@ -6,6 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 import db
+import i18n
 import notify
 import pets
 import residents
@@ -74,7 +75,7 @@ def meet_blocker(s: Session, a: db.Pet, b: db.Pet, kind: str, now: datetime) -> 
         if not pets.vaccinated(p, now):
             return f"{p.name} necesita la vacuna de su etapa."
     if b.id not in friend_ids(s, a.id):
-        return "No sois amigas."
+        return i18n.gender_pair("No sois {amigos|amigas}.", a.sex, b.sex)
     for p in (a, b):
         if meetings_today(s, p.id, kind, now):
             return f"{p.name} ya ha tenido una quedada {'virtual' if kind == 'virtual' else 'en línea'} hoy."
@@ -224,7 +225,7 @@ def _link(s: Session, a: db.Pet, b: db.Pet, now: datetime) -> None:
     achievements.check(s, a, now)
     achievements.check(s, b, now)
     for x, y in ((a, b), (b, a)):
-        notify.send(s, x.user_id, "friend", f"🤝 {x.name} y {y.name} ({s.get(db.User, y.user_id).alias}) ya son amigas.", now)
+        notify.send(s, x.user_id, "friend", i18n.gender_pair(f"🤝 {x.name} y {y.name} ({s.get(db.User, y.user_id).alias}) ya son {{amigos|amigas}}.", x.sex, y.sex), now)
 
 
 def invite(s: Session, user: db.User, pet: db.Pet, to_id: int, now: datetime) -> str:
@@ -240,7 +241,7 @@ def invite(s: Session, user: db.User, pet: db.Pet, to_id: int, now: datetime) ->
         or_((db.Invitation.from_pet_id == pet.id) & (db.Invitation.to_pet_id == other.id), (db.Invitation.from_pet_id == other.id) & (db.Invitation.to_pet_id == pet.id)), _alive_invitation(now)))
     if existing is not None:
         if existing.status == "accepted":
-            raise pets.GameError(f"{pet.name} y {other.name} ya son amigas.")
+            raise pets.GameError(i18n.gender_pair(f"{pet.name} y {other.name} ya son {{amigos|amigas}}.", pet.sex, other.sex))
         if existing.from_pet_id == pet.id:
             raise pets.GameError("Ya le pediste la amistad: espera su respuesta.")
         existing.status = "accepted"
@@ -259,7 +260,7 @@ def invite(s: Session, user: db.User, pet: db.Pet, to_id: int, now: datetime) ->
         raise pets.GameError(f"{pet.name} ya tiene {MAX_PENDING_SENT} peticiones sin responder.")
     s.add(db.Invitation(from_pet_id=pet.id, to_pet_id=other.id, status="pending", created_at=now))
     pets.log(s, pet, now, "friend", f"Pidió amistad a {other.name}.")
-    notify.send(s, other.user_id, "friend", f"📨 {pet.name} ({user.alias}) quiere ser amiga de {other.name}. Respóndele en la Plaza.", now)
+    notify.send(s, other.user_id, "friend", i18n.gender(f"📨 {pet.name} ({user.alias}) quiere ser {{amigo|amiga}} de {other.name}. Respóndele en la Plaza.", pet.sex), now)
     return "sent"
 
 

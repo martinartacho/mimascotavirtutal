@@ -1896,7 +1896,7 @@ class I18nTest(Base):
     def test_every_dictionary_entry_translates_its_own_example(self):
         import re
         import i18n
-        for es, ca, en in i18n.ENTRIES:
+        for es, ca, en in (e for raw in i18n.ENTRIES for e in i18n._expand(raw)):
             for lang, to in (("ca", ca), ("en", en)):
                 source = es.lstrip("=")
                 vals = iter(["Misi", "5", "7", "9", "11", "13", "15", "17"])
@@ -1908,6 +1908,29 @@ class I18nTest(Base):
                 example = re.sub(r"\{[sn]\}", pick, source)
                 expected = re.sub(r"\{(\d)\}", lambda m: i18n.tr(caps[int(m.group(1)) - 1], lang) if caps else "", to)
                 self.assertEqual(i18n.tr(example, lang), expected, (lang, es))
+
+    def test_the_texts_agree_in_gender_with_the_pet(self):
+        he = self.adopt(name="Rex", sex="m")
+        diary = self.client.get(f"/api/pets/{he['id']}/diary").json()["entries"]
+        self.assertTrue(any(e["text"].startswith("Adoptado:") for e in diary), diary)
+        ca = self.client.get(f"/api/pets/{he['id']}/diary", headers={"X-Lang": "ca"}).json()["entries"]
+        self.assertTrue(any(e["text"].startswith("Adoptat:") for e in ca), ca)
+        she = self.adopt(name="Mimi", sex="f")
+        ca = self.client.get(f"/api/pets/{she['id']}/diary", headers={"X-Lang": "ca"}).json()["entries"]
+        self.assertTrue(any(e["text"].startswith("Adoptada:") for e in ca), ca)
+
+    def test_gender_marks_and_pairs(self):
+        import i18n
+        self.assertEqual(i18n.gender("Está {malo|mala}.", "m"), "Está malo.")
+        self.assertEqual(i18n.gender("Está {malo|mala}.", "f"), "Está mala.")
+        self.assertEqual(i18n.gender_pair("Son {amigos|amigas}.", "f", "f"), "Son amigas.")
+        self.assertEqual(i18n.gender_pair("Son {amigos|amigas}.", "f", "m"), "Son amigos.")
+        self.assertEqual(i18n.tr("Rex ya está malo: cúralo primero.", "ca"), "Rex ja està malalt: cura'l primer.")
+        self.assertEqual(i18n.tr("Mimi ya está mala: cúrala primero.", "ca"), "Mimi ja està malalta: cura-la primer.")
+
+    def test_pet_names_cannot_carry_gender_marks(self):
+        r = self.client.post("/api/pets", json={"name": "Re{x|y}", "species": "cat", "age": "adulto", "sex": "m"})
+        self.assertEqual(r.json()["pets"][-1]["name"], "Rexy")
 
     def test_the_account_remembers_the_language_and_push_text_uses_it(self):
         import i18n

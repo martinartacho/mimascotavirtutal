@@ -363,11 +363,12 @@ $('shopBody').addEventListener('click', e => {
 });
 $('pantryBody').addEventListener('click', async e => {
   const g = e.target.closest('[data-give]');
-  if (!g || !confirm(`¿Seguro que quieres dárselo a ${g.dataset.name}? Si no es apto, se pondrá mala.`)) return;
+  if (!g || !confirm(gx(`¿Seguro que quieres dárselo a ${g.dataset.name}? Si no es apto, se pondrá {malo|mala}.`, petSex(g.dataset.pet)))) return;
   const r = await go(() => api(`/pets/${g.dataset.pet}/give`, 'POST', { item: g.dataset.give }));
-  if (r) { $('pantryDlg').close(); say(`🤢 ${g.dataset.name} ha comido «${r.item}» y se ha puesto mala.`, true); show(r); }
+  if (r) { $('pantryDlg').close(); say(gx(`🤢 ${g.dataset.name} ha comido «${r.item}» y se ha puesto {malo|mala}.`, petSex(g.dataset.pet)), true); show(r); }
 });
 let lastState = null, selectedPet = null, adminOpen = false;
+const petSex = id => ((lastState ? lastState.pets : []).find(p => p.id === Number(id)) || {}).sex;
 function renderMenu() {
   const wasOpen = $('adminMenu'); if (wasOpen) adminOpen = wasOpen.open;
   const items = [`<div style="padding:6px 8px;display:flex;gap:6px;align-items:center">🌐 Idioma: ${LANGS.map(l => `<button class="alt" data-lang="${l}" ${l === LANG ? 'disabled' : ''} style="padding:4px 10px">${l.toUpperCase()}</button>`).join('')}</div>`];
@@ -392,19 +393,19 @@ function renderMenu() {
 }
 let busyTimer = null;
 function petHtml(p) {
-  const head = `<h2><span>${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''}${p.groomed ? ' ✂️' : ''}${p.diploma ? ' 🎓' : ''} <small>(${esc(w(p.species_name))} ${esc(w(p.sex_name))}, ${w(p.stage === 'adulto' ? 'adulto' : p.stage === 'joven' ? 'joven' : 'cría')}, ${p.age_days} d)</small></h2>`;
+  const head = `<h2><span>${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''}${p.groomed ? ' ✂️' : ''}${p.diploma ? ' 🎓' : ''} <small>(${esc(w(p.species_name))} ${esc(w(p.sex_name))}, ${stageName(p.stage, p.sex)}, ${p.age_days} d)</small></h2>`;
   if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
   if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
   if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
   if (p.holiday && p.holiday.on) return `<div class="card">${head}<div class="banner info">🏖️ De vacaciones: vuelve en ${p.holiday.days_left} ${p.holiday.days_left === 1 ? 'día' : 'días'}. Mientras tanto no necesita nada.</div><button data-vacstop="${p.id}">Volver ya</button></div>`;
-  const ill = p.state === 'ill' ? `<div class="banner">🤒 Está mala: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
+  const ill = p.state === 'ill' ? `<div class="banner">🤒 Está ${gx('{malo|mala}', p.sex)}: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
   const b = p.busy;
   if (b) { clearTimeout(busyTimer); busyTimer = setTimeout(() => load(), b.seconds_left * 1000 + 300); }
   const GER = { food: ['🍽️', 'Comiendo'], water: ['💧', 'Bebiendo'], clean: ['🧼', 'Limpiando'], move: ['🏃', 'Moviéndose'], pet: ['🤗', 'Acariciando'] };
   const needs = Object.entries(p.needs).map(([n, i]) => b && b.need === n
     ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">${GER[n][0]}</span> ${tx(GER[n][1])}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amiga' : 'amigas'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está triste: no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px">${b && b.need === 'pet' ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt ${b ? 'off' : ''}" ${b ? 'disabled' : ''} data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}<button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
+  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amistad' : 'amistades'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px">${b && b.need === 'pet' ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt ${b ? 'off' : ''}" ${b ? 'disabled' : ''} data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}<button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
   return `<div class="card">${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
 }
 const GUIDE = [
@@ -588,7 +589,7 @@ function drawClinic() {
   const c = p.clinic, row = (key, icon, title, text, item) => `<div class="row" style="margin:8px 0;align-items:center"><div><b>${icon} ${title}</b><div class="meta">${text}</div></div>${item.done ? '<span>✅</span>' : item.have ? `<button data-svc="${key}" data-id="${p.id}">Aplicar (tienes ${item.have})</button>` : `<span class="meta">Se compra en el Súper, 💊 Farmacia (${item.price} ratos)</span>`}</div>`;
   $('clinicTitle').textContent = `🏥 Clínica de ${p.name}`;
   $('clinicBody').innerHTML = `<div class="meta">Lo que pagas en el 🛒 Súper (💊 Farmacia) llega aquí y se aplica desde aquí.</div>` + row('chip', '🔖', 'Xip', 'Una vez en la vida. Con xip nunca se pierde del todo.', c.chip)
-    + row('vaccine', '💉', 'Vacuna', `Vale para su etapa actual (${STAGE[p.stage] || p.stage}). Protege de virus y epidemias.`, c.vaccine)
+    + row('vaccine', '💉', 'Vacuna', `Vale para su etapa actual (${stageName(p.stage, p.sex)}). Protege de virus y epidemias.`, c.vaccine)
     + row('license', '📄', 'Licencia', c.license.done ? 'Concedida.' : (c.license.blocker || 'Una vez en la vida. Hace falta para adoptar más mascotas.'), c.license);
 }
 function openAdopt() { $('menu').hidden = true; $('adoptDlg').showModal(); }
@@ -664,7 +665,7 @@ async function openBell() {
 }
 let plazaData = null, plazaSel = null, plazaFor = null, plazaPage = 1;
 let plazaSp = localStorage.getItem('plazaSp') || 'all';
-const STAGE = { cria: w('cría'), joven: w('joven'), adulto: w('adulto') };
+const stageName = (st, sex, cap) => { const k = st === 'adulto' ? (sex === 'f' ? 'adulta' : 'adulto') : st === 'joven' ? 'joven' : 'cría'; return w(cap ? k[0].toUpperCase() + k.slice(1) : k); };
 function applyFold() {
   $('placesCard').classList.toggle('shut', localStorage.getItem('foldPlaces') === '1');
   const open = localStorage.getItem('fold') || '';
@@ -673,7 +674,7 @@ function applyFold() {
 }
 function plazaTitle(d) {
   const n = d ? d.friends.length : 0, r = d ? d.received.length : 0;
-  $('plazaTitle').textContent = `🏛️ Plaza${d ? ` · ${n} ${n === 1 ? 'amiga' : 'amigas'}` : ''}${r ? ` · 📨 ${r}` : ''}`;
+  $('plazaTitle').textContent = `🏛️ Plaza${d ? ` · ${n} ${n === 1 ? 'amistad' : 'amistades'}` : ''}${r ? ` · 📨 ${r}` : ''}`;
 }
 async function refreshPlaza() {
   applyFold();
@@ -763,7 +764,7 @@ function chatBlock(c) {
 }
 function plazaTile(e) {
   const dim = e.relation === 'friends' ? 'rel-friend' : e.relation === 'sent' || e.relation === 'received' ? 'rel-known' : '';
-  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${(e.worn || []).join('')}${medalIcons(e)} ${STAGE[e.stage]} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
+  return `<button class="chip ${dim} ${e.id === plazaSel ? 'sel' : ''}" data-pz="${e.id}" title="${esc(e.name)}"><span class="ico">${ICON[e.species]}</span><span class="nm">${esc(e.name)}</span><span class="sub">${(e.worn || []).join('')}${medalIcons(e)} ${stageName(e.stage, e.sex)} ${e.sex === 'f' ? '♀' : '♂'}</span><span class="bdg">${e.mood}${e.online ? ' 🟢' : ''}</span></button>`;
 }
 function drawPlaza() {
   const d = plazaData; if (!d) return;
@@ -771,23 +772,23 @@ function drawPlaza() {
   const everyone = [...d.friends, ...d.plaza];
   const all = everyone;
   const filters = `<div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin:6px 0">${[['all', '🐾 Todas', d.counts.all], ...Object.entries(ICON).map(([k, ic]) => [k, ic, d.counts[k]])].map(([k, t, n]) => `<button class="alt ${plazaSp === k ? 'on' : ''}" ${n || k === 'all' ? '' : 'disabled'} data-psp="${k}" style="padding:6px 10px;${plazaSp === k ? 'outline:2px solid var(--accent);background:#fff' : ''}">${t} ${n}</button>`).join('')}</div>`;
-  const recv = d.received.map(r => `<div class="banner info"><b>${ICON[r.from.species]} ${esc(r.from.name)}</b> (de ${esc(r.from.owner)}) quiere ser amiga de ${esc(r.to_pet.name)}. <button data-inv="${r.id}" data-ans="accept">Aceptar</button> <button class="alt" data-inv="${r.id}" data-ans="decline">No</button></div>`).join('');
+  const recv = d.received.map(r => `<div class="banner info"><b>${ICON[r.from.species]} ${esc(r.from.name)}</b> (de ${esc(r.from.owner)}) quiere ser ${gx('{amigo|amiga}', r.from.sex)} de ${esc(r.to_pet.name)}. <button data-inv="${r.id}" data-ans="accept" data-sex="${r.from.sex}">Aceptar</button> <button class="alt" data-inv="${r.id}" data-ans="decline">No</button></div>`).join('');
   const o = all.find(x => x.id === plazaSel);
   let detail = '';
   if (o) {
     const btn = !d.pet.social ? '' : o.relation === 'friends' ? `<button class="alt" data-punfriend="${o.id}">Quitar amistad</button>`
       : o.relation === 'sent' ? '<span class="meta">Petición enviada: espera su respuesta.</span>'
-      : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}">🤝 Pedir amistad</button>`;
+      : o.relation === 'received' ? '<span class="meta">Te ha pedido amistad: mira arriba.</span>' : `<button data-pinvite="${o.id}" data-sex="${o.sex}">🤝 Pedir amistad</button>`;
     const meets = o.relation === 'friends' ? `<div style="margin-top:8px">${[['virtual', '☕ Quedada virtual', `+${d.meet_cfg.va} cariño · +${d.meet_cfg.vr} rato`], ['online', '🟢 Quedada en línea', `+${d.meet_cfg.oa} cariño · +${d.meet_cfg.or} ratos`], ['pong', '🏓 Ping-pong en directo', 'dos tiempos · cariño y ratos']].map(([k, t, g]) => `<div style="margin:6px 0"><button ${(k === 'pong' ? o.pong : o.meet[k]) ? 'disabled' : ''} data-meet="${k}" data-to="${o.id}">${t}</button> <span class="meta">${(k === 'pong' ? o.pong : o.meet[k]) ? esc(k === 'pong' ? o.pong : o.meet[k]) : g}</span></div>`).join('')}</div>` : '';
     const chatBox = o.relation === 'friends' && d.pet.social ? `<div style="margin-top:8px"><div class="row" style="justify-content:space-between"><span class="meta">💬 ${tx('Conversación con')} <b data-i18n-skip>${esc(o.name)}</b> <span class="liveDot" data-f="${o.id}"></span></span><span><button class="alt" data-chatclear="${o.id}" style="padding:2px 10px" title="${tx('Limpiar la conversación')}">🧹</button> <button class="alt" data-chatblock="${o.id}" style="padding:2px 10px" title="${tx('Bloquear o desbloquear')}">🚫</button> <button class="alt" data-chatopen="${o.id}" style="padding:2px 10px" title="${tx('Abrir en ventana')}">↗</button></span></div><div class="thread threadBox" data-f="${o.id}"></div><div class="textBox" data-f="${o.id}"></div></div>` : '';
-    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div>${(o.medals || []).length ? `<div class="meta">${o.medals.map(k => ACH[k] ? `${ACH[k][0]} ${tx(ACH[k][1])}` : '').join(' · ')}</div>` : ''}<div class="meta">${STAGE[o.stage]} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 amiga de ' + esc(d.pet.name) : ''}</div>${btn}${meets}${chatBox}</div>`;
+    detail = `<div class="plazaDetail"><div>${ICON[o.species]} <b>${esc(o.name)}</b> ${(o.worn || []).join('')} ${o.mood}</div>${(o.medals || []).length ? `<div class="meta">${o.medals.map(k => ACH[k] ? `${ACH[k][0]} ${tx(ACH[k][1])}` : '').join(' · ')}</div>` : ''}<div class="meta">${stageName(o.stage, o.sex)} · ${w(o.sex === 'f' ? 'hembra' : 'macho')} · dueño: ${esc(o.owner)}${o.relation === 'friends' ? ' · 🤝 ' + gx('{amigo|amiga}', o.sex) + ' de ' + esc(d.pet.name) : ''}</div>${btn}${meets}${chatBox}</div>`;
   }
   $('plazaBody').innerHTML = (d.pet.chipped ? '' : `<div class="banner">🔖 ${esc(d.pet.name)} necesita el xip para hacer vida social. Compra uno en el Súper (💊 Farmacia) y aplícalo en su 🏥 Clínica.</div>`)
     + recv
     + chatBlock(d.chat)
     + newsBlock(d.news)
     + filters
-    + `<div class="legend"><i style="border-color:#2e7d5b;background:#e1f3e7"></i>amiga<i style="border-color:#5b8fd6;border-style:dashed;background:#eaf1fb"></i>petición</div>`
+    + `<div class="legend"><i style="border-color:#2e7d5b;background:#e1f3e7"></i>amistad<i style="border-color:#5b8fd6;border-style:dashed;background:#eaf1fb"></i>petición</div>`
     + (all.length ? `<div class="chips">${all.map(plazaTile).join('')}</div>` : `<div class="meta">${plazaSp === 'all' ? 'Ahora mismo no hay más mascotas con xip en la plaza.' : 'No hay mascotas de esa especie en la plaza.'}</div>`)
     + (d.page.pages > 1 ? `<div class="row" style="justify-content:center;gap:8px;margin:8px 0"><button class="alt" data-ppage="${d.page.n - 1}" ${d.page.n <= 1 ? 'disabled' : ''}>‹ ${tx('Anterior')}</button><span class="meta">${tx('Página')} ${d.page.n} ${tx('de')} ${d.page.pages}</span><button class="alt" data-ppage="${d.page.n + 1}" ${d.page.n >= d.page.pages ? 'disabled' : ''}>${tx('Siguiente')} ›</button></div>` : '')
     + detail;
@@ -934,9 +935,9 @@ document.addEventListener('click', async e => {
   const rp = e.target.closest('[data-report]');
   if (rp) { const box = rp.closest('.threadBox'); if (!confirm(tx('¿Denunciar este mensaje? Se ocultará y lo revisará la administración.'))) return; await go(() => api('/chat/report', 'POST', { message_id: Number(rp.dataset.report) })); if (box) loadThread(Number(box.dataset.f)); return; }
   const cc = e.target.closest('[data-chatclear]');
-  if (cc) { const fid = Number(cc.dataset.chatclear); if (!confirm(tx('¿Limpiar esta conversación? Solo se borra de tu pantalla; tu amiga la sigue viendo.'))) return; await go(() => api(`/pets/${selectedPet}/chat/${fid}/clear`, 'POST')); loadThread(fid); return; }
+  if (cc) { const fid = Number(cc.dataset.chatclear); if (!confirm(tx('¿Limpiar esta conversación? Solo se borra de tu pantalla; la otra mascota la sigue viendo.'))) return; await go(() => api(`/pets/${selectedPet}/chat/${fid}/clear`, 'POST')); loadThread(fid); return; }
   const cb = e.target.closest('[data-chatblock]');
-  if (cb) { const fid = Number(cb.dataset.chatblock); const on = !blockedState[fid]; if (!confirm(on ? tx('¿Bloquear a esta amiga? No podréis escribiros hasta que la desbloquees.') : tx('¿Desbloquear a esta amiga?'))) return; await go(() => api(`/pets/${selectedPet}/chat/block`, 'POST', { to: fid, on })); loadThread(fid); return; }
+  if (cb) { const fid = Number(cb.dataset.chatblock); const on = !blockedState[fid]; if (!confirm(on ? tx('¿Bloquear a esta mascota? No podréis escribiros hasta que la desbloquees.') : tx('¿Desbloquear a esta mascota?'))) return; await go(() => api(`/pets/${selectedPet}/chat/block`, 'POST', { to: fid, on })); loadThread(fid); return; }
   if (e.target.closest('#menuChatMute')) { const r = await go(() => api('/account/chat-mute', 'POST', { on: !lastState.chat_muted })); if (r) { show(r); renderMenu(); } return; }
   if (e.target.closest('#openChatReports')) { $('menu').hidden = true; return openChatReports(); }
   const lf = e.target.closest('[data-liftban]');
@@ -977,11 +978,11 @@ document.addEventListener('click', async e => {
   const ma = e.target.closest('[data-meeting]');
   if (ma) { const r = await go(() => api(`/meetings/${ma.dataset.meeting}/${ma.dataset.ans}`, 'POST')); if (r) { say(r.done ? `🟢 ¡Quedada en línea! Cariño +${r.gain}, ratos +${r.earned}.` : 'Invitación rechazada.'); show(r); } return; }
   const pi = e.target.closest('[data-pinvite]');
-  if (pi) { const r = await go(() => api(`/pets/${selectedPet}/plaza/invite`, 'POST', { to: Number(pi.dataset.pinvite) })); if (r) { say(r.result === 'accepted' ? '🎉 ¡Ya sois amigas!' : 'Petición enviada.'); show(r); } return; }
+  if (pi) { const r = await go(() => api(`/pets/${selectedPet}/plaza/invite`, 'POST', { to: Number(pi.dataset.pinvite) })); if (r) { say(r.result === 'accepted' ? gx2('🎉 ¡Ya sois {amigos|amigas}!', petSex(selectedPet), pi.dataset.sex) : 'Petición enviada.'); show(r); } return; }
   const pu = e.target.closest('[data-punfriend]');
   if (pu) { if (!confirm('¿Quitar esta amistad?')) return; const r = await go(() => api(`/pets/${selectedPet}/plaza/unfriend`, 'POST', { to: Number(pu.dataset.punfriend) })); if (r) { show(r); } return; }
   const pa = e.target.closest('[data-inv]');
-  if (pa) { const r = await go(() => api(`/plaza/invitations/${pa.dataset.inv}/${pa.dataset.ans}`, 'POST')); if (r) { say(pa.dataset.ans === 'accept' ? '🎉 ¡Ya sois amigas!' : 'Petición rechazada.'); show(r); } return; }
+  if (pa) { const r = await go(() => api(`/plaza/invitations/${pa.dataset.inv}/${pa.dataset.ans}`, 'POST')); if (r) { say(pa.dataset.ans === 'accept' ? gx2('🎉 ¡Ya sois {amigos|amigas}!', petSex(selectedPet), pa.dataset.sex) : 'Petición rechazada.'); show(r); } return; }
   const bl = e.target.closest('[data-ball]');
   if (bl) {
     const pet = lastState.pets.find(x => x.id === Number(bl.dataset.ball));
@@ -1087,7 +1088,7 @@ async function openShelter() {
   const d = await go(() => api('/shelter'));
   if (!d) return;
   const ad = lastState ? lastState.adoption : { allowed: false, reason: '' };
-  $('shelterBody').innerHTML = (ad.allowed ? '' : `<div class="banner info">${esc(ad.reason)}</div>`) + (d.pets.length ? d.pets.map(p => `<div class="row" style="margin:8px 0"><span>${ICON[p.species]} <b data-i18n-skip>${esc(p.name)}</b> <span class="meta">${esc(w(p.sex === 'f' ? 'Hembra' : 'Macho'))} · ${esc(w(p.stage === 'cria' ? 'Cría' : p.stage === 'joven' ? 'Joven' : 'Adulto'))}${p.chip ? ' · 🔖' : ''}</span></span><button ${ad.allowed ? '' : 'disabled'} data-shelter-adopt="${p.id}" data-name="${esc(p.name)}">Adoptar</button></div>`).join('') : '<div class="meta">Ahora mismo no hay ninguna mascota esperando casa.</div>');
+  $('shelterBody').innerHTML = (ad.allowed ? '' : `<div class="banner info">${esc(ad.reason)}</div>`) + (d.pets.length ? d.pets.map(p => `<div class="row" style="margin:8px 0"><span>${ICON[p.species]} <b data-i18n-skip>${esc(p.name)}</b> <span class="meta">${esc(w(p.sex === 'f' ? 'Hembra' : 'Macho'))} · ${esc(stageName(p.stage, p.sex, true))}${p.chip ? ' · 🔖' : ''}</span></span><button ${ad.allowed ? '' : 'disabled'} data-shelter-adopt="${p.id}" data-name="${esc(p.name)}">Adoptar</button></div>`).join('') : '<div class="meta">Ahora mismo no hay ninguna mascota esperando casa.</div>');
   $('shelterDlg').showModal();
 }
 $('shelterBtn').onclick = openShelter;
