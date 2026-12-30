@@ -417,6 +417,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
                      state="ok", state_since=now, ladder_reset_at=now, baseline_at=now, affection=60, affection_at=now)
         s.add(pet)
         s.flush()
+        pets.skip_past_outbreaks(s, pet, now)
         pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[pet.species]} {pets.SEX_NAME[pet.sex]}, adulto.")
         pets.log(s, pet, now, "pay", f"Primera paga por adoptar: +{pets.CFG['pay_weekly']} ratos.")
         s.commit()
@@ -649,6 +650,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         first = not s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == user.id))
         pet.user_id, pet.name = user.id, name
         pet.state, pet.illness, pet.state_since, pet.baseline_at, pet.ladder_reset_at, pet.frozen = "ok", None, now, now, now, False
+        pets.skip_past_outbreaks(s, pet, now)
         pets.log(s, pet, now, "adopted", "Adoptada de la protectora.")
         welcome = 0
         if first:
@@ -733,6 +735,7 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
                      state="ok", state_since=now, ladder_reset_at=now, baseline_at=now, affection=60, affection_at=now)
         s.add(pet)
         s.flush()
+        pets.skip_past_outbreaks(s, pet, now)
         pets.log(s, pet, now, "adopted", f"Adoptada: {pets.SPECIES[body.species]} {pets.SEX_NAME[body.sex]}, {pets.AGE_NAME[body.age].lower()}.")
         welcome = 0
         if not s.scalar(select(func.count()).select_from(db.Pet).where(db.Pet.user_id == user.id, db.Pet.id != pet.id)):

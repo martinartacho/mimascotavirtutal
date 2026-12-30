@@ -27,7 +27,7 @@ def scan(s: Session, now: datetime, real_now: datetime, mailer, base_url: str) -
     ).all()
     sent = 0
     for pet, user in rows:
-        if user.last_seen_at is not None and real_now - user.last_seen_at < SEEN_RECENTLY:
+        if user.last_seen_at is not None and now - user.last_seen_at < SEEN_RECENTLY:
             continue
         oldest = min(pets._last_care(s, pet, n) for n in pets.NEEDS)
         idle = now - oldest
@@ -57,7 +57,7 @@ def scan_adopt(s: Session, now: datetime, real_now: datetime, mailer, base_url: 
         db.User.adopt_reminders < ADOPT_MAX, db.User.created_at <= now - ADOPT_AFTER, db.User.created_at > now - ADOPT_GIVE_UP)).all()
     sent = 0
     for user in rows:
-        if user.last_seen_at is not None and real_now - user.last_seen_at < SEEN_RECENTLY:
+        if user.last_seen_at is not None and now - user.last_seen_at < SEEN_RECENTLY:
             continue
         if user.adopt_reminders and now - user.adopt_reminded_at < ADOPT_AGAIN:
             continue

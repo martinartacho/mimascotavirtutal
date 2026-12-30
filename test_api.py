@@ -737,6 +737,12 @@ class ClinicOutbreakTest(Base):
             c.execute(text("UPDATE pets SET state='shelter', state_since=:t"), {"t": self.gnow() - timedelta(days=20)})
         self.assertEqual(self.client.get("/api/state").json()["pets"][0]["state"], "shelter")
 
+    def test_a_pet_adopted_after_an_outbreak_is_not_infected_by_it(self):
+        self.first_outbreak("epidemic", hours_from_now=-5)
+        self.adopt(name="Nueva", age="adulto")
+        pet = self.client.get("/api/state").json()["pets"][0]
+        self.assertEqual(pet["state"], "ok")
+
     def test_outbreaks_are_generated_in_the_future(self):
         with self.engine.begin() as c:
             c.execute(text("DELETE FROM outbreaks"))
@@ -1256,8 +1262,17 @@ class ReminderTest(Base):
     def test_not_when_the_player_was_just_here(self):
         self.advance(49)
         with self.engine.begin() as c:
-            c.execute(text("UPDATE users SET last_seen_at = :n"), {"n": datetime.now(timezone.utc).replace(tzinfo=None)})
+            c.execute(text("UPDATE users SET last_seen_at = :n"), {"n": self.gnow()})
         self.assertEqual(self.scan(), 0)
+
+    def test_the_game_clock_offset_does_not_hide_the_player_from_the_reminders(self):
+        self.advance(72)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE users SET last_seen_at = :n"), {"n": self.gnow() - timedelta(hours=10)})
+        self.advance(40)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pets SET baseline_at = :n"), {"n": self.gnow() - timedelta(hours=50)})
+        self.assertEqual(self.scan(), 1)
 
 
 class GroomTest(Base):
