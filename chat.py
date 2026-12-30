@@ -138,16 +138,27 @@ def reports_for_admin(s: Session, now: datetime) -> list[dict]:
     return out
 
 
-def _cleared(s: Session, pet_id: int, friend_id: int, now: datetime) -> datetime:
+def _cleared(s: Session, pet_id: int, friend_id: int) -> tuple[int, datetime | None]:
+    """What was cleared: every message up to an id (new rows) or up to a moment (rows written before ids were used)."""
     row = s.get(db.Kv, f"chat_clear:{pet_id}:{friend_id}")
-    return datetime.fromisoformat(row.value) if row is not None else now - KEEP
+    if row is None:
+        return 0, None
+    if row.value.startswith("id:"):
+        return int(row.value[3:]), None
+    return 0, datetime.fromisoformat(row.value)
+
+
+def _is_cleared(s: Session, m: db.Message, pet_id: int, friend_id: int) -> bool:
+    last_id, until = _cleared(s, pet_id, friend_id)
+    return m.id <= last_id or (until is not None and m.at <= until)
 
 
 def clear(s: Session, user: db.User, pet: db.Pet, other_id: int, now: datetime) -> None:
     other = s.get(db.Pet, other_id)
     if other is None or other.user_id == user.id:
         raise pets.GameError("Esa mascota no está en la plaza.", 404)
-    s.merge(db.Kv(key=f"chat_clear:{pet.id}:{other.id}", value=now.isoformat(timespec="seconds")))
+    last = s.scalar(select(func.max(db.Message.id))) or 0
+    s.merge(db.Kv(key=f"chat_clear:{pet.id}:{other.id}", value=f"id:{last}"))
     s.execute(update(db.Message).where(db.Message.from_pet_id == other.id, db.Message.to_pet_id == pet.id, db.Message.read_at.is_(None)).values(read_at=now))
 
 
@@ -160,7 +171,7 @@ def inbox(s: Session, user_id: int, now: datetime) -> list[dict]:
     out = []
     for m in s.scalars(select(db.Message).where(db.Message.to_pet_id.in_(mine), db.Message.hidden.is_(False), db.Message.at > now - KEEP).order_by(db.Message.id.desc()).limit(INBOX)).all():
         fp, tp = s.get(db.Pet, m.from_pet_id), s.get(db.Pet, m.to_pet_id)
-        if fp is None or tp is None or m.at <= _cleared(s, tp.id, fp.id, now):
+        if fp is None or tp is None or _is_cleared(s, m, tp.id, fp.id):
             continue
         out.append({"id": m.id, "from": {"id": fp.id, "name": fp.name, "species": fp.species, "owner": s.get(db.User, fp.user_id).alias}, "to_pet": {"id": tp.id, "name": tp.name},
                     "body": m.body or "", "minutes": max(0, int((now - m.at).total_seconds() // 60)), "unread": m.read_at is None})
@@ -180,7 +191,8 @@ def thread(s: Session, pet: db.Pet, friend: db.Pet, now: datetime) -> dict:
     if friend.id not in plaza.friend_ids(s, pet.id):
         raise pets.GameError("No sois amigas.", 404)
     pair = ((db.Message.from_pet_id == pet.id) & (db.Message.to_pet_id == friend.id)) | ((db.Message.from_pet_id == friend.id) & (db.Message.to_pet_id == pet.id))
-    rows = s.scalars(select(db.Message).where(pair, db.Message.hidden.is_(False), db.Message.at > _cleared(s, pet.id, friend.id, now)).order_by(db.Message.id.desc()).limit(THREAD)).all()
+    last_id, until = _cleared(s, pet.id, friend.id)
+    rows = s.scalars(select(db.Message).where(pair, db.Message.hidden.is_(False), db.Message.id > last_id, db.Message.at > (until or now - KEEP)).order_by(db.Message.id.desc()).limit(THREAD)).all()
     out = [{"id": m.id, "mine": m.from_pet_id == pet.id, "body": m.body or "", "minutes": max(0, int((now - m.at).total_seconds() // 60)),
             "unread": m.from_pet_id == friend.id and m.read_at is None} for m in reversed(rows)]
     s.execute(update(db.Message).where(db.Message.from_pet_id == friend.id, db.Message.to_pet_id == pet.id, db.Message.read_at.is_(None)).values(read_at=now))
