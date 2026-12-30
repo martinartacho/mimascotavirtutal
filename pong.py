@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 import db
+import i18n
 import notify
 import pets
 import plaza
@@ -164,7 +165,7 @@ def blocker(s: Session, a: db.Pet, b: db.Pet, now: datetime, t: float, must_be_o
         if not pets.vaccinated(p, now):
             return f"{p.name} necesita la vacuna de su etapa."
     if b.id not in plaza.friend_ids(s, a.id):
-        return "No sois amigas."
+        return i18n.gender_pair("No sois {amigos|amigas}.", a.sex, b.sex)
     if not plaza.owner_online(s, must_be_online, now):
         return "Su dueño no está en línea ahora mismo."
     for p in (a, b):

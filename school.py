@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import db
+import i18n
 import pets
 import shop
 
@@ -41,9 +42,9 @@ def blocker(s: Session, pet: db.Pet, now: datetime) -> str:
     if pet.pause_until is not None:
         return f"{pet.name} está de vacaciones."
     if pet.frozen or pet.state != "ok":
-        return f"{pet.name} tiene que estar sana y en casa para ir a la escuela."
+        return i18n.gender(f"{pet.name} tiene que estar {{sano|sana}} y en casa para ir a la escuela.", pet.sex)
     if pets.affection_now(s, pet, now) < 1:
-        return f"{pet.name} está triste: dale cariño antes de llevarla a la escuela."
+        return i18n.gender(f"{pet.name} está triste: dale cariño antes de llevar{{lo|la}} a la escuela.", pet.sex)
     if pet.schooled_at is not None and pet.schooled_at >= pets.day_start(now):
         return f"{pet.name} ya ha tenido su clase de hoy: mañana, más."
     return ""

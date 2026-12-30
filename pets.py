@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import random
+import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -8,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 import db
+import i18n
 
 NEEDS = ("food", "water", "clean", "move")
 SPECIES = {"cat": "gato", "dog": "perro", "rabbit": "conejo"}
@@ -269,13 +271,22 @@ class GameError(Exception):
         self.status = status
 
 
+def age_label(key: str) -> str:
+    return "{adulto|adulta}" if key == "adulto" else AGE_NAME[key].lower()
+
+
+def clean_name(name: str) -> str:
+    return re.sub(r"[{}|]", "", name).strip()
+
+
 def log(s: Session, pet: db.Pet, at: datetime, kind: str, text: str) -> None:
-    s.add(db.Event(pet_id=pet.id, at=at, kind=kind, text=text))
+    s.add(db.Event(pet_id=pet.id, at=at, kind=kind, text=i18n.gender(text, pet.sex)))
 
 
 def alert(s: Session, pet: db.Pet, at: datetime, kind: str, text: str) -> None:
     """A diary entry that the owner must also hear about, because it happened while they were away."""
     import notify
+    text = i18n.gender(text, pet.sex)
     log(s, pet, at, kind, text)
     notify.send(s, pet.user_id, kind, f"{pet.name}: {text}", at)
 
@@ -315,7 +326,7 @@ def apply_outbreaks(s: Session, pet: db.Pet, now: datetime) -> None:
             alert(s, pet, o.starts_at, "immune", f"Llegó {name}: se libró gracias a la vacuna.")
         elif o.kind == "epidemic" or (pet.id * 7919 + o.id * 104729) % 100 < 50:
             pet.state, pet.illness, pet.state_since = "ill", o.kind, o.starts_at
-            alert(s, pet, o.starts_at, "ill", f"Llegó {name} y la contagió: {ILLNESS_NAME[o.kind]}.")
+            alert(s, pet, o.starts_at, "ill", f"Llegó {name} y {{lo|la}} contagió: {ILLNESS_NAME[o.kind]}.")
         else:
             alert(s, pet, o.starts_at, "immune", f"Llegó {name}: esta vez no se contagió.")
 
@@ -340,7 +351,7 @@ def holiday_blocker(pet: db.Pet, now: datetime) -> str:
     if pet.pause_until is not None:
         return f"{pet.name} ya está de vacaciones."
     if pet.frozen or pet.state != "ok":
-        return f"{pet.name} tiene que estar sana y en casa para irse de vacaciones."
+        return i18n.gender(f"{pet.name} tiene que estar {{sano|sana}} y en casa para irse de vacaciones.", pet.sex)
     if pet.pause_ended_at:
         wait = pet.pause_ended_at + timedelta(days=CFG["pause_cooldown_days"]) - now
         if wait > timedelta(0):
@@ -396,7 +407,7 @@ def groom_blocker(pet: db.Pet, now: datetime) -> str:
     if pet.pause_until is not None:
         return f"{pet.name} está de vacaciones."
     if pet.frozen or pet.state != "ok":
-        return f"{pet.name} tiene que estar sana y en casa para ir a la peluquería."
+        return i18n.gender(f"{pet.name} tiene que estar {{sano|sana}} y en casa para ir a la peluquería.", pet.sex)
     if pet.groomed_at is not None:
         wait = pet.groomed_at + timedelta(days=CFG["groom_cooldown_days"]) - now
         if wait > timedelta(0):
@@ -430,7 +441,7 @@ def groom(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
 
 def at_home(pet: db.Pet) -> None:
     if pet.pause_until is not None:
-        raise GameError(f"{pet.name} está de vacaciones: vuelve a casa para atenderla.")
+        raise GameError(i18n.gender(f"{pet.name} está de vacaciones: vuelve a casa para atender{{lo|la}}.", pet.sex))
 
 
 def tick(s: Session, pet: db.Pet, now: datetime) -> None:
@@ -444,7 +455,7 @@ def tick(s: Session, pet: db.Pet, now: datetime) -> None:
     apply_outbreaks(s, pet, now)
     if pet.state == "ill" and pet.illness in ("virus", "epidemic") and now >= pet.state_since + OUTBREAK_ILL_TO_CLINIC:
         pet.state, pet.state_since = "clinic", pet.state_since + OUTBREAK_ILL_TO_CLINIC
-        alert(s, pet, pet.state_since, "clinic", "Ingresó en la clínica: 48 horas enferma sin tratamiento.")
+        alert(s, pet, pet.state_since, "clinic", "Ingresó en la clínica: 48 horas {enfermo|enferma} sin tratamiento.")
     if pet.state in ("ok", "ill"):
         oldest = min(_last_care(s, pet, n) for n in NEEDS)
         idle = now - oldest
@@ -527,7 +538,7 @@ def clinic_service(s: Session, user: db.User, pet: db.Pet, kind: str, now: datet
             raise GameError(f"{pet.name} ya tiene la vacuna de esta etapa.")
         shop.take(s, user.id, "med:vaccine")
         pet.vaccine_stage, pet.vaccine_at = stage_of((now - pet.born_at).days), now
-        log(s, pet, now, "clinic_svc", f"Vacunada ({AGE_NAME[pet.vaccine_stage].lower()}).")
+        log(s, pet, now, "clinic_svc", f"{{Vacunado|Vacunada}} ({age_label(pet.vaccine_stage)}).")
     else:
         if pet.licensed_at:
             raise GameError(f"{pet.name} ya tiene licencia.")
@@ -633,7 +644,7 @@ def act(s: Session, user: db.User, pet: db.Pet, need: str, now: datetime) -> dic
 def treat(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     tick(s, pet, now)
     if pet.state != "ill":
-        raise GameError(f"{pet.name} no está enfermo.")
+        raise GameError(i18n.gender(f"{pet.name} no está {{enfermo|enferma}}.", pet.sex))
     _spend(user, CFG["treat_cost"])
     log(s, pet, now, "treat", f"Tratamiento aplicado: −{CFG['treat_cost']} ratos. Se curó.")
     if pet.illness == "neglect":
@@ -658,7 +669,7 @@ def reclaim(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
         raise GameError(f"{pet.name} no está en la protectora.")
     cost = shelter_cost(pet, now)
     _spend(user, cost)
-    log(s, pet, now, "reclaim", f"Recuperada de la protectora: −{cost} ratos.")
+    log(s, pet, now, "reclaim", f"{{Recuperado|Recuperada}} de la protectora: −{cost} ratos.")
     pet.state, pet.illness, pet.state_since = "ok", None, now
     pet.ladder_reset_at = pet.baseline_at = now
 
@@ -674,7 +685,7 @@ def backfill_diary(s: Session) -> None:
     for pet in s.scalars(select(db.Pet)).all():
         if s.scalar(select(func.count()).select_from(db.Event).where(db.Event.pet_id == pet.id)):
             continue
-        log(s, pet, pet.born_at, "adopted", f"Adoptada: {SPECIES[pet.species]} {SEX_NAME[pet.sex]} (historial reconstruido).")
+        log(s, pet, pet.born_at, "adopted", f"{{Adoptado|Adoptada}}: {SPECIES[pet.species]} {SEX_NAME[pet.sex]} (historial reconstruido).")
         for a in s.scalars(select(db.Act).where(db.Act.pet_id == pet.id).order_by(db.Act.at)).all():
             log(s, pet, a.at, "excess" if a.excess else "care", ("Exceso de " if a.excess else "Atención: ") + NEED_NAME[a.need] + ".")
         later = {"ill": ("ill", "Enfermó: " + ILLNESS_NAME.get(pet.illness or "", "")), "clinic": ("clinic", "Ingresó en la clínica."),
@@ -704,7 +715,7 @@ def give(s: Session, user: db.User, pet: db.Pet, item: str, now: datetime) -> st
     if shop.qty(s, user.id, item) < 1:
         raise GameError("No te queda de eso en la despensa.")
     if pet.state == "ill":
-        raise GameError(f"{pet.name} ya está malo: cúralo primero.")
+        raise GameError(i18n.gender(f"{pet.name} ya está {{malo|mala}}: cúra{{lo|la}} primero.", pet.sex))
     shop.take(s, user.id, item)
     pet.state, pet.illness, pet.state_since = "ill", "poison", now
     name = shop.label(item)

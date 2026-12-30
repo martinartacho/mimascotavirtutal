@@ -79,8 +79,8 @@ document.addEventListener('click', async e => {
   if (em) { const inp = $('txt'); if (inp && inp.value.length + em.dataset.em.length <= inp.maxLength) { inp.setRangeText(em.dataset.em, inp.selectionStart ?? inp.value.length, inp.selectionEnd ?? inp.value.length, 'end'); inp.focus(); } return; }
   const rp = e.target.closest('[data-report]');
   if (rp) { if (!confirm(tx('¿Denunciar este mensaje? Se ocultará y lo revisará la administración.'))) return; try { await api('/chat/report', 'POST', { message_id: Number(rp.dataset.report) }); } catch (_) {} return load(false); }
-  if (e.target.closest('#clear')) { if (!confirm(tx('¿Limpiar esta conversación? Solo se borra de tu pantalla; tu amiga la sigue viendo.'))) return; try { await api(`/pets/${PET}/chat/${FRIEND}/clear`, 'POST'); } catch (_) {} return load(false); }
-  if (e.target.closest('#block')) { const on = !blocked; if (!confirm(on ? tx('¿Bloquear a esta amiga? No podréis escribiros hasta que la desbloquees.') : tx('¿Desbloquear a esta amiga?'))) return; try { await api(`/pets/${PET}/chat/block`, 'POST', { to: FRIEND, on }); } catch (_) {} load(false); }
+  if (e.target.closest('#clear')) { if (!confirm(tx('¿Limpiar esta conversación? Solo se borra de tu pantalla; la otra mascota la sigue viendo.'))) return; try { await api(`/pets/${PET}/chat/${FRIEND}/clear`, 'POST'); } catch (_) {} return load(false); }
+  if (e.target.closest('#block')) { const on = !blocked; if (!confirm(on ? tx('¿Bloquear a esta mascota? No podréis escribiros hasta que la desbloquees.') : tx('¿Desbloquear a esta mascota?'))) return; try { await api(`/pets/${PET}/chat/block`, 'POST', { to: FRIEND, on }); } catch (_) {} load(false); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'txt') sendText(); });
 $('close').onclick = () => window.close();

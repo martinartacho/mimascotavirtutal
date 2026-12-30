@@ -12,8 +12,8 @@ from typing import Any
 LANGS = ("es", "ca", "en")
 
 ENTRIES: list[tuple[str, str, str]] = [
-    ("{s} tiene que estar sana y en casa para ir a la escuela.", "{1} ha d'estar sana i a casa per anar a l'escola.", "{1} must be healthy and at home to go to school."),
-    ("{s} está triste: dale cariño antes de llevarla a la escuela.", "{1} està trista: dóna-li afecte abans de portar-la a l'escola.", "{1} is sad: give it some affection before taking it to school."),
+    ("{s} tiene que estar {sano|sana} y en casa para ir a la escuela.", "{1} ha d'estar {sa|sana} i a casa per anar a l'escola.", "{1} must be healthy and at home to go to school."),
+    ("{s} está triste: dale cariño antes de llevar{lo|la} a la escuela.", "{1} està {trist|trista}: dóna-li afecte abans de portar-{lo|la} a l'escola.", "{1} is sad: give it some affection before taking it to school."),
     ("{s} ya ha tenido su clase de hoy: mañana, más.", "{1} ja ha tingut la seva classe d'avui: demà, més.", "{1} has already had today's class: more tomorrow."),
     ("Esa orden todavía no se puede practicar.", "Aquesta ordre encara no es pot practicar.", "That command cannot be practised yet."),
     ("{s} ya sabe «{s}».", "{1} ja sap «{2}».", "{1} already knows “{2}”."),
@@ -24,7 +24,7 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("¡Se diplomó en la escuela de adiestramiento!", "Es va diplomar a l'escola d'ensinistrament!", "Graduated from the training school!"),
     ("Clase de «{s}»: bien. Cariño {n}.", "Classe de «{1}»: bé. Afecte {2}.", "Class “{1}”: well done. Affection {2}."),
     ("Clase de «{s}»: hoy no ha salido. Cariño {n}.", "Classe de «{1}»: avui no ha sortit. Afecte {2}.", "Class “{1}”: it did not work today. Affection {2}."),
-    ("{s} tiene que estar sana y en casa para ir a la peluquería.", "{1} ha d'estar sana i a casa per anar a la perruqueria.", "{1} must be healthy and at home to go to the groomer."),
+    ("{s} tiene que estar {sano|sana} y en casa para ir a la peluquería.", "{1} ha d'estar {sa|sana} i a casa per anar a la perruqueria.", "{1} must be healthy and at home to go to the groomer."),
     ("{s} podrá volver a la peluquería dentro de {n} días.", "{1} podrà tornar a la perruqueria d'aquí a {2} dies.", "{1} can go back to the groomer in {2} days."),
     ("Baño y corte en la peluquería ({n} ratos). Cariño +{n}.", "Bany i tall a la perruqueria ({1} estones). Afecte +{2}.", "Wash and cut at the groomer ({1} moments). Affection +{2}."),
     ("Baño y corte en la peluquería. Cariño +{n}.", "Bany i tall a la perruqueria. Afecte +{1}.", "Wash and cut at the groomer. Affection +{1}."),
@@ -32,11 +32,11 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("Para {n} días de vacaciones compra los que te falten en el 🛒 Súper (🎟️ Servicios): {n} ratos cada uno.", "Per a {1} dies de vacances compra els que et falten al 🛒 Súper (🎟️ Serveis): {2} estones cadascun.", "For {1} days of holiday buy the ones you are missing at the 🛒 Supermarket (🎟️ Services): {2} moments each."),
     ("Eso es un servicio: se usa desde 🏘️ Lugares (✂️ Peluquería o 🏖️ Vacaciones).", "Això és un servei: s'utilitza des de 🏘️ Llocs (✂️ Perruqueria o 🏖️ Vacances).", "That is a service: it is used from 🏘️ Places (✂️ Groomer or 🏖️ Holidays)."),
     ("{s} ya está de vacaciones.", "{1} ja és de vacances.", "{1} is already on holiday."),
-    ("{s} tiene que estar sana y en casa para irse de vacaciones.", "{1} ha d'estar sana i a casa per anar de vacances.", "{1} must be healthy and at home to go on holiday."),
+    ("{s} tiene que estar {sano|sana} y en casa para irse de vacaciones.", "{1} ha d'estar {sa|sana} i a casa per anar de vacances.", "{1} must be healthy and at home to go on holiday."),
     ("{s} podrá volver a irse de vacaciones dentro de {n} días.", "{1} podrà tornar d'anar de vacances d'aquí a {2} dies.", "{1} can go on holiday again in {2} days."),
     ("Elige entre 1 y {n} días.", "Tria entre 1 i {1} dies.", "Choose between 1 and {1} days."),
     ("{s} no está de vacaciones.", "{1} no és de vacances.", "{1} is not on holiday."),
-    ("{s} está de vacaciones: vuelve a casa para atenderla.", "{1} és de vacances: torna a casa per atendre-la.", "{1} is on holiday: bring it home to look after it."),
+    ("{s} está de vacaciones: vuelve a casa para atender{lo|la}.", "{1} és de vacances: torna a casa per atendre-{lo|la}.", "{1} is on holiday: bring it home to look after it."),
     ("{s} está de vacaciones.", "{1} és de vacances.", "{1} is on holiday."),
     ("Se fue de vacaciones {n} días ({n} ratos).", "Se'n va anar de vacances {1} dies ({2} estones).", "Went on holiday for {1} days ({2} moments)."),
     ("Se fue de vacaciones {n} días.", "Se'n va anar de vacances {1} dies.", "Went on holiday for {1} days."),
@@ -45,7 +45,7 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("{s} es del Vecindario: solo hace amistades, no juega.", "{1} és del Veïnat: només fa amistats, no juga.", "{1} lives in the Neighbourhood: it only makes friends, it does not play."),
     ("{s} ya ha quedado con mucha gente y no puede hacer más amistades contigo.", "{1} ja ha quedat amb molta gent i no pot fer més amistats amb tu.", "{1} has already met a lot of people and cannot make more friends with you."),
     ("lo que has escrito no coincide", "el que has escrit no coincideix", "what you typed does not match"),
-    ("esa mascota ya no está en la protectora", "aquesta mascota ja no és a la protectora", "that pet is no longer at the shelter"), ("elige un nombre de 1 a 20 letras", "tria un nom d'1 a 20 lletres", "choose a name of 1 to 20 letters"), ("Llegó a la protectora: su cuidador se fue del juego.", "Va arribar a la protectora: el seu cuidador va marxar del joc.", "Arrived at the shelter: its keeper left the game."), ("Adoptada de la protectora.", "Adoptada de la protectora.", "Adopted from the shelter."),
+    ("esa mascota ya no está en la protectora", "aquesta mascota ja no és a la protectora", "that pet is no longer at the shelter"), ("elige un nombre de 1 a 20 letras", "tria un nom d'1 a 20 lletres", "choose a name of 1 to 20 letters"), ("Llegó a la protectora: su cuidador se fue del juego.", "Va arribar a la protectora: el seu cuidador va marxar del joc.", "Arrived at the shelter: its keeper left the game."), ("{Adoptado|Adoptada} de la protectora.", "{Adoptat|Adoptada} de la protectora.", "Adopted from the shelter."),
     ("la cuenta de administración no se puede borrar", "el compte d'administració no es pot esborrar", "the administration account cannot be deleted"), ("contraseña incorrecta", "contrasenya incorrecta", "wrong password"),
     ("verifica tu correo para jugar", "verifica el teu correu per jugar", "verify your email to play"), ("el enlace no es válido o ha caducado", "l'enllaç no és vàlid o ha caducat", "the link is not valid or has expired"), ("espera un minuto antes de pedir otro correo", "espera un minut abans de demanar un altre correu", "wait a minute before asking for another email"), ("la contraseña necesita 8 o más caracteres", "la contrasenya necessita 8 o més caràcters", "the password needs 8 or more characters"),
     # --- palabras sueltas que entran como {s} ---
@@ -57,7 +57,7 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("=comida", "menjar", "food"), ("=agua", "aigua", "water"), ("=limpieza", "neteja", "cleaning"),
     ("=gato", "gat", "cat"), ("=perro", "gos", "dog"), ("=conejo", "conill", "rabbit"), ("=gatos", "gats", "cats"), ("=perros", "gossos", "dogs"), ("=conejos", "conills", "rabbits"),
     ("=hembra", "femella", "female"), ("=macho", "mascle", "male"), ("=cría", "cria", "baby"), ("=joven", "jove", "young"), ("=adulto", "adult", "adult"),
-    ("=Cría", "Cria", "Baby"), ("=Joven", "Jove", "Young"), ("=Adulto", "Adult", "Adult"),
+    ("=Cría", "Cria", "Baby"), ("=Joven", "Jove", "Young"), ("=Adulto", "Adult", "Adult"), ("=adulta", "adulta", "adult"), ("=Adulta", "Adulta", "Adult"),
     ("=Gato", "Gat", "Cat"), ("=Perro", "Gos", "Dog"), ("=Conejo", "Conill", "Rabbit"), ("=Hembra", "Femella", "Female"), ("=Macho", "Mascle", "Male"),
     ("=virtual", "virtual", "virtual"), ("=en línea", "en línia", "online"),
     ("=Collar", "Collaret", "Collar"), ("=Jaula", "Gàbia", "Cage"), ("=Sombrero", "Barret", "Hat"), ("=Abrigo", "Abric", "Coat"),
@@ -94,8 +94,8 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("No tienes ratos suficientes: cuesta {n} y tienes {n}.", "No tens prou estones: costa {1} i en tens {2}.", "You don't have enough moments: it costs {1} and you have {2}."),
     ("Primero necesita el xip.", "Primer necessita el xip.", "It needs the chip first."), ("Necesita la vacuna de su etapa actual.", "Necessita la vacuna de la seva etapa actual.", "It needs the vaccine for its current stage."),
     ("{s} ya tiene el xip.", "{1} ja té el xip.", "{1} already has the chip."), ("{s} ya tiene la vacuna de esta etapa.", "{1} ja té la vacuna d'aquesta etapa.", "{1} already has the vaccine for this stage."),
-    ("{s} no está enfermo.", "{1} no està malalt.", "{1} is not ill."), ("{s} no está en la clínica.", "{1} no és a la clínica.", "{1} is not at the clinic."), ("{s} no está en la protectora.", "{1} no és a la protectora.", "{1} is not at the shelter."),
-    ("{s} ya está malo: cúralo primero.", "{1} ja està malalt: cura'l primer.", "{1} is already ill: treat it first."),
+    ("{s} no está {enfermo|enferma}.", "{1} no està {malalt|malalta}.", "{1} is not ill."), ("{s} no está en la clínica.", "{1} no és a la clínica.", "{1} is not at the clinic."), ("{s} no está en la protectora.", "{1} no és a la protectora.", "{1} is not at the shelter."),
+    ("{s} ya está {malo|mala}: cúra{lo|la} primero.", "{1} ja està {malalt|malalta}: cura{'l|-la} primer.", "{1} is already ill: treat it first."),
     ("Eso es un accesorio: se pone desde 🏘️ Lugares → 🎀 Accesorios.", "Això és un accessori: es posa des de 🏘️ Llocs → 🎀 Accessoris.", "That is an accessory: put it on from 🏘️ Places → 🎀 Accessories."),
     ("Eso es un juguete: se usa con el botón 🎾 Juego.", "Això és una joguina: s'usa amb el botó 🎾 Joc.", "That is a toy: use it with the 🎾 Play button."),
     ("Eso se aplica en la 🏥 Clínica de la mascota.", "Això s'aplica a la 🏥 Clínica de la mascota.", "That is applied at the pet's 🏥 Clinic."),
@@ -109,32 +109,32 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("{s} ya lleva eso.", "{1} ja porta això.", "{1} is already wearing that."), ("{s} ya lleva {n} accesorios: quítale uno antes.", "{1} ja porta {2} accessoris: treu-li'n un abans.", "{1} is already wearing {2} accessories: take one off first."),
     ("{s} no lleva eso.", "{1} no porta això.", "{1} is not wearing that."),
     ("{s} necesita el xip.", "{1} necessita el xip.", "{1} needs the chip."), ("{s} no está en condiciones de salir.", "{1} no està en condicions de sortir.", "{1} is not fit to go out."),
-    ("{s} necesita la vacuna de su etapa.", "{1} necessita la vacuna de la seva etapa.", "{1} needs the vaccine for its stage."), ("No sois amigas.", "No sou amigues.", "You are not friends."),
+    ("{s} necesita la vacuna de su etapa.", "{1} necessita la vacuna de la seva etapa.", "{1} needs the vaccine for its stage."), ("No sois {amigos|amigas}.", "No sou {amics|amigues}.", "You are not friends."),
     ("{s} ya ha tenido una quedada {s} hoy.", "{1} ja ha tingut una quedada {2} avui.", "{1} has already had a {2} meetup today."),
     ("Su dueño no está en línea ahora mismo.", "El seu amo no és en línia ara mateix.", "Their owner is not online right now."), ("Su dueño ya no está en línea.", "El seu amo ja no és en línia.", "Their owner is no longer online."),
     ("esa quedada no existe", "aquesta quedada no existeix", "that meetup does not exist"), ("Esa mascota no está en la plaza.", "Aquesta mascota no és a la plaça.", "That pet is not in the square."),
     ("Ya has invitado: espera su respuesta unos minutos.", "Ja has convidat: espera la resposta uns minuts.", "You already sent an invitation: wait a few minutes for the answer."),
     ("Esa invitación ya no existe.", "Aquesta invitació ja no existeix.", "That invitation no longer exists."), ("Esa petición ya no existe.", "Aquesta petició ja no existeix.", "That request no longer exists."),
     ("{s} necesita el xip para hacer vida social (Clínica).", "{1} necessita el xip per fer vida social (Clínica).", "{1} needs the chip to socialise (Clinic)."),
-    ("{s} y {s} ya son amigas.", "{1} i {2} ja són amigues.", "{1} and {2} are already friends."), ("Ya le pediste la amistad: espera su respuesta.", "Ja li vas demanar l'amistat: espera la resposta.", "You already asked to be friends: wait for the answer."),
+    ("{s} y {s} ya son {amigos|amigas}.", "{1} i {2} ja són {amics|amigues}.", "{1} and {2} are already friends."), ("Ya le pediste la amistad: espera su respuesta.", "Ja li vas demanar l'amistat: espera la resposta.", "You already asked to be friends: wait for the answer."),
     ("Esa partida no es tuya.", "Aquesta partida no és teva.", "That game is not yours."), ("Esa partida no existe.", "Aquesta partida no existeix.", "That game does not exist."),
     ("{s} ya está en una partida.", "{1} ja és en una partida.", "{1} is already in a game."), ("{s} no está en condiciones de jugar.", "{1} no està en condicions de jugar.", "{1} is not fit to play."),
     # --- diario ---
     ("Llegó {s}: se libró gracias a la vacuna.", "Va arribar {1}: se'n va lliurar gràcies a la vacuna.", "{1} arrived: it was spared thanks to the vaccine."),
-    ("Llegó {s} y la contagió: {s}.", "Va arribar {1} i la va contagiar: {2}.", "{1} arrived and infected it: {2}."), ("Llegó {s}: esta vez no se contagió.", "Va arribar {1}: aquesta vegada no es va contagiar.", "{1} arrived: it was not infected this time."),
-    ("Ingresó en la clínica: 48 horas enferma sin tratamiento.", "Va ingressar a la clínica: 48 hores malalta sense tractament.", "Admitted to the clinic: 48 hours ill without treatment."),
+    ("Llegó {s} y {lo|la} contagió: {s}.", "Va arribar {1} i {el|la} va contagiar: {2}.", "{1} arrived and infected it: {2}."), ("Llegó {s}: esta vez no se contagió.", "Va arribar {1}: aquesta vegada no es va contagiar.", "{1} arrived: it was not infected this time."),
+    ("Ingresó en la clínica: 48 horas {enfermo|enferma} sin tratamiento.", "Va ingressar a la clínica: 48 hores {malalt|malalta} sense tractament.", "Admitted to the clinic: 48 hours ill without treatment."),
     ("Enfermó por descuido: 72 horas sin atender alguna necesidad.", "Va emmalaltir per descuit: 72 hores sense atendre alguna necessitat.", "Fell ill from neglect: 72 hours without attending to a need."),
     ("Ingresó en la clínica por descuido: 96 horas sin atender alguna necesidad.", "Va ingressar a la clínica per descuit: 96 hores sense atendre alguna necessitat.", "Admitted to the clinic from neglect: 96 hours without attending to a need."),
     ("Pasó a la protectora tras 7 días en la clínica.", "Va passar a la protectora després de 7 dies a la clínica.", "Moved to the shelter after 7 days at the clinic."),
     ("Se perdió para siempre tras 14 días en la protectora.", "Es va perdre per sempre després de 14 dies a la protectora.", "Lost forever after 14 days at the shelter."),
-    ("Le pusieron el xip.", "Li van posar el xip.", "The chip was fitted."), ("Vacunada ({s}).", "Vacunada ({1}).", "Vaccinated ({1})."), ("Licencia concedida.", "Llicència concedida.", "Licence granted."),
+    ("Le pusieron el xip.", "Li van posar el xip.", "The chip was fitted."), ("{Vacunado|Vacunada} ({s}).", "{Vacunat|Vacunada} ({1}).", "Vaccinated ({1})."), ("Licencia concedida.", "Llicència concedida.", "Licence granted."),
     ("Atención: {s}.", "Atenció: {1}.", "Care: {1}."), ("Paseo del día: +{n} ratos.", "Passeig del dia: +{1} estones.", "Walk of the day: +{1} moments."),
     (" (−{n} ratos).", " (−{1} estones).", " (−{1} moments)."), (" (−{n} ratos)", " (−{1} estones)", " (−{1} moments)"),
     ("Enfermó por exceso: {s}.", "Va emmalaltir per excés: {1}.", "Fell ill from excess: {1}."), ("Ingresó en la clínica por excesos repetidos.", "Va ingressar a la clínica per excessos repetits.", "Admitted to the clinic for repeated excess."),
     ("Tratamiento aplicado: −{n} ratos. Se curó.", "Tractament aplicat: −{1} estones. Es va curar.", "Treatment applied: −{1} moments. It recovered."),
     ("Salió de la clínica tras {n} días: −{n} ratos.", "Va sortir de la clínica després de {1} dies: −{2} estones.", "Left the clinic after {1} days: −{2} moments."),
-    ("Recuperada de la protectora: −{n} ratos.", "Recuperada de la protectora: −{1} estones.", "Recovered from the shelter: −{1} moments."),
-    ("Adoptada: {s} {s} (historial reconstruido).", "Adoptada: {1} {2} (historial reconstruït).", "Adopted: {1} {2} (history rebuilt)."), ("Adoptada: {s} {s}, {s}.", "Adoptada: {1} {2}, {3}.", "Adopted: {1} {2}, {3}."),
+    ("{Recuperado|Recuperada} de la protectora: −{n} ratos.", "{Recuperat|Recuperada} de la protectora: −{1} estones.", "Recovered from the shelter: −{1} moments."),
+    ("{Adoptado|Adoptada}: {s} {s} (historial reconstruido).", "{Adoptat|Adoptada}: {1} {2} (historial reconstruït).", "Adopted: {1} {2} (history rebuilt)."), ("{Adoptado|Adoptada}: {s} {s}, {s}.", "{Adoptat|Adoptada}: {1} {2}, {3}.", "Adopted: {1} {2}, {3}."),
     ("Primera paga por adoptar: +{n} ratos.", "Primera paga per adoptar: +{1} estones.", "First pay for adopting: +{1} moments."),
     ("Enfermó: {s}", "Va emmalaltir: {1}", "Fell ill: {1}"), ("Ingresó en la clínica.", "Va ingressar a la clínica.", "Admitted to the clinic."), ("Pasó a la protectora.", "Va passar a la protectora.", "Moved to the shelter."), ("Se perdió para siempre.", "Es va perdre per sempre.", "Lost forever."),
     ("Le diste «{s}» y enfermó: intoxicación.", "Li vas donar «{1}» i va emmalaltir: intoxicació.", "You gave it «{1}» and it fell ill: poisoning."),
@@ -151,8 +151,8 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("☕ {s} ({s}) quedó con {s}: cariño +{n}.", "☕ {1} ({2}) va quedar amb {3}: afecte +{4}.", "☕ {1} ({2}) met up with {3}: affection +{4}."),
     ("🟢 {s} ({s}) te invita a una quedada en línea con {s}. Tienes 5 minutos.", "🟢 {1} ({2}) et convida a una quedada en línia amb {3}. Tens 5 minuts.", "🟢 {1} ({2}) invites you to an online meetup with {3}. You have 5 minutes."),
     ("🟢 {s} ({s}) aceptó la quedada en línea: cariño +{n}, ratos +{n}.", "🟢 {1} ({2}) ha acceptat la quedada en línia: afecte +{3}, estones +{4}.", "🟢 {1} ({2}) accepted the online meetup: affection +{3}, moments +{4}."),
-    ("🤝 {s} y {s} ({s}) ya son amigas.", "🤝 {1} i {2} ({3}) ja són amigues.", "🤝 {1} and {2} ({3}) are friends now."),
-    ("📨 {s} ({s}) quiere ser amiga de {s}. Respóndele en la Plaza.", "📨 {1} ({2}) vol ser amiga de {3}. Respon-li a la Plaça.", "📨 {1} ({2}) wants to be friends with {3}. Answer in the Square."),
+    ("🤝 {s} y {s} ({s}) ya son {amigos|amigas}.", "🤝 {1} i {2} ({3}) ja són {amics|amigues}.", "🤝 {1} and {2} ({3}) are friends now."),
+    ("📨 {s} ({s}) quiere ser {amigo|amiga} de {s}. Respóndele en la Plaza.", "📨 {1} ({2}) vol ser {amic|amiga} de {3}. Respon-li a la Plaça.", "📨 {1} ({2}) wants to be friends with {3}. Answer in the Square."),
     ("🏓 {s} ({s}) te invita a una partida de ping-pong con {s}. Tienes 5 minutos.", "🏓 {1} ({2}) et convida a una partida de ping-pong amb {3}. Tens 5 minuts.", "🏓 {1} ({2}) invites you to a game of ping-pong with {3}. You have 5 minutes."),
     ("🎁 Ya cuidas a tu mascota: +{n} ratos por venir con un código de amigo.", "🎁 Ja cuides la teva mascota: +{1} estones per venir amb un codi d'amic.", "🎁 You already care for your pet: +{1} moments for coming with a friend code."),
     ("🎁 {s} ya cuida a su mascota. +{n} ratos.", "🎁 {1} ja cuida la seva mascota. +{2} estones.", "🎁 {1} already cares for their pet. +{2} moments."),
@@ -172,7 +172,7 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("Ya has escrito a {s} {n} veces hoy: mañana, más.", "Avui ja has escrit {2} vegades a {1}: demà, més.", "You have already written to {1} {2} times today: more tomorrow."),
     ("Espera a que {s} te responda antes de escribirle otra vez.", "Espera que {1} et respongui abans d'escriure-li una altra vegada.", "Wait for {1} to answer before writing again."),
     ("{s} no puede recibir mensajes ahora.", "{1} no pot rebre missatges ara.", "{1} cannot receive messages right now."),
-    ("Has bloqueado a {s}: desbloquéala para escribirle.", "Has bloquejat {1}: desbloqueja-la per escriure-li.", "You have blocked {1}: unblock to write to it."),
+    ("Has bloqueado a {s}: desbloquéa{lo|la} para escribirle.", "Has bloquejat {1}: desbloqueja-{lo|la} per escriure-li.", "You have blocked {1}: unblock to write to it."),
     ("Escribe algo antes de enviar.", "Escriu alguna cosa abans d'enviar.", "Write something before sending."),
     ("Máximo {n} caracteres.", "Màxim {1} caràcters.", "At most {1} characters."),
     ("Más despacio: espera unos segundos.", "Més a poc a poc: espera uns segons.", "Slow down: wait a few seconds."),
@@ -181,7 +181,7 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("💬 {s} ({s}) ha escrito a {s}.", "💬 {1} ({2}) ha escrit a {3}.", "💬 {1} ({2}) wrote to {3}."),
     ("Para escribir, confirma antes tu correo.", "Per escriure, confirma primer el teu correu.", "To write, confirm your email first."),
     ("{s} no puede escribir hasta el {s}.", "{1} no pot escriure fins al {2}.", "{1} cannot write until {2}."),
-    ("Podrás escribir cuando {s} lleve {n} días en casa y esté sana.", "Podràs escriure quan {1} dugui {2} dies a casa i estigui sana.", "You will be able to write when {1} has been home for {2} days and is healthy."),
+    ("Podrás escribir cuando {s} lleve {n} días en casa y esté {sano|sana}.", "Podràs escriure quan {1} dugui {2} dies a casa i estigui {sa|sana}.", "You will be able to write when {1} has been home for {2} days and is healthy."),
 ]
 
 _IDX = {"ca": 1, "en": 2}
@@ -209,6 +209,24 @@ def _build(es: str, anchor: bool):
     return re.compile(src), n
 
 
+_MARK = re.compile(r"\{([^{}|]*)\|([^{}|]*)\}")
+
+
+def gender(text: str, sex: str | None) -> str:
+    """Resolve the {masculine|feminine} marks of a text for a pet of this sex."""
+    return _MARK.sub(lambda m: m.group(2) if sex == "f" else m.group(1), text)
+
+
+def gender_pair(text: str, a: str | None, b: str | None) -> str:
+    return gender(text, "f" if a == "f" and b == "f" else "m")
+
+
+def _expand(entry: tuple[str, str, str]) -> list[tuple[str, str, str]]:
+    if not any(_MARK.search(part) for part in entry):
+        return [entry]
+    return [tuple(gender(part, sx) for part in entry) for sx in ("m", "f")]  # type: ignore[misc]
+
+
 def _prepare(lang: str):
     if lang in _compiled:
         return _compiled[lang]
@@ -216,7 +234,7 @@ def _prepare(lang: str):
     exact: dict[str, str] = {}
     anchored: list = []
     frags: list = []
-    for entry in ENTRIES:
+    for entry in (e for raw in ENTRIES for e in _expand(raw)):
         es, to = entry[0], entry[idx]
         if es.startswith("="):
             es = es[1:]

@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 import db
+import i18n
 import live
 import moderation
 import notify
@@ -42,11 +43,11 @@ def blocker(s: Session, a: db.Pet, b: db.Pet, now: datetime) -> str:
     if not plaza.can_socialize(b):
         return f"{b.name} no está con nosotros ahora mismo."
     if b.id not in plaza.friend_ids(s, a.id):
-        return "No sois amigas."
+        return i18n.gender_pair("No sois {amigos|amigas}.", a.sex, b.sex)
     if s.get(db.ChatBlock, (b.id, a.id)) or s.scalar(select(db.User.chat_muted).where(db.User.id == b.user_id)):
         return f"{b.name} no puede recibir mensajes ahora."
     if s.get(db.ChatBlock, (a.id, b.id)):
-        return f"Has bloqueado a {b.name}: desbloquéala para escribirle."
+        return i18n.gender(f"Has bloqueado a {b.name}: desbloquéa{{lo|la}} para escribirle.", b.sex)
     today = s.scalar(select(func.count()).select_from(db.Message).where(
         db.Message.from_pet_id == a.id, db.Message.to_pet_id == b.id, db.Message.at >= pets.day_start(now)))
     if today >= DAILY_PER_FRIEND:
@@ -67,7 +68,7 @@ def text_gate(s: Session, user: db.User, pet: db.Pet, now: datetime) -> str:
         import achievements
 
         if pet.state != "ok" or achievements._home_days(s, pet, now) < TEXT_HOME_DAYS:
-            return f"Podrás escribir cuando {pet.name} lleve {TEXT_HOME_DAYS} días en casa y esté sana."
+            return i18n.gender(f"Podrás escribir cuando {pet.name} lleve {TEXT_HOME_DAYS} días en casa y esté {{sano|sana}}.", pet.sex)
         s.add(db.Kv(key=f"chat_text:{pet.id}", value=now.isoformat()))
     return ""
 
