@@ -320,6 +320,12 @@ def apply_outbreaks(s: Session, pet: db.Pet, now: datetime) -> None:
             alert(s, pet, o.starts_at, "immune", f"Llegó {name}: esta vez no se contagió.")
 
 
+def skip_past_outbreaks(s: Session, pet: db.Pet, now: datetime) -> None:
+    """A pet that has just come into a home was not there for the outbreaks that already happened: they must not infect it afterwards."""
+    ensure_outbreaks(s, now)
+    pet.outbreak_seen = s.scalar(select(func.max(db.Outbreak.id)).where(db.Outbreak.starts_at <= now)) or 0
+
+
 def current_outbreak(s: Session, now: datetime) -> dict | None:
     ensure_outbreaks(s, now)
     o = s.scalar(select(db.Outbreak).where(db.Outbreak.starts_at <= now, db.Outbreak.starts_at > now - OUTBREAK_BANNER).order_by(db.Outbreak.starts_at.desc()).limit(1))

@@ -82,7 +82,7 @@ def _deliver(user_id: int, payload: dict, force: bool = False) -> None:
 
     with _factory() as s:
         user = s.get(db.User, user_id)
-        if not force and user is not None and user.last_seen_at is not None and datetime.now(timezone.utc).replace(tzinfo=None) - user.last_seen_at < ACTIVE_SKIP:
+        if not force and user is not None and user.last_seen_at is not None and _game_now(s) - user.last_seen_at < ACTIVE_SKIP:
             return
         for row in s.scalars(select(db.PushSub).where(db.PushSub.user_id == user_id)).all():
             try:
@@ -97,6 +97,13 @@ def _deliver(user_id: int, payload: dict, force: bool = False) -> None:
             except Exception as e:  # noqa: BLE001
                 log.warning("push failed: %s", type(e).__name__)
         s.commit()
+
+
+def _game_now(s) -> "datetime":
+    from datetime import datetime, timedelta, timezone
+
+    row = s.get(db.Kv, "clock_offset_h")
+    return datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=float(row.value) if row else 0.0)
 
 
 def send(user_id: int, kind: str, text: str, force: bool = False) -> None:
