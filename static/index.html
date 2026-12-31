@@ -125,6 +125,7 @@
 <dialog id="reportsDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>🚩 Denuncias del chat</h2><div class="meta">Solo para administración. Con 3 mensajes denunciados, la mascota pierde el texto libre 7 días.</div><div id="reportsBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="reportsClose">Cerrar</button></div></dialog>
 <dialog id="questDlg" style="border:0;border-radius:14px;max-width:460px;width:94%;padding:14px"><h2 id="questTitle">🎯 Objetivo</h2><div id="questText" style="font-weight:600"></div><div class="meta" id="questCount"></div><div id="questPlay"><div class="qScene" id="questScene"></div><div class="meta" style="margin-top:6px">Toca los objetos que pide el objetivo.</div><div style="margin-top:8px"><button class="alt" id="questClose">Cerrar</button></div></div><div id="questDone" class="qDone" hidden><div class="qConfetti" id="questConfetti"></div><div class="qBig">🎉</div><h3>¡Lo has conseguido!</h3><div id="questDoneText"></div><div style="margin-top:12px"><button id="questOk">Seguir</button></div></div></dialog>
 <dialog id="loveDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2>🛋️ Salón</h2><div id="loveBody"></div><div style="margin-top:8px"><button class="alt" id="loveClose">Cerrar</button></div></dialog>
+<dialog id="pyrDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2>📊 Pirámide</h2><div id="pyrBody"></div><div style="margin-top:8px"><button class="alt" id="pyrClose">Cerrar</button></div></dialog>
 <dialog id="gardenDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2>🌿 Jardín</h2><div id="gardenBody"></div><div style="margin-top:8px"><button class="alt" id="gardenClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
@@ -438,7 +439,8 @@ function petHtml(p) {
     ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">${GER[n][0]}</span> ${tx(GER[n][1])}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Afecto</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amistad' : 'amistades'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des afecto.</div>' : ''}</div>`;
-  return `<div class="card">${questBanner(p)}${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
+  const pyr = '';
+  return `<div class="card">${questBanner(p)}${pyr}${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
 }
 const PLACE_BG = {
   beach: 'linear-gradient(180deg,#bfe6f7 0,#bfe6f7 35%,#f2e2b6 35%,#f2e2b6 100%)',
@@ -455,6 +457,17 @@ function drawLove() {
     + `<div class="row" style="margin-top:8px"><b>💗 Afecto</b><span class="meta">${p.affection}/100</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 25 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div>`
     + `<div style="margin-top:10px">${b ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}</div>`
     + '<div class="meta" style="margin-top:8px">Las caricias le dan afecto. Si se pasa de mimos, se empacha.</div>';
+}
+const PYR_BTN = id => `<button class="tab" data-pyr="${id}" title="Pirámide" aria-label="Pirámide" style="opacity:1;border-color:var(--ink)"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="18" width="7" height="24" rx="2" fill="#2e7d32"/><rect x="13" y="6" width="7" height="36" rx="2" fill="#2e7d32"/><rect x="23" y="2" width="7" height="40" rx="2" fill="#2e7d32"/><rect x="33" y="24" width="7" height="18" rx="2" fill="#2e7d32"/></svg></button>`;
+const PYR_ROWS = [['recognition', 55, '#f4b942'], ['belonging', 70, '#f08a5d'], ['safety', 85, '#6fb1d6'], ['physio', 100, '#8cc084']];
+function drawPyr() {
+  const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p || !p.points) return;
+  const total = Object.values(p.points).reduce((a, b) => a + b, 0);
+  const rows = PYR_ROWS.map(([f, w, c]) => { const n = p.points[f] || 0;
+    return `<div style="width:${w}%;margin:4px auto;padding:10px 6px;border-radius:8px;text-align:center;background:${n ? c : '#eee'};color:${n ? '#222' : '#888'}"><b>${FLOOR_NAME[f]}</b><br><span>${n}</span>${n ? '' : `<br><small>Se llena con objetivos de este tipo.</small>`}</div>`; }).join('');
+  $('pyrBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div><div style="margin-top:8px">${rows}</div>`
+    + `<div class="meta" style="margin-top:8px">${total === 1 ? 'Total: 1 punto' : `Total: ${total} puntos`}</div>`
+    + '<div class="meta">Cada objetivo conseguido suma puntos en un piso.</div>';
 }
 function drawGarden() {
   const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p) return;
@@ -554,7 +567,7 @@ function render(s) {
   const live = s.pets.filter(p => p.state !== 'lost' || true);
   if (!live.some(p => p.id === selectedPet)) selectedPet = live.length ? live[0].id : null;
   $('petTabs').hidden = live.length < 1;
-  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).join('');
+  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).map((h, k) => live[k].id === selectedPet && live[k].points ? h + PYR_BTN(live[k].id) : h).join('');
   const cur = live.find(p => p.id === selectedPet);
   const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
   const ab = $('accBtn'); ab.disabled = !clinicOk; ab.dataset.acc = cur ? cur.id : ''; ab.innerHTML = `<i>🎀</i>Accesorios<small>${cur && clinicOk ? (cur.worn || []).join('') : ''}</small>`;
@@ -573,6 +586,7 @@ function render(s) {
   $('guestBar').hidden = !s.guest;
   if ($('loveDlg').open) drawLove();
   if ($('gardenDlg').open) drawGarden();
+  if ($('pyrDlg').open) drawPyr();
   if ($('schoolDlg').open) drawSchool();
   if ($('groomDlg').open) drawGroom();
   if ($('vacDlg').open) drawVac();
@@ -1027,6 +1041,7 @@ $('pongAgain').onclick = async () => {
 setInterval(() => { if (Date.now() < pongWaitUntil && !$('game').hidden && !document.hidden && !$('pongDlg').open) load(); }, 2000);
 $('ballClose').onclick = () => $('ballDlg').close();
 $('loveBtn').onclick = () => { drawLove(); $('loveDlg').showModal(); }; $('loveClose').onclick = () => $('loveDlg').close();
+$('pyrClose').onclick = () => $('pyrDlg').close();
 $('gardenBtn').onclick = () => { drawGarden(); $('gardenDlg').showModal(); }; $('gardenClose').onclick = () => $('gardenDlg').close();
 document.addEventListener('click', async e => {
   if (lastState && lastState.guest && e.target.closest('#clinicBtn,#vacBtn,#accBtn,#groomBtn,#schoolBtn')) { e.stopPropagation(); say(tx('Modo invitado: crea tu cuenta para usar esto.'), true); return; }
@@ -1108,6 +1123,8 @@ document.addEventListener('click', async e => {
   if (lv) { const r = await go(() => api(`/pets/${lv.dataset.id}/love/${lv.dataset.love}`, 'POST')); if (r) { say(r.excess ? `«${r.phrase}»` : (lv.dataset.love === 'pet' ? '🤗 Le encantan los mimos.' : '🎾 ¡Qué rato de juego!')); show(r); } return; }
   const aw = e.target.closest('[data-wear],[data-unwear]');
   if (aw && $('accDlg').contains(aw)) { const un = aw.dataset.unwear; const r = await go(() => api(`/pets/${accPet}/${un ? 'unwear' : 'wear'}`, 'POST', { item: un || aw.dataset.wear })); if (r) { show(r); drawAcc(); } return; }
+  const py = e.target.closest('[data-pyr]');
+  if (py) { drawPyr(); $('pyrDlg').showModal(); return; }
   const ac = e.target.closest('[data-acc]');
   if (ac) { accPet = Number(ac.dataset.acc); await drawAcc(); $('accDlg').showModal(); return; }
   const sc1 = e.target.closest('[data-school]');
