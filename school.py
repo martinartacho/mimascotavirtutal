@@ -44,7 +44,7 @@ def blocker(s: Session, pet: db.Pet, now: datetime) -> str:
     if pet.frozen or pet.state != "ok":
         return i18n.gender(f"{pet.name} tiene que estar {{sano|sana}} y en casa para ir a la escuela.", pet.sex)
     if pets.affection_now(s, pet, now) < 1:
-        return i18n.gender(f"{pet.name} está triste: dale cariño antes de llevar{{lo|la}} a la escuela.", pet.sex)
+        return i18n.gender(f"{pet.name} está triste: dale afecto antes de llevar{{lo|la}} a la escuela.", pet.sex)
     if pet.schooled_at is not None and pet.schooled_at >= pets.day_start(now):
         return f"{pet.name} ya ha tenido su clase de hoy: mañana, más."
     return ""
@@ -117,7 +117,7 @@ def finish(s: Session, user: db.User, pet: db.Pet, answer: list[int], now: datet
         mistakes = len(seq) if too_fast else sum(1 for i, g in enumerate(seq) if i >= len(answer) or answer[i] != g)
         passed = mistakes <= MAX_MISTAKES
     if too_fast:
-        pets.log(s, pet, now, "school", f"Clase de «{name}»: no estaban atentos. Cariño {gain}.")
+        pets.log(s, pet, now, "school", f"Clase de «{name}»: no estaban atentos. Afecto {gain}.")
         return {"too_fast": True, "passed": False, "mistakes": mistakes if timing else len(seq), "learned": False, "diploma": False}
     learned = diploma = False
     if passed:
@@ -135,7 +135,7 @@ def finish(s: Session, user: db.User, pet: db.Pet, answer: list[int], now: datet
                 pet.diploma_at = now
                 diploma = True
                 pets.log(s, pet, now, "school", "¡Se diplomó en la escuela de adiestramiento!")
-    pets.log(s, pet, now, "school", f"Clase de «{name}»: {'bien' if passed else 'hoy no ha salido'}. Cariño {gain}.")
+    pets.log(s, pet, now, "school", f"Clase de «{name}»: {'bien' if passed else 'hoy no ha salido'}. Afecto {gain}.")
     import achievements
     achievements.check(s, pet, now)
     return {"too_fast": False, "passed": passed, "mistakes": mistakes, "learned": learned, "diploma": diploma}
