@@ -56,7 +56,10 @@ def current(s: Session, pet: db.Pet, now: datetime) -> db.PetQuest:
     if row is None:
         return _new(s, pet, now, now)
     if row.status == "done":
-        return _new(s, pet, row.done_at + _wait(), now)
+        ready = row.done_at + _wait()
+        if done_today(s, pet.id, row.done_at) >= pets.CFG["quest_daily_max"]:
+            ready = max(ready, pets.day_start(row.done_at) + timedelta(days=1))
+        return _new(s, pet, ready, now)
     return row
 
 
@@ -76,11 +79,19 @@ def view(s: Session, pet: db.Pet, user: db.User, now: datetime) -> dict | None:
     place_text, floor, _ = PLACES[row.place]
     name = ITEMS[row.item]
     out = {"status": "waiting" if wait else "active", "wait_seconds": wait, "place": row.place, "place_text": place_text, "floor": floor,
-           "affection": pets.CFG["quest_affection"], "points": pets.CFG["quest_points"], "total": done_count(s, pet.id)}
+           "affection": pets.CFG["quest_affection"], "points": pets.CFG["quest_points"], "total": done_count(s, pet.id),
+           "today": done_today(s, pet.id, now), "daily_max": pets.CFG["quest_daily_max"]}
     if not wait:
         out.update({"item": row.item, "qty": row.qty, "emoji": name[2], "scene": [{"k": k, "e": ITEMS[k][2]} for k in scene(row)],
                     "text": f"Lleva a {pet.name} de excursión {place_text} y encuentra {row.qty} {name[1] if row.qty != 1 else name[0]}."})
     return out
+
+
+def done_today(s: Session, pet_id: int, now: datetime) -> int:
+    from sqlalchemy import func
+
+    return s.scalar(select(func.count()).select_from(db.PetQuest).where(
+        db.PetQuest.pet_id == pet_id, db.PetQuest.status == "done", db.PetQuest.done_at >= pets.day_start(now))) or 0
 
 
 def done_count(s: Session, pet_id: int) -> int:

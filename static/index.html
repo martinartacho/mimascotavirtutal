@@ -105,7 +105,7 @@
     .qDone { position:relative; overflow:hidden; text-align:center; padding:28px 8px 8px; min-height:240px; }
   .qDone .qBig { font-size:4rem; animation:qpop .6s ease-out; } .qDone h3 { margin:6px 0; }
   .qConfetti { position:absolute; inset:0; pointer-events:none; }
-  .qConfetti span { position:absolute; top:-10%; font-size:1.5rem; animation:qfall linear forwards; }
+  .qConfetti span { position:absolute; top:-10%; font-size:1.5rem; animation:qfall linear infinite; }
   @keyframes qfall { to { transform:translateY(300px) rotate(360deg); opacity:.2; } }
   @keyframes qpop { 0% { transform:scale(.2); } 70% { transform:scale(1.25); } 100% { transform:scale(1); } }
   .qScene { position:relative; height:300px; border-radius:12px; overflow:hidden; margin-top:8px; }
@@ -442,20 +442,21 @@ const PLACE_BG = {
   park: 'linear-gradient(180deg,#d6efff 0,#d6efff 22%,#cfe9c0 22%,#cfe9c0 100%)',
 };
 const PLACE_ICON = { beach: '🏖️', field: '🌾', park: '🌳' };
-const hhmm = secs => new Date(Date.now() + secs * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const hhmm = secs => new Date(Date.now() + secs * 1000 + 59000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const inTime = secs => { const m = Math.ceil(secs / 60), h = Math.floor(m / 60); return h ? `(en ${h} h ${m % 60} min)` : `(en ${m} min)`; };
 function questBanner(p) {
   const q = p.quest; if (!q) return '';
-  if (q.status === 'active') return `<div class="banner info qBanner"><b>🎯 ${esc(q.text)}</b></div>`;
-  return `<div class="banner qBanner"><span>⏳ Siguiente objetivo a las <b>${hhmm(q.wait_seconds)}</b></span></div>`;
+  if (q.status === 'active') return `<div class="banner info qBanner"><b>🎯 ${esc(q.text)}</b><span class="meta">${q.today} de ${q.daily_max} hoy</span></div>`;
+  return `<div class="banner qBanner"><span>⏳ Siguiente objetivo antes de las <b>${hhmm(q.wait_seconds)}</b> <span class="meta">${inTime(q.wait_seconds)}</span></span><span class="meta">${q.today} de ${q.daily_max} hoy</span></div>`;
 }
-let questRun = null;
+let questRun = null, confettiTimer = null;
 function openQuest(place) {
   const p = lastState && lastState.pets.find(x => x.id === selectedPet);
   if (!p) return;
   if (lastState.guest) return say(tx('Modo invitado: crea tu cuenta para usar esto.'), true);
   const q = p.quest;
   if (!q) return say(`${p.name} no está en condiciones de salir.`, true);
-  if (q.status === 'waiting') return say(`⏳ Siguiente objetivo a las ${hhmm(q.wait_seconds)}`);
+  if (q.status === 'waiting') return say(`⏳ Siguiente objetivo antes de las ${hhmm(q.wait_seconds)} ${inTime(q.wait_seconds)}`);
   if (q.place !== place) return say(`🎯 ${q.text}`);
   questRun = { pet: p.id, q, found: 0 };
   $('questTitle').textContent = '🎯 Objetivo';
@@ -485,11 +486,12 @@ $('questScene').addEventListener('click', async e => {
   const pet = r.pets.find(x => x.id === run.pet) || {};
   $('questPlay').hidden = true; $('questDone').hidden = false;
   $('questDoneText').innerHTML = `<b>${esc(pet.name)}</b><br>Afecto +${run.q.affection} · ${tx(FLOOR_NAME[run.q.floor])} +${run.q.points}`; $('questCount').textContent = '';
-  $('questConfetti').innerHTML = Array.from({ length: 26 }, (_, i) => `<span style="left:${(Math.random() * 96).toFixed(0)}%;animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(1.8 + Math.random() * 1.4).toFixed(2)}s">${['🎉', '✨', '⭐', '🐾', '💗'][i % 5]}</span>`).join('');
+  $('questConfetti').innerHTML = Array.from({ length: 30 }, (_, i) => `<span style="left:${(Math.random() * 96).toFixed(0)}%;animation-delay:${(Math.random() * 3).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.8).toFixed(2)}s">${['🎉', '✨', '⭐', '🐾', '💗'][i % 5]}</span>`).join('');
+  clearTimeout(confettiTimer); confettiTimer = setTimeout(() => { $('questConfetti').innerHTML = ''; }, 30000);
 });
 const FLOOR_NAME = { physio: 'Necesidades fisiológicas', safety: 'Seguridad', belonging: 'Afiliación', recognition: 'Reconocimiento' };
 $('questClose').onclick = () => { questRun = null; $('questDlg').close(); };
-$('questOk').onclick = () => { questRun = null; $('questDlg').close(); };
+$('questOk').onclick = () => { questRun = null; clearTimeout(confettiTimer); $('questConfetti').innerHTML = ''; $('questDlg').close(); };
 const GUIDE = [
   n => `¡Hola! Tienes ${n} ratos: es el dinero del juego, no es dinero real. Adopta tu primera mascota.`,
   () => '¡Bien! Ve al 🛒 Súper (en 🏘️ Lugares) y haz tu primera compra: comida e higiene. El agua es gratis, pero hay que cargarla.',
