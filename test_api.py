@@ -1950,7 +1950,7 @@ class I18nTest(Base):
         texts = [e["text"] for e in en]
         self.assertTrue(any(t.startswith("Petting: affection") for t in texts), texts)
         es = self.client.get(f"/api/pets/{pid}/diary").json()["entries"]
-        self.assertTrue(any(e["text"].startswith("Caricias: cariño") for e in es))
+        self.assertTrue(any(e["text"].startswith("Caricias: afecto") for e in es))
         st = self.client.get("/api/state", headers={"X-Lang": "ca"}).json()
         self.assertEqual(st["pets"][-1]["name"], "Cariño")
 

@@ -11,7 +11,7 @@ Web: https://mimascotavirtual.com · Las reglas están en [REGLAS.md](REGLAS.md)
 - **Clínica:** xip, vacuna por etapas, licencia (obligatoria para adoptar más mascotas) y tratamientos. Brotes de virus y epidemia con inmunidad por vacuna.
 - **Ratos:** la moneda del juego. Paga semanal, banco central y descubierto limitado para lo esencial.
 - **Lugares:** Clínica, Súper, Despensa, Accesorios y Protectora (Peluquería y Escuela, pronto).
-- **Accesorios:** collar, jaula, sombrero y abrigo; frenan la pérdida de cariño.
+- **Accesorios:** collar, jaula, sombrero y abrigo; frenan la pérdida de afecto.
 - **Plaza:** amistad entre mascotas con xip de distintos jugadores, quedadas virtuales y en línea, filtro por especie, páginas de 24 (las que tienen al dueño conectado van primero) y las amigas siempre arriba.
 - **Ping-pong en directo** entre amigos, en dos tiempos, con premio por tiempo ganado y revancha.
 - **Avisos:** buzón 🔔 y notificaciones push (Web Push, sin Firebase). Instalable como app (PWA), también en iPhone.
