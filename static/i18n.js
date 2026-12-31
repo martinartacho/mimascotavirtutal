@@ -66,7 +66,7 @@
     ['=Avisos', 'Avisos', 'Notifications'], ['=Menú', 'Menú', 'Menu'],
     ['🧪 Entrar como prueba', '🧪 Entra com a prova', '🧪 Log in as test'], ['=Correo', 'Correu', 'Email'], ['=Contraseña (mín. 8)', 'Contrasenya (mín. 8)', 'Password (min. 8)'],
     ['=Alias (solo para crear cuenta)', 'Àlies (només per crear el compte)', 'Alias (only when creating an account)'], ['=Nombre', 'Nom', 'Name'],
-    ['=Entrar', 'Entra', 'Log in'], ['=Crear cuenta', 'Crea un compte', 'Create account'], ['💰 Cobrar {n} ratos', '💰 Cobra {1} estones', '💰 Collect {1} moments'], ['=💰 Cobrar', '💰 Cobra', '💰 Collect'],
+    ['=Entrar', 'Entra', 'Log in'], ['=Crear cuenta', 'Crea un compte', 'Create account'], ['=💰 Cobrar', '💰 Cobra', '💰 Collect'], ['💰 Cobrar {n} ratos', '💰 Cobra {1} estones', '💰 Collect {1} moments'], ['=💰 Cobrar', '💰 Cobra', '💰 Collect'],
     ['paga semanal lista', 'paga setmanal a punt', 'weekly pay ready'], ['próxima paga en {n} d {n} h', 'propera paga d\'aquí a {1} d {2} h', 'next pay in {1} d {2} h'], ['próxima paga en {n} h', 'propera paga d\'aquí a {1} h', 'next pay in {1} h'],
     ['🏘️ Lugares', '🏘️ Llocs', '🏘️ Places'], ['=Clínica', 'Clínica', 'Clinic'], ['=Accesorios', 'Accessoris', 'Accessories'], ['=Peluquería', 'Perruqueria', 'Groomer'], ['=Escuela', 'Escola', 'School'], ['=pronto', 'aviat', 'soon'],
     ['🏛️ Plaza', '🏛️ Plaça', '🏛️ Square'], ['{n} amistades', '{1} amistats', '{1} friends'], ['{n} amistad', '{1} amistat', '{1} friend'],
