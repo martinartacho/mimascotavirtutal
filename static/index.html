@@ -54,8 +54,8 @@
   .diary small { opacity:.65; }
   .diary .excess { color:#c0392b; } .diary .ill, .diary .clinic, .diary .lost { color:#b03a2e; font-weight:600; } .diary .treat, .diary .discharge, .diary .reclaim { color:#2e7d32; }
   #petTabs { display:flex; gap:6px; justify-content:center; align-items:flex-end; background:#fff; border-radius:14px; padding:10px 6px; margin-bottom:12px; box-shadow:0 1px 4px #0001; overflow-x:auto; }
-  .tab { background:transparent; color:var(--ink); border:2px solid transparent; border-radius:14px; padding:6px 10px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.85rem; font-weight:600; opacity:.75; }
-  .tab .ic { font-size:2rem; line-height:1; } .tab.on { border-color:var(--accent); opacity:1; } .tab.on .ic { font-size:2.8rem; }
+  .tab { background:transparent; color:var(--ink); border:2px solid transparent; border-radius:14px; padding:4px 8px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.72rem; font-weight:600; opacity:.6; }
+  .tab .ic { font-size:1.5rem; line-height:1; } .tab.on { border-color:var(--accent); opacity:1; font-size:.85rem; padding:6px 10px; } .tab.on .ic { font-size:2.8rem; }
   .chips { display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:8px; margin:8px 0; }
   .chip { background:#e9efe9; color:var(--ink); border:3px solid transparent; padding:6px 8px; font-size:.9rem; border-radius:12px; text-align:center; min-width:0; }
   .chip .nm { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
@@ -101,6 +101,7 @@
   .map button:disabled { opacity:.55; }
   .map button.locked { opacity:.55; } .map button.locked i::after { content:' 🔒'; font-size:.6em; }
   .map .z-out { top:2%; height:20%; } 
+  #whoBar:not([hidden]) { display:flex; gap:6px; align-items:center; min-width:0; }
   .qBanner { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; }
     .qDone { position:relative; overflow:hidden; text-align:center; padding:28px 8px 8px; min-height:240px; }
   .qDone .qBig { font-size:4rem; animation:qpop .6s ease-out; } .qDone h3 { margin:6px 0; }
@@ -156,8 +157,9 @@
 <main>
   <div id="updateBar" hidden style="background:#fff3cd;padding:8px 12px;text-align:center;border-radius:10px;margin-bottom:8px">🔄 Hay una versión nueva del juego. <button id="updateBtn" style="margin-left:6px">Actualizar</button></div>
   <div id="topbar"><div class="row" style="margin-bottom:6px">
-    <h1 style="margin:4px 0"><span id="pawBtn" role="button" aria-label="Ayuda para empezar" style="cursor:pointer">🐾</span> Mascotas</h1>
-    <div style="position:relative;display:flex;gap:6px;align-items:center">
+    <h1 style="margin:4px 0;white-space:nowrap"><span id="pawBtn" role="button" aria-label="Ayuda para empezar" style="cursor:pointer">🐾</span><span id="appName"> Mascotas</span></h1>
+    <div style="position:relative;display:flex;gap:6px;align-items:center;min-width:0">
+      <span id="whoBar" hidden><b id="who" style="background:#fff;border-radius:8px;padding:3px 8px;font-size:.85rem;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><button class="alt" id="ratosBtn" style="padding:4px 8px;font-size:.85rem;white-space:nowrap">🪙 <span id="ratos"></span> ratos</button><span id="payInfo" hidden></span><button id="payBtn" hidden style="padding:4px 8px;font-size:.85rem;white-space:nowrap">💰 Cobrar</button></span>
       <button class="alt" id="bellBtn" aria-label="Avisos" style="font-size:1.3rem;padding:4px 10px;position:relative" hidden>🔔<span id="bellBadge" hidden style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:.7rem;padding:1px 6px;font-weight:700"></span></button>
       <div id="bellPanel" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:8px;width:min(340px,86vw);max-height:60vh;overflow:auto;z-index:6"></div>
       <button class="alt" id="menuBtn" aria-label="Menú" aria-expanded="false" style="font-size:1.4rem;padding:4px 12px">☰</button>
@@ -211,7 +213,6 @@
   <div id="game" hidden>
     <div id="guestBar" class="banner info" hidden>🧒 Modo invitado: crea tu cuenta para guardar tu mascota y desbloquearlo todo. Si borras los datos del navegador, la perderás. <button id="guestUp" style="margin-left:6px">Crear mi cuenta</button></div>
     <div id="guide" hidden><div class="gpet" id="guidePet">🐾</div><div class="bubble"><button class="gx" id="guideX" aria-label="Cerrar">✕</button><div class="meta" id="guideStep" style="display:flex;align-items:center;gap:8px"><button class="alt" id="guidePrev" aria-label="Anterior" style="padding:2px 10px">‹</button><span id="guideLabel"></span><button class="alt" id="guideNext" aria-label="Siguiente" style="padding:2px 10px">›</button></div><div id="guideText"></div><button id="guideOk" hidden style="margin-top:8px">Entendido</button></div></div>
-    <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div id="meetInv"></div>
     <div id="pongInv"></div>
     <div id="usageNotice" class="banner info" hidden>⏳ Llevas un buen rato hoy con el juego. Tu mascota está bien cuidada: puedes descansar un poco. <button id="usageAck" style="margin-left:6px">Entendido</button></div>
@@ -355,6 +356,7 @@ async function openActivity() {
 $('usageAck').onclick = async () => { $('usageNotice').hidden = true; await go(() => api('/usage/ack', 'POST')); };
 $('activityClose').onclick = () => $('activityDlg').close();
 $('settingsClose').onclick = () => $('settingsDlg').close();
+$('ratosBtn').onclick = () => say(`🪙 ${$('ratos').textContent} ${tx('ratos')} · ${$('payInfo').textContent}`);
 $('payBtn').onclick = async () => { const r = await go(() => api('/pay', 'POST')); if (r) { say(`💰 Has cobrado ${r.got} ratos.`); show(r); } };
 let shop = null; const cart = {};
 const cartTotal = () => shop ? shop.aisles.flatMap(a => a.products).reduce((n, p) => n + (cart[p.key] || 0) * p.price, 0) : 0;
@@ -551,8 +553,8 @@ const guideGo = d => { if (!lastState || !lastState.guide) return; guideView = M
 $('guidePrev').onclick = () => guideGo(-1); $('guideNext').onclick = () => guideGo(1);
 $('guideX').onclick = $('guideOk').onclick = async () => { const d = await go(() => api('/guide/close', 'POST')); if (d && lastState) { lastState.guide = d.guide; drawGuide(lastState); renderMenu(); } };
 function render(s) {
-  $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
-  $('payBtn').hidden = !s.pay.ready; $('payBtn').textContent = `💰 Cobrar ${s.pay.amount} ratos`;
+  $('whoBar').hidden = false; $('appName').hidden = true; $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
+  $('payBtn').hidden = !s.pay.ready; $('payBtn').textContent = '💰 Cobrar'; $('payBtn').title = `${s.pay.amount} ratos`;
   $('payInfo').textContent = s.pay.ready ? 'paga semanal lista' : `próxima paga en ${s.pay.in_hours >= 24 ? Math.floor(s.pay.in_hours / 24) + ' d ' + Math.round(s.pay.in_hours % 24) + ' h' : Math.round(s.pay.in_hours) + ' h'}`;
   lastState = s; renderMenu(); drawGuide(s);
   const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
@@ -600,7 +602,7 @@ function render(s) {
 }
 function show(s) {
   $('verifyCard').hidden = !(s && s.unverified); if (s && s.unverified) $('verifyEmail').textContent = s.email;
-  $('auth').hidden = !!s; $('welcome').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
+  $('auth').hidden = !!s; $('welcome').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('whoBar').hidden = true; $('appName').hidden = false; $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
   if (s) { render(s); $('dev').hidden = !(dev || s.tester); $('reset').hidden = !dev; if (s.tester) $('offset').textContent = s.clock_offset_h; }
   if (s && !s.unverified && !s.guest) { liveStop = false; connectLive(); } else stopLive();
   if (s && !pushTried) { pushTried = true; refreshPushStatus().then(() => renderMenu()); }
