@@ -18,6 +18,8 @@
   if (lang === 'es') { window.tx = s => s; window.w = s => s; return; }
 
   const E = [
+    ['=📊 Pirámide', '📊 Piràmide', '📊 Pyramid'], ['=Pirámide', 'Piràmide', 'Pyramid'], ['Total: {n} puntos', 'Total: {1} punts', 'Total: {1} points'], ['=Total: 1 punto', 'Total: 1 punt', 'Total: 1 point'],
+    ['Se llena con objetivos de este tipo.', 'S\'omple amb objectius d\'aquest tipus.', 'Filled by goals of this kind.'], ['Cada objetivo conseguido suma puntos en un piso.', 'Cada objectiu aconseguit suma punts en un pis.', 'Each goal reached adds points to a floor.'],
     ['=Salón', 'Saló', 'Living room'], ['=Jardín', 'Jardí', 'Garden'], ['=🛋️ Salón', '🛋️ Saló', '🛋️ Living room'], ['=🌿 Jardín', '🌿 Jardí', '🌿 Garden'],
     ['=Las caricias le dan afecto. Si se pasa de mimos, se empacha.', 'Les carícies li donen afecte. Si es passa de mims, s\'empatxa.', 'Petting gives it affection. Too much petting and it overdoes it.'],
     ['=Las pelotas se compran en el 🛒 Súper, pasillo 🧸 Juguetes.', 'Les pilotes es compren al 🛒 Súper, passadís 🧸 Joguines.', 'Balls are bought at the 🛒 Supermarket, 🧸 Toys aisle.'],
