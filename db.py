@@ -86,6 +86,26 @@ class Achievement(Base):
     __table_args__ = (Index("achievements_at", "at"),)
 
 
+class PetQuest(Base):
+    __tablename__ = "pet_quests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), index=True)
+    place: Mapped[str] = mapped_column(String(8))
+    item: Mapped[str] = mapped_column(String(12))
+    qty: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(6), default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    ready_at: Mapped[datetime] = mapped_column(DateTime)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class PetPoints(Base):
+    __tablename__ = "pet_points"
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    floor: Mapped[str] = mapped_column(String(12), primary_key=True)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Invitation(Base):
     __tablename__ = "invitations"
     id: Mapped[int] = mapped_column(primary_key=True)

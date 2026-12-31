@@ -29,6 +29,7 @@ import notify
 import chat
 import live
 import plaza
+import quests
 import pong
 import rules
 import wardrobe
@@ -82,6 +83,11 @@ GUEST_NAMES = {
     "ca": {"cat": "El meu gat", "dog": "El meu gos", "rabbit": "El meu conill"},
     "en": {"cat": "My cat", "dog": "My dog", "rabbit": "My rabbit"},
 }
+
+
+class QuestDone(BaseModel):
+    place: str
+    found: int
 
 
 class SchoolStart(BaseModel):
@@ -311,6 +317,9 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         referrals.settle(s, user, now, user.email_verified_at is not None or not require_verify)
         rows = s.scalars(select(db.Pet).where(db.Pet.user_id == user.id).order_by(db.Pet.id)).all()
         shown = [pets.view(s, p, now) for p in rows]
+        for p, row in zip(shown, rows):
+            p["quest"] = quests.view(s, row, user, now)
+            p["points"] = quests.points(s, row.id)
         s.commit()
         outbreak = pets.current_outbreak(s, now)
         s.commit()
@@ -1085,6 +1094,14 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         user, pet = pet_of(request, s, pet_id)
         no_guest(user)
         guarded(lambda: pets.clinic_service(s, user, pet, kind, now_(s)))
+        s.commit()
+        return state(s, user)
+
+    @app.post("/api/pets/{pet_id}/quest/complete")
+    def quest_complete(pet_id: int, body: QuestDone, request: Request, s: Session = Depends(session)):
+        user, pet = pet_of(request, s, pet_id)
+        no_guest(user)
+        guarded(lambda: quests.complete(s, user, pet, body.place, body.found, now_(s)))
         s.commit()
         return state(s, user)
 

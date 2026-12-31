@@ -18,6 +18,13 @@
   if (lang === 'es') { window.tx = s => s; window.w = s => s; return; }
 
   const E = [
+    ['(en {n} h {n} min)', '(d\'aquí a {1} h {2} min)', '(in {1} h {2} min)'], ['(en {n} min)', '(d\'aquí a {1} min)', '(in {1} min)'], ['{n} de {n} hoy', '{1} de {2} avui', '{1} of {2} today'],
+    ['=¡Lo has conseguido!', 'Ho has aconseguit!', 'You did it!'], ['=Seguir', 'Continua', 'Continue'],
+    ['=Necesidades fisiológicas', 'Necessitats fisiològiques', 'Physiological needs'], ['=Seguridad', 'Seguretat', 'Safety'], ['=Afiliación', 'Afiliació', 'Belonging'], ['=Reconocimiento', 'Reconeixement', 'Recognition'],
+    ['=Parque', 'Parc', 'Park'], ['=Campo', 'Camp', 'Countryside'], ['=Playa', 'Platja', 'Beach'], ['=Naturaleza', 'Natura', 'Nature'], ['=Casa y otros', 'Casa i altres', 'Home and more'],
+    ['=🎯 Objetivo', '🎯 Objectiu', '🎯 Goal'], ['=Toca los objetos que pide el objetivo.', 'Toca els objectes que demana l\'objectiu.', 'Tap the objects the goal asks for.'], ['=Ir', 'Anar', 'Go'],
+    ['⏳ Siguiente objetivo antes de las', '⏳ Següent objectiu abans de les', '⏳ Next goal before'], ['¡objetivo cumplido!', 'objectiu complert!', 'goal reached!'], ['Afecto +{n}', 'Afecte +{1}', 'Affection +{1}'],
+    ['{n} de {n}', '{1} de {2}', '{1} of {2}'],
     ['▶ Jugar ya, sin registrarme', '▶ Juga ara, sense registrar-me', '▶ Play now, no sign-up'], ['🧒 Jugar sin registrarme', '🧒 Jugar sense registrar-me', '🧒 Play without signing up'],
     ['Elige tu mascota y empieza. Podrás crear tu cuenta cuando quieras, sin perderla.', 'Tria la teva mascota i comença. Podràs crear el teu compte quan vulguis, sense perdre-la.', 'Pick your pet and start. You can create your account whenever you like, without losing it.'],
     ['=Anterior', 'Anterior', 'Previous'], ['=Siguiente', 'Següent', 'Next'], ['=Página', 'Pàgina', 'Page'], ['=de', 'de', 'of'],
