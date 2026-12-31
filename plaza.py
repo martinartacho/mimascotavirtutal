@@ -95,8 +95,8 @@ def _finish(s: Session, a: db.Pet, b: db.Pet, kind: str, now: datetime, both_pla
     if both_players:
         ub.ratos += ratos
     how = "virtual" if kind == "virtual" else "en línea"
-    pets.log(s, a, now, "meet", f"Quedada {how} con {b.name} ({ub.alias}): cariño +{gain}" + (f", +{ratos} ratos para su dueño." if ratos else "."))
-    pets.log(s, b, now, "meet", f"Quedada {how} con {a.name} ({ua.alias}): cariño +{gain}" + (f", +{ratos} ratos para su dueño." if ratos and both_players else "."))
+    pets.log(s, a, now, "meet", f"Quedada {how} con {b.name} ({ub.alias}): afecto +{gain}" + (f", +{ratos} ratos para su dueño." if ratos else "."))
+    pets.log(s, b, now, "meet", f"Quedada {how} con {a.name} ({ua.alias}): afecto +{gain}" + (f", +{ratos} ratos para su dueño." if ratos and both_players else "."))
     return {"gain": gain, "earned": ratos}
 
 
@@ -114,7 +114,7 @@ def meet(s: Session, user: db.User, pet: db.Pet, to_id: int, kind: str, now: dat
     if kind == "virtual":
         s.add(db.Meeting(kind=kind, from_pet_id=pet.id, to_pet_id=other.id, status="done", created_at=now, done_at=now))
         result = _finish(s, pet, other, kind, now, both_players=False)
-        notify.send(s, other.user_id, "meet", f"☕ {pet.name} ({user.alias}) quedó con {other.name}: cariño +{result['gain']}.", now)
+        notify.send(s, other.user_id, "meet", f"☕ {pet.name} ({user.alias}) quedó con {other.name}: afecto +{result['gain']}.", now)
         return {"done": True, **result}
     if s.scalar(select(func.count()).select_from(db.Meeting).where(db.Meeting.kind == "online", db.Meeting.status == "pending", db.Meeting.created_at > now - MEETING_TTL, db.Meeting.from_pet_id == pet.id)):
         raise pets.GameError("Ya has invitado: espera su respuesta unos minutos.")
@@ -151,7 +151,7 @@ def meeting_answer(s: Session, user: db.User, meeting_id: int, accept: bool, now
         raise pets.GameError("Su dueño ya no está en línea.")
     m.status, m.done_at = "done", now
     result = _finish(s, frm, to, "online", now, both_players=True)
-    notify.send(s, frm.user_id, "meet", f"🟢 {to.name} ({user.alias}) aceptó la quedada en línea: cariño +{result['gain']}, ratos +{result['earned']}.", now)
+    notify.send(s, frm.user_id, "meet", f"🟢 {to.name} ({user.alias}) aceptó la quedada en línea: afecto +{result['gain']}, ratos +{result['earned']}.", now)
     return {"done": True, **result}
 
 

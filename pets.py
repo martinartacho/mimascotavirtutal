@@ -95,7 +95,7 @@ def love(s: Session, user: db.User, pet: db.Pet, kind: str, now: datetime) -> di
     gain = CFG["affection_pet"]
     new = min(100, round(current) + gain)
     pet.affection, pet.affection_at = new, now
-    log(s, pet, now, "love", f"{word.capitalize()}: cariño {round(current)} → {new}.")
+    log(s, pet, now, "love", f"{word.capitalize()}: afecto {round(current)} → {new}.")
     return {"excess": False, "affection": new}
 
 
@@ -129,7 +129,7 @@ def ball_finish(s: Session, user: db.User, pet: db.Pet, hits: int, now: datetime
     current = affection_now(s, pet, now)
     new = min(100, round(current) + hits * CFG["affection_catch"])
     pet.affection, pet.affection_at = new, now
-    log(s, pet, now, "love", f"Juego de la pelota: la recogió {hits} de {BALL['throws']} veces. Cariño {round(current)} → {new}.")
+    log(s, pet, now, "love", f"Juego de la pelota: la recogió {hits} de {BALL['throws']} veces. Afecto {round(current)} → {new}.")
     return {"too_fast": False, "hits": hits, "gain": new - round(current)}
 
 
@@ -185,24 +185,24 @@ SETTINGS = {
     "outbreak_max_days": ("Virus y epidemias: máximo de días entre un brote y el siguiente", 8, 1, 60),
     "price_toy": ("Súper (juguetes): pelota de juego (ratos)", 2, 0, 100),
     "ball_games": ("Pelota de juego: partidas que da cada pelota comprada", 5, 1, 50),
-    "affection_catch": ("Juego de la pelota: puntos de cariño por cada pelota que la mascota recoge", 5, 1, 50),
-    "affection_decay": ("Cariño: puntos que baja al día (de 100)", 10, 0, 100),
-    "affection_decay_company": ("Cariño: puntos que baja al día si tiene compañía de otra mascota", 6, 0, 100),
-    "affection_pet": ("Cariño: puntos que da una caricia", 15, 1, 100),
-    "meet_virtual_affection": ("Quedada virtual: cariño que gana cada mascota", 5, 0, 100),
+    "affection_catch": ("Juego de la pelota: puntos de afecto por cada pelota que la mascota recoge", 5, 1, 50),
+    "affection_decay": ("Afecto: puntos que baja al día (de 100)", 10, 0, 100),
+    "affection_decay_company": ("Afecto: puntos que baja al día si tiene compañía de otra mascota", 6, 0, 100),
+    "affection_pet": ("Afecto: puntos que da una caricia", 15, 1, 100),
+    "meet_virtual_affection": ("Quedada virtual: afecto que gana cada mascota", 5, 0, 100),
     "meet_virtual_ratos": ("Quedada virtual: ratos que gana quien la propone", 1, 0, 50),
-    "meet_online_affection": ("Quedada en línea: cariño que gana cada mascota", 15, 0, 100),
+    "meet_online_affection": ("Quedada en línea: afecto que gana cada mascota", 15, 0, 100),
     "meet_online_ratos": ("Quedada en línea: ratos que gana cada jugador", 10, 0, 100),
     "pong_points": ("Ping-pong: puntos para ganar cada tiempo", 3, 1, 10),
     "pong_free_games": ("Ping-pong: partidas al día por pareja con premio completo", 3, 1, 20),
-    "pong_affection": ("Ping-pong (premio completo): cariño que gana cada mascota", 10, 0, 100),
+    "pong_affection": ("Ping-pong (premio completo): afecto que gana cada mascota", 10, 0, 100),
     "pong_ratos": ("Ping-pong (premio completo): ratos que gana cada jugador", 5, 0, 100),
-    "pong_win_affection": ("Ping-pong (premio completo): cariño extra de quien gana la partida", 5, 0, 100),
+    "pong_win_affection": ("Ping-pong (premio completo): afecto extra de quien gana la partida", 5, 0, 100),
     "pong_win_ratos": ("Ping-pong (premio completo): ratos extra de quien gana la partida", 5, 0, 100),
-    "pong_round_affection": ("Ping-pong (partidas extra): cariño por cada tiempo ganado", 3, 0, 100),
+    "pong_round_affection": ("Ping-pong (partidas extra): afecto por cada tiempo ganado", 3, 0, 100),
     "pong_round_ratos": ("Ping-pong (partidas extra): ratos por cada tiempo ganado", 2, 0, 100),
-    "acc_decay_own": ("Accesorios: puntos de cariño al día que frena cada accesorio de su especie (collar, jaula, abrigo)", 2, 0, 20),
-    "acc_decay_hat": ("Accesorios: puntos de cariño al día que frena el sombrero", 1, 0, 20),
+    "acc_decay_own": ("Accesorios: puntos de afecto al día que frena cada accesorio de su especie (collar, jaula, abrigo)", 2, 0, 20),
+    "acc_decay_hat": ("Accesorios: puntos de afecto al día que frena el sombrero", 1, 0, 20),
     "action_pause_seconds": ("Pausa entre dos cuidados de una misma mascota (segundos, 0 = sin pausa)", 15, 0, 300),
     "overdraft": ("Descubierto máximo para lo esencial (ratos)", 20, 0, 200),
     "pause_cost_day": ("Súper (servicios): un día de vacaciones, precio por unidad (ratos)", 1, 0, 50),
@@ -210,13 +210,13 @@ SETTINGS = {
     "pause_cooldown_days": ("Vacaciones: días de espera hasta poder pedir otra pausa", 30, 0, 365),
     "groom_cost": ("Súper (servicios): baño y corte, precio por unidad (ratos)", 4, 0, 100),
     "groom_cooldown_days": ("Peluquería: días de espera hasta volver a ir", 3, 0, 60),
-    "groom_affection": ("Peluquería: cariño que gana la mascota al salir", 20, 0, 100),
+    "groom_affection": ("Peluquería: afecto que gana la mascota al salir", 20, 0, 100),
     "groom_effect_days": ("Peluquería: días que dura «Arreglada»", 3, 0, 60),
-    "groom_slow": ("Peluquería: puntos de cariño al día que frena mientras está «Arreglada»", 2, 0, 20),
+    "groom_slow": ("Peluquería: puntos de afecto al día que frena mientras está «Arreglada»", 2, 0, 20),
     "school_cost": ("Súper (servicios): clase de adiestramiento, precio por unidad (ratos)", 3, 0, 100),
-    "school_affection": ("Escuela: cariño que gana la mascota por cada clase", 5, 0, 100),
+    "school_affection": ("Escuela: afecto que gana la mascota por cada clase", 5, 0, 100),
     "school_passes": ("Escuela: clases superadas para aprender una orden", 3, 1, 10),
-    "school_slow": ("Escuela: puntos de cariño al día que frena el diploma", 1, 0, 20),
+    "school_slow": ("Escuela: puntos de afecto al día que frena el diploma", 1, 0, 20),
     "invite_reward": ("Invitar amigos: ratos que gana cada uno cuando el amigo ya cuida su mascota", 10, 0, 100),
     "invite_days": ("Invitar amigos: días distintos de cuidados que necesita el amigo", 3, 1, 30),
     "invite_cap": ("Invitar amigos: premios como máximo por jugador que invita", 5, 0, 100),
@@ -440,7 +440,7 @@ def groom(s: Session, user: db.User, pet: db.Pet, now: datetime) -> None:
     shop.take(s, user.id, "svc:groom")
     add_affection(s, pet, CFG["groom_affection"], now)
     pet.groomed_at = now
-    log(s, pet, now, "groom", f"Baño y corte en la peluquería. Cariño +{CFG['groom_affection']}.")
+    log(s, pet, now, "groom", f"Baño y corte en la peluquería. Afecto +{CFG['groom_affection']}.")
 
 
 def at_home(pet: db.Pet) -> None:

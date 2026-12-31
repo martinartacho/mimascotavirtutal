@@ -37,34 +37,34 @@ Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:
 - 72 horas: enferma por descuido (el tratamiento le da un nuevo comienzo).
 - 96 horas: va a la clínica.
 
-## 💗 Cariño
-- Cada mascota tiene un cariño de 0 a 100. Baja unos 10 puntos al día (6 si vive con otra mascota que le hace compañía).
+## 💗 Afecto
+- Cada mascota tiene un afecto de 0 a 100. Baja unos 10 puntos al día (6 si vive con otra mascota que le hace compañía).
 - 🤗 Las **caricias** son gratis y dan 15 puntos. 🎾 El **juego de la pelota** se juega con una pelota del Súper (pasillo 🧸 Juguetes) que da 5 partidas: lanzas 5 veces y, por cada una que la mascota recoge, ganas 5 puntos.
 - Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.
-- Con cariño a cero está **triste**: no da el rato del paseo.
+- Con afecto a cero está **triste**: no da el rato del paseo.
 
 ## 🏛️ Plaza y amistades
 - En la Plaza aparecen las mascotas de otros jugadores que tienen **xip**, con el alias de su dueño. Sin xip, una mascota no hace vida social.
 - 🏘️ El **Vecindario** son mascotas fijas que siempre están en la Plaza: aceptan tu amistad al momento (hasta 2 amistades contigo cada una), pero no juegan ni quedan.
 - La amistad es entre mascotas: pides amistad a una y su dueño acepta o rechaza. Las peticiones caducan a los 168 horas.
-- 📣 **Vida social y medallas:** la Plaza enseña en «Vida social» los logros recientes de las mascotas con xip (aprender una orden, el diploma, cariño 100, victorias de ping-pong, accesorios, amistades y días en casa) durante 60 días. Cada tarjeta lleva las 3 medallas más nuevas de esa mascota.
+- 📣 **Vida social y medallas:** la Plaza enseña en «Vida social» los logros recientes de las mascotas con xip (aprender una orden, el diploma, afecto 100, victorias de ping-pong, accesorios, amistades y días en casa) durante 60 días. Cada tarjeta lleva las 3 medallas más nuevas de esa mascota.
 - 💬 **Chat entre amigas:** en la ficha de una amiga con xip puedes escribirle mensajes cortos (hasta 80 caracteres) y usar la caja de emoticonos 😊. Hace falta tener el correo confirmado y que tu mascota lleve 7 días en casa y esté sana. No se permiten palabras malsonantes, enlaces, correos ni teléfonos. Máximo 30 mensajes al día a cada amiga y 3 seguidos sin respuesta: cuando te contesta (o pasan 7 días) puedes escribirle otra vez. En cada mensaje recibido puedes **denunciarlo** (⚑: se oculta y lo revisa la administración); con 3 mensajes denunciados, esa mascota no puede escribir 7 días. También puedes **bloquear** a una amiga (🚫) o **silenciar todas las charlas** desde el menú ☰. Los mensajes se borran a los 30 días.
 
 ## ☕ Quedadas entre amigas
 - Las mascotas amigas pueden quedar si las dos tienen xip y la vacuna de su etapa y no están enfermas ni en la clínica. Cada mascota, una quedada de cada tipo al día.
-- **Virtual**, cuando quieras: cada mascota gana 5 de cariño y quien la propone, 1 rato.
-- **En línea**, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana 15 de cariño y cada jugador, 10 ratos.
+- **Virtual**, cuando quieras: cada mascota gana 5 de afecto y quien la propone, 1 rato.
+- **En línea**, si el dueño de la amiga está jugando ahora: le llega la invitación y tiene 5 minutos para aceptar. Cada mascota gana 15 de afecto y cada jugador, 10 ratos.
 
 ## Accesorios
 - Cada mascota puede llevar hasta 2 accesorios a la vez, y solo los de su especie: collar (gatos y perros), jaula (conejos), abrigo (perros) y sombrero (todas).
-- Con un accesorio puesto, el cariño baja más despacio: 2 puntos menos al día con collar, jaula o abrigo, y 1 con el sombrero.
+- Con un accesorio puesto, el afecto baja más despacio: 2 puntos menos al día con collar, jaula o abrigo, y 1 con el sombrero.
 - Se ven junto a su nombre, también en la Plaza. Al quitarlo vuelve a tu despensa.
 
 ## Ping-pong
 - Entre dos mascotas amigas, con los dos dueños en línea. Uno invita y el otro tiene 5 minutos para aceptar.
 - Se juega en dos tiempos de 3 puntos: en el primero saca una mascota y en el segundo, la otra. Gana la partida quien gana más tiempos; si cada uno gana uno, es empate.
-- Las primeras 3 partidas del día de cada pareja (los empates no cuentan): cada mascota gana 10 de cariño y cada jugador, 5 ratos. Quien gana la partida, 5 de cariño y 5 ratos más.
-- Se puede seguir jugando todo lo que se quiera, y el que pierde puede pedir la revancha, pero a partir de ahí solo se premia cada tiempo ganado: 3 de cariño y 2 ratos.
+- Las primeras 3 partidas del día de cada pareja (los empates no cuentan): cada mascota gana 10 de afecto y cada jugador, 5 ratos. Quien gana la partida, 5 de afecto y 5 ratos más.
+- Se puede seguir jugando todo lo que se quiera, y el que pierde puede pedir la revancha, pero a partir de ahí solo se premia cada tiempo ganado: 3 de afecto y 2 ratos.
 - Si alguien deja la partida más de 10 segundos, pierde y quien se queda cobra el premio base.
 
 ## 🏥 Xip, vacuna y licencia (botón «Clínica» de cada mascota)
@@ -93,11 +93,11 @@ Clínica, Súper, Despensa, Accesorios, Peluquería, Escuela, Vacaciones y Prote
 
 ## 🎓 Escuela
 
-En 🏘️ Lugares → 🎓 Escuela, una mascota sana, en casa y contenta puede ir a clase una vez al día. La clase se compra antes en el 🛒 Súper (🎟️ Servicios) por **3 ratos**. Hay cuatro órdenes (Sentarse, Dar la pata, Quieto y Ven) y cada una se aprende tras **3 clases** superadas. Sentarse y Dar la pata se practican con el juego «Imita el gesto»: miras una secuencia de gestos y la repites (se permite 1 fallo). Quieto y Ven, con «Premio a tiempo»: un marcador va de lado a lado y pulsas «Premio» cuando está en la zona verde; hay 3 intentos y con 2 aciertos la clase está superada (la zona verde se estrecha un poco a medida que aprende). Nunca hay castigo: si no sale, se prueba otro día, y cada clase da **5** puntos de cariño. Con las cuatro órdenes llega el diploma 🎓, que se ve en su nombre y en la Plaza y le frena **1** punto de cariño al día.
+En 🏘️ Lugares → 🎓 Escuela, una mascota sana, en casa y contenta puede ir a clase una vez al día. La clase se compra antes en el 🛒 Súper (🎟️ Servicios) por **3 ratos**. Hay cuatro órdenes (Sentarse, Dar la pata, Quieto y Ven) y cada una se aprende tras **3 clases** superadas. Sentarse y Dar la pata se practican con el juego «Imita el gesto»: miras una secuencia de gestos y la repites (se permite 1 fallo). Quieto y Ven, con «Premio a tiempo»: un marcador va de lado a lado y pulsas «Premio» cuando está en la zona verde; hay 3 intentos y con 2 aciertos la clase está superada (la zona verde se estrecha un poco a medida que aprende). Nunca hay castigo: si no sale, se prueba otro día, y cada clase da **5** puntos de afecto. Con las cuatro órdenes llega el diploma 🎓, que se ve en su nombre y en la Plaza y le frena **1** punto de afecto al día.
 
 ## ✂️ Peluquería
 
-En 🏘️ Lugares → ✂️ Peluquería, una mascota sana y en casa puede darse un baño y corte. Se compra antes en el 🛒 Súper (🎟️ Servicios) por **4 ratos** y se gasta desde la peluquería: su cariño sube **20** puntos y durante **3 días** va «Arreglada» (✂️): el cariño le baja **2** puntos menos al día. Hay que esperar **3 días** para volver.
+En 🏘️ Lugares → ✂️ Peluquería, una mascota sana y en casa puede darse un baño y corte. Se compra antes en el 🛒 Súper (🎟️ Servicios) por **4 ratos** y se gasta desde la peluquería: su afecto sube **20** puntos y durante **3 días** va «Arreglada» (✂️): el afecto le baja **2** puntos menos al día. Hay que esperar **3 días** para volver.
 
 ## 📧 Avisos por correo
 
@@ -107,7 +107,7 @@ Si creas tu cuenta y no adoptas ninguna mascota, te escribimos como mucho dos ve
 
 ## 🏖️ Vacaciones
 
-Si vas a estar fuera, desde 🏘️ Lugares → 🏖️ Vacaciones puedes mandar a una mascota sana de vacaciones. Los días se compran antes en el 🛒 Súper (🎟️ Servicios) a **1 ratos por día**; los que no uses se quedan en la despensa. El máximo de una pausa es de **14 días**. Mientras dura, no se deteriora ni enferma, pero tampoco gana cariño ni ratos y no sale de casa. Su edad y su vacuna siguen contando. Puedes volver antes cuando quieras. Después hay que esperar **30 días** para pedir otra pausa.
+Si vas a estar fuera, desde 🏘️ Lugares → 🏖️ Vacaciones puedes mandar a una mascota sana de vacaciones. Los días se compran antes en el 🛒 Súper (🎟️ Servicios) a **1 ratos por día**; los que no uses se quedan en la despensa. El máximo de una pausa es de **14 días**. Mientras dura, no se deteriora ni enferma, pero tampoco gana afecto ni ratos y no sale de casa. Su edad y su vacuna siguen contando. Puedes volver antes cuando quieras. Después hay que esperar **30 días** para pedir otra pausa.
 
 ## 🎁 Código de amigo
 
