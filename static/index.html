@@ -90,17 +90,17 @@
   .places button { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.85rem; padding:8px 4px; }
   .places button i { font-style:normal; font-size:1.6rem; line-height:1.2; } .places button small { font-size:.7rem; opacity:.7; }
   .row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
-  .map { position:relative; height:320px; border-radius:14px; overflow:hidden; background:linear-gradient(180deg,#dff0fb 0,#dff0fb 30%,#cfe6c2 30%,#cfe6c2 100%); }
+  .map { position:relative; height:420px; border-radius:14px; overflow:hidden; background:linear-gradient(180deg,#dff0fb 0,#dff0fb 24%,#cfe6c2 24%,#cfe6c2 100%); }
   .map .zone { position:absolute; left:3%; right:3%; border-radius:12px; }
   .map .zone span { position:absolute; left:10px; top:5px; font-size:.68rem; letter-spacing:.04em; text-transform:uppercase; color:rgba(0,0,0,.45); }
   .map .z-out { top:4%; height:28%; background:rgba(255,255,255,.55); }
-  .map .z-town { top:35%; height:32%; background:#e9e4d8; border:2px dashed #cfc7b4; }
-  .map .z-home { top:70%; height:27%; background:#f4e7d3; border:2px solid #e3cfae; }
+  .map .z-town { top:24%; height:42%; background:#e9e4d8; border:2px dashed #cfc7b4; }
+  .map .z-home { top:69%; height:29%; background:#f4e7d3; border:2px solid #e3cfae; }
   .map button { position:absolute; transform:translate(-50%,-50%); width:20%; min-width:64px; display:flex; flex-direction:column; align-items:center; gap:1px; font-size:.78rem; padding:6px 2px; background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.15); border:0; border-radius:12px; color:inherit; }
   .map button i { font-style:normal; font-size:1.7rem; line-height:1.15; } .map button small { font-size:.68rem; opacity:.75; }
   .map button:disabled { opacity:.55; }
   .map button.locked { opacity:.55; } .map button.locked i::after { content:' 🔒'; font-size:.6em; }
-  .map .z-out { top:3%; height:25%; } 
+  .map .z-out { top:2%; height:20%; } 
   .qBanner { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; }
     .qDone { position:relative; overflow:hidden; text-align:center; padding:28px 8px 8px; min-height:240px; }
   .qDone .qBig { font-size:4rem; animation:qpop .6s ease-out; } .qDone h3 { margin:6px 0; }
@@ -124,6 +124,8 @@
 <dialog id="settingsDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px"><h2>⚙️ Valores del juego</h2><div class="meta">Los cambios valen al instante para todos.</div><div id="settingsBody" style="max-height:60vh;overflow:auto"></div><div style="margin-top:10px"><button class="alt" id="settingsClose">Cerrar</button></div></dialog>
 <dialog id="reportsDlg" style="border:0;border-radius:14px;max-width:760px;width:96%;padding:14px"><h2>🚩 Denuncias del chat</h2><div class="meta">Solo para administración. Con 3 mensajes denunciados, la mascota pierde el texto libre 7 días.</div><div id="reportsBody" style="overflow-x:auto"></div><div style="margin-top:10px"><button class="alt" id="reportsClose">Cerrar</button></div></dialog>
 <dialog id="questDlg" style="border:0;border-radius:14px;max-width:460px;width:94%;padding:14px"><h2 id="questTitle">🎯 Objetivo</h2><div id="questText" style="font-weight:600"></div><div class="meta" id="questCount"></div><div id="questPlay"><div class="qScene" id="questScene"></div><div class="meta" style="margin-top:6px">Toca los objetos que pide el objetivo.</div><div style="margin-top:8px"><button class="alt" id="questClose">Cerrar</button></div></div><div id="questDone" class="qDone" hidden><div class="qConfetti" id="questConfetti"></div><div class="qBig">🎉</div><h3>¡Lo has conseguido!</h3><div id="questDoneText"></div><div style="margin-top:12px"><button id="questOk">Seguir</button></div></div></dialog>
+<dialog id="loveDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2>🛋️ Salón</h2><div id="loveBody"></div><div style="margin-top:8px"><button class="alt" id="loveClose">Cerrar</button></div></dialog>
+<dialog id="gardenDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2>🌿 Jardín</h2><div id="gardenBody"></div><div style="margin-top:8px"><button class="alt" id="gardenClose">Cerrar</button></div></dialog>
 <dialog id="ballDlg" style="border:0;border-radius:14px;max-width:360px;width:94%;padding:14px"><h2 id="ballTitle">🎾 Lanza la pelota</h2><div id="ballBox"></div><div style="margin-top:8px"><button class="alt" id="ballClose">Cerrar</button></div></dialog>
 <dialog id="pongDlg" style="border:0;border-radius:14px;max-width:360px;width:96%;padding:12px"><div class="row"><b id="pongHead">🏓 Ping-pong</b><span class="meta" id="pongSub"></span></div><canvas id="pongCv" width="300" height="420" style="width:100%;touch-action:none;border-radius:10px;background:#2e7d5b;margin-top:6px"></canvas><div id="pongMsg" class="meta" style="min-height:2.6em;margin-top:6px"></div><div class="row" style="margin-top:6px"><button class="alt" id="pongClose">Salir</button><button id="pongAgain" hidden>🔁 Otra partida</button></div></dialog>
 <dialog id="accDlg" style="border:0;border-radius:14px;max-width:420px;width:94%;padding:14px"><h2 id="accTitle">🎀 Accesorios</h2><div id="accBody"></div><div style="margin-top:10px"><button class="alt" id="accClose">Cerrar</button></div></dialog>
@@ -217,18 +219,20 @@
     <div id="pets"></div>
     <div class="card" id="placesCard"><h2 class="fold" data-fold="places"><span>🏘️ Lugares</span><span class="chev">▾</span></h2>
       <div class="map">
-        <div class="zone z-out"><span>Naturaleza</span></div><div class="zone z-town"><span>Barrio</span></div><div class="zone z-home"><span>Casa y otros</span></div>
-        <button class="alt" id="parkBtn" data-place="park" style="left:17%;top:18%"><i>🌳</i>Parque</button>
-        <button class="alt" id="fieldBtn" data-place="field" style="left:50%;top:18%"><i>🌾</i>Campo</button>
-        <button class="alt" id="beachBtn" data-place="beach" style="left:83%;top:18%"><i>🏖️</i>Playa</button>
-        <button class="alt" id="shopBtn" style="left:14%;top:54%"><i>🛒</i>Súper</button>
-        <button class="alt" id="clinicBtn" disabled style="left:38%;top:54%"><i>🏥</i>Clínica</button>
-        <button class="alt" id="groomBtn" disabled style="left:62%;top:54%"><i>✂️</i>Peluquería</button>
-        <button class="alt" id="schoolBtn" disabled style="left:86%;top:54%"><i>🎓</i>Escuela</button>
-        <button class="alt" id="pantryBtn" style="left:15%;top:85%"><i>🥫</i>Despensa</button>
-        <button class="alt" id="accBtn" disabled style="left:38%;top:85%"><i>🎀</i>Accesorios</button>
-        <button class="alt" id="vacBtn" disabled style="left:62%;top:85%"><i>🏖️</i>Vacaciones</button>
-        <button class="alt" id="shelterBtn" style="left:85%;top:85%"><i>🏠</i>Protectora</button>
+        <div class="zone z-out"><span>Naturaleza</span></div><div class="zone z-town"><span>Barrio</span></div><div class="zone z-home"><span>Casa</span></div>
+        <button class="alt" id="parkBtn" data-place="park" style="left:17%;top:14.5%"><i>🌳</i>Parque</button>
+        <button class="alt" id="fieldBtn" data-place="field" style="left:50%;top:14.5%"><i>🌾</i>Campo</button>
+        <button class="alt" id="beachBtn" data-place="beach" style="left:83%;top:14.5%"><i>🏖️</i>Playa</button>
+        <button class="alt" id="shopBtn" style="left:14%;top:36%"><i>🛒</i>Súper</button>
+        <button class="alt" id="clinicBtn" disabled style="left:38%;top:36%"><i>🏥</i>Clínica</button>
+        <button class="alt" id="groomBtn" disabled style="left:62%;top:36%"><i>✂️</i>Peluquería</button>
+        <button class="alt" id="schoolBtn" disabled style="left:86%;top:36%"><i>🎓</i>Escuela</button>
+        <button class="alt" id="vacBtn" disabled style="left:14%;top:57%"><i>🏖️</i>Vacaciones</button>
+        <button class="alt" id="shelterBtn" style="left:38%;top:57%"><i>🏠</i>Protectora</button>
+        <button class="alt" id="loveBtn" disabled style="left:14%;top:85%"><i>🛋️</i>Salón</button>
+        <button class="alt" id="gardenBtn" disabled style="left:38%;top:85%"><i>🌿</i>Jardín</button>
+        <button class="alt" id="pantryBtn" style="left:62%;top:85%"><i>🥫</i>Despensa</button>
+        <button class="alt" id="accBtn" disabled style="left:86%;top:85%"><i>🎀</i>Accesorios</button>
       </div></div>
     <div class="card" id="plazaCard" hidden><h2 class="fold" data-fold="plaza"><span id="plazaTitle">🏛️ Plaza</span><span class="chev">▾</span></h2><div id="plazaBody"></div></div>
     <dialog id="adoptDlg" style="border:0;border-radius:14px;max-width:520px;width:92%;padding:14px">
@@ -433,7 +437,7 @@ function petHtml(p) {
   const needs = Object.entries(p.needs).map(([n, i]) => b && b.need === n
     ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">${GER[n][0]}</span> ${tx(GER[n][1])}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amistad' : 'amistades'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des cariño.</div>' : ''}<div class="needs" style="margin-top:8px">${b && b.need === 'pet' ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt ${b ? 'off' : ''}" ${b ? 'disabled' : ''} data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}<button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div></div>`;
+  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Cariño</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amistad' : 'amistades'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des cariño.</div>' : ''}</div>`;
   return `<div class="card">${questBanner(p)}${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
 }
 const PLACE_BG = {
@@ -444,6 +448,20 @@ const PLACE_BG = {
 const PLACE_ICON = { beach: '🏖️', field: '🌾', park: '🌳' };
 const hhmm = secs => new Date(Date.now() + secs * 1000 + 59000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const inTime = secs => { const m = Math.ceil(secs / 60), h = Math.floor(m / 60); return h ? `(en ${h} h ${m % 60} min)` : `(en ${m} min)`; };
+function drawLove() {
+  const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p) return;
+  const b = p.busy && p.busy.need === 'pet' ? p.busy : null;
+  $('loveBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div>`
+    + `<div class="row" style="margin-top:8px"><b>💗 Cariño</b><span class="meta">${p.affection}/100</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 25 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div>`
+    + `<div style="margin-top:10px">${b ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}</div>`
+    + '<div class="meta" style="margin-top:8px">Las caricias le dan cariño. Si se pasa de mimos, se empacha.</div>';
+}
+function drawGarden() {
+  const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p) return;
+  $('gardenBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div>`
+    + `<div style="margin-top:10px"><button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div>`
+    + '<div class="meta" style="margin-top:8px">Las pelotas se compran en el 🛒 Súper, pasillo 🧸 Juguetes.</div>';
+}
 function questBanner(p) {
   const q = p.quest; if (!q) return '';
   if (q.status === 'active') return `<div class="banner info qBanner"><b>🎯 ${esc(q.text)}</b><span class="meta">${q.today} de ${q.daily_max} hoy</span></div>`;
@@ -497,8 +515,8 @@ const GUIDE = [
   () => '¡Bien! Ve al 🛒 Súper (en 🏘️ Lugares) y haz tu primera compra: comida e higiene. El agua es gratis, pero hay que cargarla.',
   () => 'Ahora cuídala: dale de comer 🍖 y de beber 💧, límpiala 🧼 y sácala a mover 🏃.',
   () => '¡Genial! Ya sabes lo básico: vuelve cada día y cuídala. Cada semana cobras ratos nuevos.',
-  () => 'Dale también cariño 💗: usa 🤗 Caricias o 🎾 Pelota, y deja que otras mascotas sean sus amigas. Si pasan los días sin atenderla, el cariño baja.',
-  () => 'En 🏘️ Lugares tienes: 🏥 Clínica (xip, vacuna y licencia), 🛒 Súper, 🥫 Despensa, 🎀 Accesorios, ✂️ Peluquería, 🎓 Escuela, 🏖️ Vacaciones y 🏠 Protectora.',
+  () => 'Dale también cariño 💗: usa 🛋️ Salón (caricias) o 🌿 Jardín (pelota), y deja que otras mascotas sean sus amigas. Si pasan los días sin atenderla, el cariño baja.',
+  () => 'En 🏘️ Lugares tienes: 🛋️ Salón, 🌿 Jardín, 🏥 Clínica (xip, vacuna y licencia), 🛒 Súper, 🥫 Despensa, 🎀 Accesorios, ✂️ Peluquería, 🎓 Escuela, 🏖️ Vacaciones y 🏠 Protectora.',
   () => 'En la 🏛️ Plaza ves las mascotas de otros jugadores. Para entrar, la tuya necesita el xip (🏥 Clínica). Pide amistad y haced quedadas ☕ o ping-pong 🏓.',
   () => 'Y ya está. Si me necesitas, llámame pulsando mis huellas 🐾. Más ideas en ☰ → 📜 Normas del juego. ¡A jugar!',
 ];
@@ -545,11 +563,16 @@ function render(s) {
   vb.innerHTML = `<i>🏖️</i>Vacaciones<small>${cur && cur.holiday && cur.holiday.on ? '🏖️' : ''}</small>`;
   const gb = $('groomBtn'); gb.disabled = !cur || cur.state !== 'ok' || !!(cur.holiday && cur.holiday.on); gb.dataset.groom = cur ? cur.id : '';
   gb.innerHTML = `<i>✂️</i>Peluquería<small>${cur && cur.groomed ? '✂️' : ''}</small>`;
+  const okHome = !!cur && cur.state === 'ok' && !(cur.holiday && cur.holiday.on);
+  const lb = $('loveBtn'); lb.disabled = !okHome; lb.innerHTML = `<i>🛋️</i>Salón<small>${okHome ? '💗 ' + cur.affection : ''}</small>`;
+  const gdb = $('gardenBtn'); gdb.disabled = !okHome; gdb.innerHTML = `<i>🌿</i>Jardín<small>${okHome ? '🎾 ' + cur.toys : ''}</small>`;
   const sb = $('schoolBtn'); sb.disabled = !cur || cur.state !== 'ok' || !!(cur.holiday && cur.holiday.on); sb.dataset.school = cur ? cur.id : '';
   sb.innerHTML = `<i>🎓</i>Escuela<small>${cur && cur.diploma ? '🎓' : ''}</small>`;
   for (const id of ['parkBtn', 'fieldBtn', 'beachBtn']) $(id).classList.toggle('locked', !!s.guest);
   for (const id of ['clinicBtn', 'vacBtn', 'accBtn', 'groomBtn', 'schoolBtn']) { const b = $(id); b.classList.toggle('locked', !!s.guest); if (s.guest) b.disabled = false; }
   $('guestBar').hidden = !s.guest;
+  if ($('loveDlg').open) drawLove();
+  if ($('gardenDlg').open) drawGarden();
   if ($('schoolDlg').open) drawSchool();
   if ($('groomDlg').open) drawGroom();
   if ($('vacDlg').open) drawVac();
@@ -1003,6 +1026,8 @@ $('pongAgain').onclick = async () => {
 };
 setInterval(() => { if (Date.now() < pongWaitUntil && !$('game').hidden && !document.hidden && !$('pongDlg').open) load(); }, 2000);
 $('ballClose').onclick = () => $('ballDlg').close();
+$('loveBtn').onclick = () => { drawLove(); $('loveDlg').showModal(); }; $('loveClose').onclick = () => $('loveDlg').close();
+$('gardenBtn').onclick = () => { drawGarden(); $('gardenDlg').showModal(); }; $('gardenClose').onclick = () => $('gardenDlg').close();
 document.addEventListener('click', async e => {
   if (lastState && lastState.guest && e.target.closest('#clinicBtn,#vacBtn,#accBtn,#groomBtn,#schoolBtn')) { e.stopPropagation(); say(tx('Modo invitado: crea tu cuenta para usar esto.'), true); return; }
   if (e.target.closest('#guestUp,#menuUp')) { $('menu').hidden = true; $('upInvite').value = localStorage.getItem('invite') || ''; $('upDlg').showModal(); return; }
