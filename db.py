@@ -318,6 +318,15 @@ def make_engine(url: str):
         for pid, pts in moved.items():
             conn.execute(text("INSERT INTO pet_points (pet_id, floor, points) VALUES (:p, 'mind', :n) ON DUPLICATE KEY UPDATE points = points + :n"), {"p": pid, "n": pts})
         conn.execute(text("DELETE FROM pet_points WHERE floor IN ('belonging', 'recognition', 'physio', 'safety')"))
+        if not conn.execute(text("SELECT 1 FROM kv WHERE `key` = 'train_backfill'")).first():
+            earned: dict[int, int] = {}
+            for pid, n in conn.execute(text("SELECT pet_id, COUNT(*) FROM school_skills WHERE learned_at IS NOT NULL GROUP BY pet_id")).all():
+                earned[pid] = 2 * n
+            for (pid,) in conn.execute(text("SELECT id FROM pets WHERE diploma_at IS NOT NULL")).all():
+                earned[pid] = earned.get(pid, 0) + 4
+            for pid, pts in earned.items():
+                conn.execute(text("INSERT INTO pet_points (pet_id, floor, points) VALUES (:p, 'train', :n) ON DUPLICATE KEY UPDATE points = points + :n"), {"p": pid, "n": pts})
+            conn.execute(text("INSERT INTO kv (`key`, value) VALUES ('train_backfill', '1')"))
     with engine.begin() as conn:
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'is_admin'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0"))

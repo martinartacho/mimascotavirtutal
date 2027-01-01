@@ -136,6 +136,13 @@ def finish(s: Session, user: db.User, pet: db.Pet, answer: list[int], now: datet
                 diploma = True
                 pets.log(s, pet, now, "school", "¡Se diplomó en la escuela de adiestramiento!")
     pets.log(s, pet, now, "school", f"Clase de «{name}»: {'bien' if passed else 'hoy no ha salido'}. Afecto {gain}.")
+    if passed:
+        import awards
+        awards.give(s, pet, "train", "Clase aprobada", pets.CFG["train_class"], now)
+        if learned:
+            awards.give(s, pet, "train", "Orden aprendida", pets.CFG["train_order"], now, capped=False)
+        if diploma:
+            awards.give(s, pet, "train", "Diploma", pets.CFG["train_diploma"], now, capped=False)
     import achievements
     achievements.check(s, pet, now)
     return {"too_fast": False, "passed": passed, "mistakes": mistakes, "learned": learned, "diploma": diploma}
