@@ -131,6 +131,8 @@ def _close(s: Session, g: db.PongGame, now: datetime, walkover: str | None) -> N
         setattr(g, f"ratos_{stayer}", ratos)
         pets.log(s, other_pet, now, "pong", f"Se fue de la partida de ping-pong con {stayer_pet.name}.")
         _pay(s, stayer_pet, other_pet, now, gain, ratos, f"{other_pet.name} dejó la partida de ping-pong. {stayer_pet.name} gana: afecto +{gain}, ratos +{ratos}.")
+        if full:
+            __import__("social").award(s, stayer_pet, "Ping-pong", c["social_pong"], now)
         return
     g.winner = "a" if g.rounds_a > g.rounds_b else "b" if g.rounds_b > g.rounds_a else "draw"
     g.counted = g.winner != "draw"
@@ -146,6 +148,8 @@ def _close(s: Session, g: db.PongGame, now: datetime, walkover: str | None) -> N
         mine, theirs = (g.rounds_a, g.rounds_b) if side == "a" else (g.rounds_b, g.rounds_a)
         verdict = "Empate" if g.winner == "draw" else "Gana" if g.winner == side else "Pierde"
         _pay(s, pet, other_pet, now, gain, ratos, f"Ping-pong con {other_pet.name} ({s.get(db.User, other_pet.user_id).alias}): {verdict} {mine}-{theirs}. Afecto +{gain}, ratos +{ratos}.")
+        if full and g.winner != "draw":
+            __import__("social").award(s, pet, "Ping-pong", c["social_pong"], now)
 
 
 def blocker(s: Session, a: db.Pet, b: db.Pet, now: datetime, t: float, must_be_online: int) -> str:

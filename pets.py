@@ -130,6 +130,7 @@ def ball_finish(s: Session, user: db.User, pet: db.Pet, hits: int, now: datetime
     new = min(100, round(current) + hits * CFG["affection_catch"])
     pet.affection, pet.affection_at = new, now
     log(s, pet, now, "love", f"Juego de la pelota: la recogió {hits} de {BALL['throws']} veces. Afecto {round(current)} → {new}.")
+    __import__("social").award(s, pet, "Juego de la pelota", CFG["social_ball"], now)
     return {"too_fast": False, "hits": hits, "gain": new - round(current)}
 
 
@@ -225,6 +226,12 @@ SETTINGS = {
     "quest_daily_max": ("Objetivos: máximo de objetivos por mascota y día", 5, 1, 50),
     "quest_affection": ("Objetivos: afecto que gana la mascota al cumplir uno", 3, 0, 100),
     "quest_points": ("Objetivos: puntos de pirámide que suma al cumplir uno", 2, 0, 20),
+    "social_daily_max": ("Necesidades sociales: puntos máximos por mascota y día", 3, 0, 20),
+    "social_ball": ("Necesidades sociales: puntos por una partida de pelota", 1, 0, 20),
+    "social_meet_virtual": ("Necesidades sociales: puntos por una quedada virtual", 1, 0, 20),
+    "social_meet_online": ("Necesidades sociales: puntos por una quedada en línea", 2, 0, 20),
+    "social_pong": ("Necesidades sociales: puntos por una partida de ping-pong con premio completo", 1, 0, 20),
+    "social_friend": ("Necesidades sociales: puntos por una nueva amistad", 2, 0, 20),
     "usage_notice_min": ("Aviso de descanso al jugador: minutos al día con el juego a la vista (0 = nunca)", 90, 0, 1440),
     "usage_alert_min": ("Señal para administración: minutos al día (0 = sin señal)", 120, 0, 1440),
     "usage_alert_days": ("Señal para administración: días seguidos por encima", 3, 1, 30),
