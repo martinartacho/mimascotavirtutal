@@ -101,6 +101,7 @@
   .map button:disabled { opacity:.55; }
   .map button.locked { opacity:.55; } .map button.locked i::after { content:' 🔒'; font-size:.6em; }
   .map .z-out { top:2%; height:20%; } 
+  .alertCar { margin:0 0 10px; } .alertCar .banner { margin:0; } .carRow { display:flex; align-items:center; gap:6px; } .carSlide { flex:1; min-width:0; } .carNav { padding:6px 10px; font-size:1.3rem; line-height:1; } .carDots { display:flex; justify-content:center; gap:6px; margin-top:6px; } .cdot { width:8px; height:8px; border-radius:50%; background:#ccc; } .cdot.on { background:var(--accent); } .cdot.new { background:#c0392b; }
   #whoBar:not([hidden]) { display:flex; gap:6px; align-items:center; min-width:0; }
   .pn { text-transform:uppercase; letter-spacing:.03em; }
   .qBanner { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; }
@@ -430,11 +431,10 @@ function renderMenu() {
 let busyTimer = null;
 function petHtml(p) {
   const head = `<h2><span>${ICON[p.species]}</span> ${esc(p.name)}${(p.worn || []).length ? ' ' + p.worn.join('') : ''}${p.groomed ? ' ✂️' : ''}${p.diploma ? ' 🎓' : ''} <small>(${esc(w(p.species_name))} ${esc(w(p.sex_name))}, ${stageName(p.stage, p.sex)}, ${p.age_days} d)</small></h2>`;
-  if (p.state === 'lost') return `<div class="card">${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
-  if (p.state === 'shelter') return `<div class="card">${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
-  if (p.state === 'clinic') return `<div class="card">${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
-  if (p.holiday && p.holiday.on) return `<div class="card">${head}<div class="banner info">🏖️ De vacaciones: vuelve en ${p.holiday.days_left} ${p.holiday.days_left === 1 ? 'día' : 'días'}. Mientras tanto no necesita nada.</div><button data-vacstop="${p.id}">Volver ya</button></div>`;
-  const ill = p.state === 'ill' ? `<div class="banner">🤒 Está ${gx('{malo|mala}', p.sex)}: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>` : '';
+  if (p.state === 'lost') return `<div class="card">${alertCar(p)}${head}<div class="banner">Ya no está. Se perdió para siempre.</div></div>`;
+  if (p.state === 'shelter') return `<div class="card">${alertCar(p)}${head}<div class="banner shelter">🏠 Está en la protectora desde hace ${p.days_in_state} días. ${p.chipped ? 'Tiene xip: no se perderá.' : 'Si pasan 14 días, se pierde.'}</div><button data-do="reclaim" data-id="${p.id}">Recuperarla (${p.shelter_cost} ratos)</button></div>`;
+  if (p.state === 'clinic') return `<div class="card">${alertCar(p)}${head}<div class="banner">🏥 Está en la clínica desde hace ${p.days_in_state} días. Si pasan 7 días, irá a la protectora.</div><button data-do="discharge" data-id="${p.id}">Sacarla de la clínica (${p.clinic_cost} ratos)</button></div>`;
+  if (p.holiday && p.holiday.on) return `<div class="card">${alertCar(p)}${head}<div class="banner info">🏖️ De vacaciones: vuelve en ${p.holiday.days_left} ${p.holiday.days_left === 1 ? 'día' : 'días'}. Mientras tanto no necesita nada.</div><button data-vacstop="${p.id}">Volver ya</button></div>`;
   const b = p.busy;
   if (b) { clearTimeout(busyTimer); busyTimer = setTimeout(() => load(), b.seconds_left * 1000 + 300); }
   const GER = { food: ['🍽️', 'Comiendo'], water: ['💧', 'Bebiendo'], clean: ['🧼', 'Limpiando'], move: ['🏃', 'Moviéndose'], pet: ['🤗', 'Acariciando'] };
@@ -442,8 +442,7 @@ function petHtml(p) {
     ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">${GER[n][0]}</span> ${tx(GER[n][1])}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Afecto</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des afecto.</div>' : ''}</div>`;
-  const pyr = '';
-  return `<div class="card">${questBanner(p)}${dailyBanner(p)}${pyr}${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
+  return `<div class="card">${alertCar(p)}${head}<div class="needs">${needs}</div>${bar}</div>`;
 }
 const PLACE_BG = {
   beach: 'linear-gradient(180deg,#bfe6f7 0,#bfe6f7 35%,#f2e2b6 35%,#f2e2b6 100%)',
@@ -491,6 +490,38 @@ function drawGarden() {
     + `<div style="margin-top:10px"><button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div>`
     + '<div class="meta" style="margin-top:8px">Las pelotas se compran en el 🛒 Súper, pasillo 🧸 Juguetes.</div>';
 }
+let carKey = null; const carSeen = new Set();
+function alertSlides(p) {
+  const s = lastState, out = [];
+  const dg = dailyBanner(p); if (dg) out.push(['daily:' + p.id, dg]);
+  const q = questBanner(p); if (q) out.push(['quest', q]);
+  if (p.pyramid && !p.pyramid.alarm.length && p.pyramid.warn.length) out.push(['pyr:' + p.id, `<div class="banner info">Lleva días sin cuidarse bien: ${p.pyramid.warn.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. <button class="alt" data-pyr="${p.id}">Ver pirámide</button></div>`]);
+  if (p.pyramid && p.pyramid.alarm.length) out.push(['pyralarm:' + p.id, `<div class="banner">⚠️ La base falla: ${p.pyramid.alarm.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. Mientras no se arregle, lo de arriba no se sostiene. <button class="alt" data-pyr="${p.id}">Ver pirámide</button></div>`]);
+  if (p.state === 'ill') out.push(['ill:' + p.id, `<div class="banner">🤒 Está ${gx('{malo|mala}', p.sex)}: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>`]);
+  if (s.outbreak) out.push(['outbreak', `<div class="banner">🦠 Ha llegado ${esc(s.outbreak.name)}. Las mascotas sin vacuna pueden enfermar.</div>`]);
+  for (const m of s.meet_invites || []) out.push(['meet:' + m.id, `<div class="banner info">🟢 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a una quedada en línea con ${esc(m.to_pet.name)}. <button data-meeting="${m.id}" data-ans="accept">Aceptar</button> <button class="alt" data-meeting="${m.id}" data-ans="decline">No</button></div>`]);
+  for (const m of s.pong_invites || []) out.push(['pong:' + m.id, `<div class="banner info">🏓 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a jugar al ping-pong con ${esc(m.to_pet.name)}. <button data-pongans="accept" data-gid="${m.id}">Jugar</button> <button class="alt" data-pongans="decline" data-gid="${m.id}">No</button></div>`]);
+  if (s.usage_notice) out.push(['usage', '<div class="banner info">⏳ Llevas un buen rato hoy con el juego. Tu mascota está bien cuidada: puedes descansar un poco. <button data-usageack="1" style="margin-left:6px">Entendido</button></div>']);
+  return out;
+}
+function alertCar(p) {
+  const sl = alertSlides(p); if (!sl.length) return '';
+  let i = sl.findIndex(x => x[0] === carKey); if (i < 0) i = 0;
+  carKey = sl[i][0]; carSeen.add(carKey);
+  if (sl.length === 1) return `<div class="alertCar">${sl[0][1]}</div>`;
+  const dots = sl.map((x, k) => `<span class="cdot ${k === i ? 'on' : ''} ${carSeen.has(x[0]) ? '' : 'new'}"></span>`).join('');
+  return `<div class="alertCar"><div class="carRow"><button class="alt carNav" data-car="-1" aria-label="Anterior">‹</button><div class="carSlide">${sl[i][1]}</div><button class="alt carNav" data-car="1" aria-label="Siguiente">›</button></div><div class="carDots">${dots}</div></div>`;
+}
+function carMove(d) {
+  const p = lastState && lastState.pets.find(x => x.id === selectedPet), el = document.querySelector('.alertCar'); if (!p || !el) return;
+  const sl = alertSlides(p); if (sl.length < 2) return;
+  const i = Math.max(0, sl.findIndex(x => x[0] === carKey));
+  carKey = sl[(i + d + sl.length) % sl.length][0];
+  el.outerHTML = alertCar(p);
+}
+let carX = null;
+document.addEventListener('touchstart', e => { carX = e.target.closest && e.target.closest('.alertCar') ? e.touches[0].clientX : null; }, { passive: true });
+document.addEventListener('touchend', e => { if (carX === null) return; const dx = e.changedTouches[0].clientX - carX; carX = null; if (Math.abs(dx) > 50) carMove(dx < 0 ? 1 : -1); }, { passive: true });
 function dailyBanner(p) {
   const d = p.daily; if (!d) return '';
   if (d.done) return `<div class="banner qBanner"><b>✅ Necesidades de hoy cubiertas</b><span class="meta">Afecto +${d.affection}</span></div>`;
@@ -592,6 +623,7 @@ function render(s) {
   $('petTabs').hidden = live.length < 1;
   $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).map((h, k) => live[k].id === selectedPet && live[k].points ? h + PYR_BTN(live[k]) : h).join('');
   const cur = live.find(p => p.id === selectedPet);
+  if (cur) { $('meetInv').innerHTML = ''; $('pongInv').innerHTML = ''; $('outbreak').hidden = true; $('usageNotice').hidden = true; }
   const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
   const ab = $('accBtn'); ab.disabled = !clinicOk; ab.dataset.acc = cur ? cur.id : ''; ab.innerHTML = `<i>🎀</i>Accesorios<small>${cur && clinicOk ? (cur.worn || []).join('') : ''}</small>`;
   cb.disabled = !clinicOk || !!(cur && cur.holiday && cur.holiday.on); cb.dataset.clinic = cur ? cur.id : '';
@@ -1146,6 +1178,9 @@ document.addEventListener('click', async e => {
   if (lv) { const r = await go(() => api(`/pets/${lv.dataset.id}/love/${lv.dataset.love}`, 'POST')); if (r) { say(r.excess ? `«${r.phrase}»` : (lv.dataset.love === 'pet' ? '🤗 Le encantan los mimos.' : '🎾 ¡Qué rato de juego!')); show(r); } return; }
   const aw = e.target.closest('[data-wear],[data-unwear]');
   if (aw && $('accDlg').contains(aw)) { const un = aw.dataset.unwear; const r = await go(() => api(`/pets/${accPet}/${un ? 'unwear' : 'wear'}`, 'POST', { item: un || aw.dataset.wear })); if (r) { show(r); drawAcc(); } return; }
+  const cn = e.target.closest('[data-car]');
+  if (cn) { carMove(+cn.dataset.car); return; }
+  if (e.target.closest('[data-usageack]')) { await go(() => api('/usage/ack', 'POST')); await load(); return; }
   const py = e.target.closest('[data-pyr]');
   if (py) { drawPyr(); $('pyrDlg').showModal(); return; }
   const ac = e.target.closest('[data-acc]');
