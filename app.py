@@ -29,6 +29,7 @@ import notify
 import chat
 import live
 import plaza
+import daygoals
 import floors
 import quests
 import pong
@@ -321,7 +322,8 @@ def create_app(engine=None, secret: str | None = None, mailer=None, require_veri
         for p, row in zip(shown, rows):
             p["quest"] = quests.view(s, row, user, now)
             p["points"] = quests.points(s, row.id)
-            p["levels"] = floors.levels(s, row, p, now)
+            p["daily"] = daygoals.view(s, row, user, p, now)
+            p["pyramid"] = floors.view(s, row, p["points"], now)
         s.commit()
         outbreak = pets.current_outbreak(s, now)
         s.commit()

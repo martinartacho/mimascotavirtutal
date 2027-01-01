@@ -1897,7 +1897,7 @@ class QuestTest(Base):
         self.advance((pets.CFG["quest_wait_min"] + 1) / 60)
         self.assertEqual(self.pet(pid)["quest"]["status"], "active")
         self.assertEqual(self.finish(pid).status_code, 200)
-        self.assertEqual(self.pet(pid)["points"]["recognition"] + self.pet(pid)["points"]["belonging"], 2 * pets.CFG["quest_points"])
+        self.assertEqual(self.pet(pid)["points"]["mind"], 2 * pets.CFG["quest_points"])
 
     def test_the_next_one_is_immediate_until_the_daily_limit_and_then_waits_for_tomorrow(self):
         pets.CFG["quest_daily_max"] = 2
@@ -2893,52 +2893,117 @@ class FloorTest(Base):
         super().setUp()
         self.pid = self.adopt()["id"]
 
-    def run_levels(self, v, level, days, floor="physio", frozen=False):
-        from sqlalchemy.orm import Session
+    def set_floor(self, floor, level, peak=None):
+        with self.engine.begin() as c:
+            c.execute(text("REPLACE INTO pet_floors (pet_id, floor, level, peak, next_day) VALUES (:p, :f, :l, :k, :d)"),
+                      {"p": self.pid, "f": floor, "l": level, "k": level if peak is None else peak, "d": pets.day_start(self.gnow())})
 
+    def history(self, level, days, holiday=False):
         import floors
 
         now = self.gnow()
+        today = pets.day_start(now)
         with Session(self.engine) as s:
             pet = s.get(db.Pet, self.pid)
-            if frozen:
+            pet.born_at = pet.baseline_at = pet.ladder_reset_at = today - timedelta(days=20)
+            if holiday:
                 pet.pause_until = now + timedelta(days=3)
-            s.merge(db.PetFloor(pet_id=pet.id, floor=floor, level=level, updated_at=now - timedelta(days=days)))
+            s.merge(db.PetFloor(pet_id=pet.id, floor="bio", level=level, peak=level, next_day=today - timedelta(days=days)))
             s.flush()
-            out = floors.levels(s, pet, v, now)
+            out = floors.view(s, pet, {}, now), floors.health(pet, now)
             s.rollback()
         return out
 
-    def view(self, **over):
-        v = {"needs": {n: {"colour": "ok"} for n in ("food", "water", "clean", "move")}, "state": "ok", "illness": None, "vaccinated": True, "worn": ["🎀"]}
-        v.update(over)
-        return v
+    def pyramid(self):
+        py = self.pet(self.pid)["pyramid"]
+        return {x["key"]: x for x in py["floors"]}, py
 
-    def test_a_new_pet_shows_both_base_floors(self):
-        lv = self.pet(self.pid)["levels"]
-        self.assertTrue(0 <= lv["physio"] <= 100 and 0 <= lv["safety"] <= 100)
-        self.assertEqual(lv["alarm"], [])
+    def test_a_new_pet_starts_with_a_solid_base(self):
+        floors_, py = self.pyramid()
+        self.assertEqual(list(floors_), ["bio", "emo", "social", "train", "mind"])
+        self.assertEqual(floors_["bio"]["held"], 100)
+        self.assertEqual((py["alarm"], py["warn"]), ([], []))
 
-    def test_one_bad_day_after_a_perfect_month_hurts_but_does_not_sink_the_floor(self):
-        bad = self.view(needs={n: {"colour": "late"} for n in ("food", "water", "clean", "move")})
-        self.assertEqual(self.run_levels(bad, 100, 1)["physio"], 90)
-        self.assertEqual(self.run_levels(bad, 100, 1)["alarm"], [])
+    def test_each_abandoned_day_takes_a_bit_off_the_base(self):
+        py, health = self.history(100, 3)
+        level = 100.0
+        for _ in range(3):
+            level = level * 0.9 + health * 0.1
+        self.assertEqual(py["floors"][0]["own"], round(level))
 
-    def test_a_week_of_neglect_raises_the_alarm(self):
-        bad = self.view(needs={n: {"colour": "late"} for n in ("food", "water", "clean", "move")})
-        out = self.run_levels(bad, 100, 7)
-        self.assertEqual(out["physio"], 48)
-        self.assertEqual(out["alarm"], ["physio"])
+    def test_a_week_of_neglect_raises_the_alarm_and_a_few_days_only_warn(self):
+        py, _ = self.history(100, 5)
+        self.assertEqual((py["alarm"], "bio" in py["warn"]), ([], True))
+        py, _ = self.history(100, 9)
+        self.assertIn("bio", py["alarm"])
 
-    def test_safety_adds_health_vaccine_and_accessory(self):
-        import floors
+    def test_the_yellow_part_is_what_was_reached_and_got_lost(self):
+        self.set_floor("bio", 60, peak=95)
+        x = self.pyramid()[0]["bio"]
+        self.assertEqual((x["held"], x["reached"]), (60, 95))
 
-        self.assertEqual(floors.target("safety", self.view()), 100)
-        self.assertEqual(floors.target("safety", self.view(vaccinated=False, worn=[])), 40)
-        self.assertEqual(floors.target("safety", self.view(illness="flu", state="ill")), 60)
+    def test_a_floor_never_holds_more_than_the_one_below(self):
+        self.set_floor("bio", 40)
+        self.set_floor("emo", 90)
+        f, _ = self.pyramid()
+        self.assertEqual((f["emo"]["own"], f["emo"]["held"], f["emo"]["reached"]), (90, 40, 90))
 
-    def test_a_pet_on_holiday_keeps_its_level_and_raises_no_alarm(self):
-        bad = self.view(needs={n: {"colour": "late"} for n in ("food", "water", "clean", "move")})
-        out = self.run_levels(bad, 30, 5, frozen=True)
-        self.assertEqual(out["physio"], 30)
-        self.assertEqual(out["alarm"], [])
+    def test_upper_floors_fill_with_points_up_to_twenty(self):
+        with self.engine.begin() as c:
+            c.execute(text("REPLACE INTO pet_points (pet_id, floor, points) VALUES (:p, 'mind', 10)"), {"p": self.pid})
+        f, _ = self.pyramid()
+        self.assertEqual((f["mind"]["own"], f["mind"]["points"]), (50, 10))
+
+    def test_no_points_while_the_base_is_in_alarm(self):
+        self.set_floor("bio", 30)
+        q = self.pet(self.pid)["quest"]
+        self.assertEqual(q["points"], 0)
+        aff = self.pet(self.pid)["affection"]
+        r = self.client.post(f"/api/pets/{self.pid}/quest/complete", json={"place": q["place"], "found": q["qty"]})
+        self.assertEqual(r.status_code, 200)
+        after = self.pet(self.pid)
+        self.assertEqual(after["points"]["mind"], 0)
+        self.assertGreater(after["affection"], aff)
+        diary = [e["text"] for e in self.client.get(f"/api/pets/{self.pid}/diary").json()["entries"]]
+        self.assertTrue(any("Sin puntos" in t for t in diary), diary)
+
+    def test_a_pet_on_holiday_is_not_punished_for_the_days_it_is_away(self):
+        py, _ = self.history(80, 5, holiday=True)
+        self.assertEqual((py["floors"][0]["own"], py["alarm"]), (80, []))
+
+
+class DailyNeedsTest(Base):
+    def cover_all(self, pid):
+        for need, n in pets.TARGETS["cat"].items():
+            for _ in range(n):
+                self.assertEqual(self.act(pid, need).status_code, 200)
+
+    def test_the_goal_is_pending_until_every_need_is_covered(self):
+        pid = self.adopt()["id"]
+        d = self.pet(pid)["daily"]
+        self.assertEqual((d["covered"], d["total"], d["done"]), (0, 4, False))
+        self.act(pid, "food")
+        self.assertEqual(self.pet(pid)["daily"]["covered"], 1)
+        
+    def test_covering_every_need_pays_once_and_is_written_in_the_diary(self):
+        pid = self.adopt()["id"]
+        before = self.pet(pid)
+        self.cover_all(pid)
+        after = self.pet(pid)
+        self.assertTrue(after["daily"]["done"])
+        self.assertGreater(after["affection"], before["affection"])
+        diary = [e["text"] for e in self.client.get(f"/api/pets/{pid}/diary").json()["entries"]]
+        self.assertEqual(sum(t.startswith("Necesidades del día cubiertas.") for t in diary), 1, diary)
+
+    def test_it_pays_again_the_next_day(self):
+        pid = self.adopt()["id"]
+        self.cover_all(pid)
+        self.advance(24)
+        self.cover_all(pid)
+        self.assertEqual(self.pet(pid)["daily"]["done"], True)
+
+    def test_guests_have_no_daily_goal(self):
+        g = TestClient(create_app(self.engine, secret=secrets.token_urlsafe(24)))
+        self.assertEqual(g.post("/api/guest", json={"species": "cat"}).status_code, 201)
+        pets_ = g.get("/api/state").json()["pets"]
+        self.assertTrue(pets_ and all(p["daily"] is None for p in pets_))
