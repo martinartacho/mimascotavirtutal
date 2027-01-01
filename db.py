@@ -113,6 +113,14 @@ class PetDailyGoal(Base):
     key: Mapped[str] = mapped_column(String(12), primary_key=True)
 
 
+class PetDayPoints(Base):
+    __tablename__ = "pet_day_points"
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    floor: Mapped[str] = mapped_column(String(12), primary_key=True)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class PetFloor(Base):
     __tablename__ = "pet_floors"
     pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)

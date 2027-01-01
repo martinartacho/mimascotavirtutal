@@ -3007,3 +3007,55 @@ class DailyNeedsTest(Base):
         self.assertEqual(g.post("/api/guest", json={"species": "cat"}).status_code, 201)
         pets_ = g.get("/api/state").json()["pets"]
         self.assertTrue(pets_ and all(p["daily"] is None for p in pets_))
+
+
+class SocialPointsTest(PlazaBase):
+    def friends(self):
+        b = self.other_player()
+        mine = self.chipped_pet(self.client, "Misi")
+        theirs = self.chipped_pet(b, "Luna")
+        for c, pid in ((self.client, mine), (b, theirs)):
+            c.post("/api/shop/checkout", json={"items": {"vaccine": 1}})
+            self.assertEqual(c.post(f"/api/pets/{pid}/clinic/vaccine").status_code, 200)
+        self.client.post(f"/api/pets/{mine}/plaza/invite", json={"to": theirs})
+        inv = b.get(f"/api/pets/{theirs}/plaza").json()["received"][0]["id"]
+        b.post(f"/api/plaza/invitations/{inv}/accept")
+        return b, mine, theirs
+
+    def social(self, client, pid):
+        return next(p for p in client.get("/api/state").json()["pets"] if p["id"] == pid)["points"]["social"]
+
+    def test_a_new_friendship_gives_two_points_to_each_pet(self):
+        b, mine, theirs = self.friends()
+        self.assertEqual((self.social(self.client, mine), self.social(b, theirs)), (2, 2))
+
+    def test_the_daily_cap_is_three_and_it_starts_again_tomorrow(self):
+        b, mine, theirs = self.friends()
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/meet/virtual", json={"to": theirs}).status_code, 200)
+        self.assertEqual(self.social(self.client, mine), 3)
+        self.advance(25)
+        self.assertEqual(self.client.post(f"/api/pets/{mine}/meet/virtual", json={"to": theirs}).status_code, 200)
+        self.assertEqual(self.social(self.client, mine), 4)
+
+    def test_the_ball_game_gives_a_point_and_it_is_written_in_the_diary(self):
+        pid = self.adopt()["id"]
+        self.client.post("/api/shop/checkout", json={"items": {"ball": 1}})
+        self.client.post(f"/api/pets/{pid}/ball/start")
+        self.advance(0.01)
+        self.client.post(f"/api/pets/{pid}/ball/finish", json={"hits": 3})
+        self.assertEqual(self.social(self.client, pid), 1)
+        diary = [e["text"] for e in self.client.get(f"/api/pets/{pid}/diary").json()["entries"]]
+        self.assertIn("Juego de la pelota. Necesidades sociales +1.", diary)
+
+    def test_no_points_while_the_base_is_in_alarm(self):
+        pid = self.adopt()["id"]
+        self.pet(pid)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pet_floors SET level = 30, peak = 100 WHERE pet_id = :p AND floor = 'bio'"), {"p": pid})
+        self.client.post("/api/shop/checkout", json={"items": {"ball": 1}})
+        self.client.post(f"/api/pets/{pid}/ball/start")
+        self.advance(0.01)
+        self.client.post(f"/api/pets/{pid}/ball/finish", json={"hits": 3})
+        self.assertEqual(self.social(self.client, pid), 0)
+        diary = [e["text"] for e in self.client.get(f"/api/pets/{pid}/diary").json()["entries"]]
+        self.assertIn("Juego de la pelota. Sin puntos: la base de la pirámide está en alarma.", diary)

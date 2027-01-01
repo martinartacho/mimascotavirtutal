@@ -97,6 +97,9 @@ def _finish(s: Session, a: db.Pet, b: db.Pet, kind: str, now: datetime, both_pla
     how = "virtual" if kind == "virtual" else "en línea"
     pets.log(s, a, now, "meet", f"Quedada {how} con {b.name} ({ub.alias}): afecto +{gain}" + (f", +{ratos} ratos para su dueño." if ratos else "."))
     pets.log(s, b, now, "meet", f"Quedada {how} con {a.name} ({ua.alias}): afecto +{gain}" + (f", +{ratos} ratos para su dueño." if ratos and both_players else "."))
+    import social
+    for x in (a, b):
+        social.award(s, x, "Quedada virtual" if kind == "virtual" else "Quedada en línea", pets.CFG[f"social_meet_{key}"], now)
     return {"gain": gain, "earned": ratos}
 
 
@@ -222,8 +225,11 @@ def _link(s: Session, a: db.Pet, b: db.Pet, now: datetime) -> None:
     pets.log(s, a, now, "friend", f"Ahora es amiga de {b.name} ({s.get(db.User, b.user_id).alias}).".replace("amiga", "amiga" if a.sex == "f" else "amigo"))
     pets.log(s, b, now, "friend", f"Ahora es amiga de {a.name} ({s.get(db.User, a.user_id).alias}).".replace("amiga", "amiga" if b.sex == "f" else "amigo"))
     import achievements
+    import social
     achievements.check(s, a, now)
     achievements.check(s, b, now)
+    for x in (a, b):
+        social.award(s, x, "Nueva amistad", pets.CFG["social_friend"], now)
     for x, y in ((a, b), (b, a)):
         notify.send(s, x.user_id, "friend", i18n.gender_pair(f"🤝 {x.name} y {y.name} ({s.get(db.User, y.user_id).alias}) ya son {{amigos|amigas}}.", x.sex, y.sex), now)
 
