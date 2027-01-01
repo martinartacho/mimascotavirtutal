@@ -43,6 +43,23 @@ Pulsar una necesidad ya cubierta es un exceso. Se cuentan los excesos de hoy:
 - Si ya está al máximo, se queja («¡Ya estoy llena de mimos!») y no pasa nada más.
 - Con afecto a cero está **triste**: no da el rato del paseo.
 
+## 🔺 Pirámide de necesidades
+
+Cada mascota tiene una pirámide de 5 pisos (el botón con la pirámide, junto a su nombre). Se construye de abajo arriba y cada piso se apoya en el de abajo: ninguno puede estar más alto que lo que lo sostiene.
+- **Necesidades biológicas** (la base): cada día cerrado puntúa 70 % por las necesidades cubiertas (comer, beber, limpiar, mover) y 30 % por estar sana y vacunada. El nivel se mueve un 10 % hacia la nota de cada día, así que un día malo no lo hunde y una buena racha lo sube. Se mira hasta 30 días atrás. Por debajo de 70 avisa y por debajo de 50 hay alarma.
+- **Necesidades emocionales**: igual, pero con el afecto que tiene al cerrar cada día.
+- **Necesidades sociales** (puntos): pelota 1, quedada virtual 1, quedada en línea 2, ping-pong con premio completo 1 y nueva amistad 2. Máximo 3 puntos al día por mascota.
+- **Entrenamiento amable** (puntos): clase aprobada 1 (entra en un máximo de 3 al día), aprender una orden 2 y el diploma 4; estos dos últimos se dan una sola vez.
+- **Retos mentales** (puntos): cada objetivo cumplido da 2.
+
+Los tres pisos de arriba se llenan con 20 puntos y los puntos no caducan. Colores: **verde** = lo conseguido hasta hoy, **amarillo** = alcanzado pero descuidado o sin apoyo debajo, **gris** = sin alcanzar. Las caricias no dan puntos de pirámide: suben el afecto, y el afecto es el piso de las necesidades emocionales.
+
+Si la base está en alarma, la mascota no suma puntos de pirámide (el afecto sí), y el diario lo dice. No es un castigo: es un aviso para que vuelvas a cuidar lo básico. Los días de vacaciones, clínica o protectora no cuentan en contra.
+
+## 🎯 Objetivos
+
+Cada mascota sana, en casa y con cuenta de jugador tiene siempre un objetivo: una excursión a la playa, al campo o al parque a buscar algo. Al cumplirlo gana **3** de afecto y **2** puntos de Retos mentales. Después espera 0 minutos (0 = enseguida) hasta el siguiente, con un máximo de 5 al día por mascota. Además, el objetivo «Cubre las necesidades de hoy» da 3 de afecto, una vez al día, cuando las cuatro necesidades están cubiertas.
+
 ## 🏛️ Plaza y amistades
 - En la Plaza aparecen las mascotas de otros jugadores que tienen **xip**, con el alias de su dueño. Sin xip, una mascota no hace vida social.
 - 🏘️ El **Vecindario** son mascotas fijas que siempre están en la Plaza: aceptan tu amistad al momento (hasta 2 amistades contigo cada una), pero no juegan ni quedan.
@@ -127,4 +144,4 @@ El juego mide cuánto tiempo lo tienes abierto, solo para cuidar de ti: si lleva
 
 ## Ratos
 
-Empiezas con 30. Al adoptar tu primera mascota cobras una paga de 20 ratos, y después otra cada 7 días. Puedes llegar a −20 ratos para lo esencial (tratamiento, clínica, protectora).
+Empiezas con 30. Al adoptar tu primera mascota cobras una paga de 20 ratos, y después otra cada 7 días. Puedes llegar a −20 ratos para lo esencial (comida, agua, limpieza, tratamiento, clínica, protectora).
