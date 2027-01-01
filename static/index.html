@@ -54,8 +54,8 @@
   .diary small { opacity:.65; }
   .diary .excess { color:#c0392b; } .diary .ill, .diary .clinic, .diary .lost { color:#b03a2e; font-weight:600; } .diary .treat, .diary .discharge, .diary .reclaim { color:#2e7d32; }
   #petTabs { display:flex; gap:6px; justify-content:center; align-items:flex-end; background:#fff; border-radius:14px; padding:10px 6px; margin-bottom:12px; box-shadow:0 1px 4px #0001; overflow-x:auto; }
-  .tab { background:transparent; color:var(--ink); border:2px solid transparent; border-radius:14px; padding:6px 10px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.85rem; font-weight:600; opacity:.75; }
-  .tab .ic { font-size:2rem; line-height:1; } .tab.on { border-color:var(--accent); opacity:1; } .tab.on .ic { font-size:2.8rem; }
+  .tab { background:transparent; color:var(--ink); border:2px solid transparent; border-radius:14px; padding:4px 8px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.72rem; font-weight:600; opacity:.6; }
+  .tab .ic { font-size:1.5rem; line-height:1; } .tab.on { border-color:var(--accent); opacity:1; font-size:.85rem; padding:6px 10px; } .tab.on .ic { font-size:2.8rem; }
   .chips { display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:8px; margin:8px 0; }
   .chip { background:#e9efe9; color:var(--ink); border:3px solid transparent; padding:6px 8px; font-size:.9rem; border-radius:12px; text-align:center; min-width:0; }
   .chip .nm { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
@@ -102,6 +102,8 @@
   .map button.locked { opacity:.55; } .map button.locked i::after { content:' 🔒'; font-size:.6em; }
   .map .z-out { top:2%; height:20%; } 
   .alertCar { margin:0 0 10px; } .alertCar .banner { margin:0; } .carRow { display:flex; align-items:center; gap:6px; } .carSlide { flex:1; min-width:0; } .carNav { padding:6px 10px; font-size:1.3rem; line-height:1; } .carDots { display:flex; justify-content:center; gap:6px; margin-top:6px; } .cdot { width:8px; height:8px; border-radius:50%; background:#ccc; } .cdot.on { background:var(--accent); } .cdot.new { background:#c0392b; }
+  #whoBar:not([hidden]) { display:flex; gap:6px; align-items:center; min-width:0; }
+  .pn { text-transform:uppercase; letter-spacing:.03em; }
   .qBanner { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; }
     .qDone { position:relative; overflow:hidden; text-align:center; padding:28px 8px 8px; min-height:240px; }
   .qDone .qBig { font-size:4rem; animation:qpop .6s ease-out; } .qDone h3 { margin:6px 0; }
@@ -157,8 +159,9 @@
 <main>
   <div id="updateBar" hidden style="background:#fff3cd;padding:8px 12px;text-align:center;border-radius:10px;margin-bottom:8px">🔄 Hay una versión nueva del juego. <button id="updateBtn" style="margin-left:6px">Actualizar</button></div>
   <div id="topbar"><div class="row" style="margin-bottom:6px">
-    <h1 style="margin:4px 0"><span id="pawBtn" role="button" aria-label="Ayuda para empezar" style="cursor:pointer">🐾</span> Mascotas</h1>
-    <div style="position:relative;display:flex;gap:6px;align-items:center">
+    <h1 style="margin:4px 0;white-space:nowrap"><span id="pawBtn" role="button" aria-label="Ayuda para empezar" style="cursor:pointer">🐾</span><span id="appName"> Mascotas</span></h1>
+    <div style="position:relative;display:flex;gap:6px;align-items:center;min-width:0">
+      <span id="whoBar" hidden><b id="who" style="background:#fff;border-radius:8px;padding:3px 8px;font-size:.85rem;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><button class="alt" id="ratosBtn" style="padding:4px 8px;font-size:.85rem;white-space:nowrap">🪙 <span id="ratos"></span> ratos</button><span id="payInfo" hidden></span><button id="payBtn" hidden style="padding:4px 8px;font-size:.85rem;white-space:nowrap">💰 Cobrar</button></span>
       <button class="alt" id="bellBtn" aria-label="Avisos" style="font-size:1.3rem;padding:4px 10px;position:relative" hidden>🔔<span id="bellBadge" hidden style="position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:.7rem;padding:1px 6px;font-weight:700"></span></button>
       <div id="bellPanel" hidden style="position:absolute;right:0;top:46px;background:#fff;border-radius:12px;box-shadow:0 4px 16px #0003;padding:8px;width:min(340px,86vw);max-height:60vh;overflow:auto;z-index:6"></div>
       <button class="alt" id="menuBtn" aria-label="Menú" aria-expanded="false" style="font-size:1.4rem;padding:4px 12px">☰</button>
@@ -212,7 +215,6 @@
   <div id="game" hidden>
     <div id="guestBar" class="banner info" hidden>🧒 Modo invitado: crea tu cuenta para guardar tu mascota y desbloquearlo todo. Si borras los datos del navegador, la perderás. <button id="guestUp" style="margin-left:6px">Crear mi cuenta</button></div>
     <div id="guide" hidden><div class="gpet" id="guidePet">🐾</div><div class="bubble"><button class="gx" id="guideX" aria-label="Cerrar">✕</button><div class="meta" id="guideStep" style="display:flex;align-items:center;gap:8px"><button class="alt" id="guidePrev" aria-label="Anterior" style="padding:2px 10px">‹</button><span id="guideLabel"></span><button class="alt" id="guideNext" aria-label="Siguiente" style="padding:2px 10px">›</button></div><div id="guideText"></div><button id="guideOk" hidden style="margin-top:8px">Entendido</button></div></div>
-    <div class="card row"><div><b id="who"></b><div class="meta">🪙 <span id="ratos"></span> ratos · <span id="payInfo"></span></div></div><button id="payBtn" hidden>💰 Cobrar</button></div>
     <div id="meetInv"></div>
     <div id="pongInv"></div>
     <div id="usageNotice" class="banner info" hidden>⏳ Llevas un buen rato hoy con el juego. Tu mascota está bien cuidada: puedes descansar un poco. <button id="usageAck" style="margin-left:6px">Entendido</button></div>
@@ -289,7 +291,7 @@ async function go(fn) { try { return await fn(); } catch (e) { if (e.auth) show(
 async function openDiary(id, name) {
   const d = await go(() => api(`/pets/${id}/diary`));
   if (!d) return;
-  $('diaryTitle').textContent = `📖 Diario de ${name}`;
+  $('diaryTitle').textContent = `📖 Diario de ${name.toLocaleUpperCase()}`;
   $('diaryBody').innerHTML = d.entries.length ? d.entries.map(e => `<div class="${e.kind}" data-i18n-skip><small>${esc(e.at.slice(5, 16))}</small> ${esc(e.text)}</div>`).join('') : '<div class="meta">Aún no hay nada escrito.</div>';
   $('menu').hidden = true;
   $('diaryDlg').showModal();
@@ -356,6 +358,7 @@ async function openActivity() {
 $('usageAck').onclick = async () => { $('usageNotice').hidden = true; await go(() => api('/usage/ack', 'POST')); };
 $('activityClose').onclick = () => $('activityDlg').close();
 $('settingsClose').onclick = () => $('settingsDlg').close();
+$('ratosBtn').onclick = () => say(`🪙 ${$('ratos').textContent} ${tx('ratos')} · ${$('payInfo').textContent}`);
 $('payBtn').onclick = async () => { const r = await go(() => api('/pay', 'POST')); if (r) { say(`💰 Has cobrado ${r.got} ratos.`); show(r); } };
 let shop = null; const cart = {};
 const cartTotal = () => shop ? shop.aisles.flatMap(a => a.products).reduce((n, p) => n + (cart[p.key] || 0) * p.price, 0) : 0;
@@ -438,7 +441,7 @@ function petHtml(p) {
   const needs = Object.entries(p.needs).map(([n, i]) => b && b.need === n
     ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">${GER[n][0]}</span> ${tx(GER[n][1])}…</span><i class="fill"></i></button>`
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
-  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Afecto</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amistad' : 'amistades'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des afecto.</div>' : ''}</div>`;
+  const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Afecto</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des afecto.</div>' : ''}</div>`;
   return `<div class="card">${alertCar(p)}${head}<div class="needs">${needs}</div>${bar}</div>`;
 }
 const PLACE_BG = {
@@ -457,16 +460,29 @@ function drawLove() {
     + `<div style="margin-top:10px">${b ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}</div>`
     + '<div class="meta" style="margin-top:8px">Las caricias le dan afecto. Si se pasa de mimos, se empacha.</div>';
 }
-const PYR_BTN = id => `<button class="tab" data-pyr="${id}" title="Pirámide" aria-label="Pirámide" style="opacity:1;border-color:var(--ink)"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="18" width="7" height="24" rx="2" fill="#2e7d32"/><rect x="13" y="6" width="7" height="36" rx="2" fill="#2e7d32"/><rect x="23" y="2" width="7" height="40" rx="2" fill="#2e7d32"/><rect x="33" y="24" width="7" height="18" rx="2" fill="#2e7d32"/></svg></button>`;
-const PYR_ROWS = [['recognition', 55, '#f4b942'], ['belonging', 70, '#f08a5d'], ['safety', 85, '#6fb1d6'], ['physio', 100, '#8cc084']];
+const ALARM = 50, WARN = 70;
+const lvCol = n => n >= WARN ? '#8cc084' : n >= ALARM ? '#f4b942' : '#e57373';
+const PYR_TOP = ['mind', 'train', 'social', 'emo', 'bio'];
+const PYR_W5 = { mind: 40, train: 55, social: 70, emo: 85, bio: 100 };
+const PYR_BTN = p => {
+  const py = p.pyramid; if (!py) return '';
+  const by = Object.fromEntries(py.floors.map(x => [x.key, x])), alarm = py.alarm.length > 0;
+  const bar = (k, f) => { const x = by[f], w = 8 + 8 * k; return `<rect x="${22 - w / 2}" y="${3 + k * 8}" width="${w}" height="6" rx="2" fill="${x.reached ? lvCol(x.held) : '#cfcfcf'}"/>`; };
+  return `<button class="tab" data-pyr="${p.id}" title="Pirámide" aria-label="Pirámide" style="opacity:1;border-color:${alarm ? '#c0392b' : 'var(--ink)'}"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">${PYR_TOP.map((f, k) => bar(k, f)).join('')}</svg>${alarm ? '<small style="color:#c0392b">⚠️</small>' : ''}</button>`;
+};
 function drawPyr() {
-  const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p || !p.points) return;
-  const total = Object.values(p.points).reduce((a, b) => a + b, 0);
-  const rows = PYR_ROWS.map(([f, w, c]) => { const n = p.points[f] || 0;
-    return `<div style="width:${w}%;margin:4px auto;padding:10px 6px;border-radius:8px;text-align:center;background:${n ? c : '#eee'};color:${n ? '#222' : '#888'}"><b>${FLOOR_NAME[f]}</b><br><span>${n}</span>${n ? '' : `<br><small>Se llena con objetivos de este tipo.</small>`}</div>`; }).join('');
-  $('pyrBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div><div style="margin-top:8px">${rows}</div>`
+  const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p || !p.pyramid) return;
+  const py = p.pyramid, by = Object.fromEntries(py.floors.map(x => [x.key, x])), total = py.floors.reduce((a, x) => a + x.points, 0);
+  const seg = (w, left, c) => `<div style="position:absolute;left:${left}%;top:0;bottom:0;width:${w}%;background:${c}"></div>`;
+  const rows = PYR_TOP.map(f => { const x = by[f], daily = f === 'bio' || f === 'emo';
+    const bars = seg(x.reached, (100 - x.reached) / 2, '#f4b942') + seg(x.held, (100 - x.held) / 2, lvCol(x.held) === '#8cc084' ? '#8cc084' : lvCol(x.held));
+    const info = `<span>${x.held}</span> %` + (daily ? '' : ` · <span>${x.points}</span> de <span>${py.full}</span> puntos`);
+    return `<div style="position:relative;overflow:hidden;width:${PYR_W5[f]}%;margin:4px auto;border-radius:8px;background:#e6e6e6;text-align:center">${bars}<div style="position:relative;padding:8px 6px"><b>${FLOOR_NAME[f]}</b><br>${info}</div></div>`; }).join('');
+  const bad = py.alarm.length ? `<div class="banner" style="margin-top:8px">⚠️ La base falla: ${py.alarm.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. Mientras no se arregle, lo de arriba no se sostiene.</div>` : '';
+  const low = !py.alarm.length && py.warn.length ? `<div class="banner info" style="margin-top:8px">Lleva días sin cuidarse bien: ${py.warn.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}.</div>` : '';
+  $('pyrBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div>${bad}${low}<div style="margin-top:8px">${rows}</div>`
     + `<div class="meta" style="margin-top:8px">${total === 1 ? 'Total: 1 punto' : `Total: ${total} puntos`}</div>`
-    + '<div class="meta">Cada objetivo conseguido suma puntos en un piso.</div>';
+    + '<div class="meta">Verde: lo conseguido hasta hoy. Amarillo: lo conseguido que se ha descuidado. Gris: lo que falta.</div>';
 }
 function drawGarden() {
   const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p) return;
@@ -477,7 +493,10 @@ function drawGarden() {
 let carKey = null; const carSeen = new Set();
 function alertSlides(p) {
   const s = lastState, out = [];
+  const dg = dailyBanner(p); if (dg) out.push(['daily:' + p.id, dg]);
   const q = questBanner(p); if (q) out.push(['quest', q]);
+  if (p.pyramid && !p.pyramid.alarm.length && p.pyramid.warn.length) out.push(['pyr:' + p.id, `<div class="banner info">Lleva días sin cuidarse bien: ${p.pyramid.warn.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. <button class="alt" data-pyr="${p.id}">Ver pirámide</button></div>`]);
+  if (p.pyramid && p.pyramid.alarm.length) out.push(['pyralarm:' + p.id, `<div class="banner">⚠️ La base falla: ${p.pyramid.alarm.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. Mientras no se arregle, lo de arriba no se sostiene. <button class="alt" data-pyr="${p.id}">Ver pirámide</button></div>`]);
   if (p.state === 'ill') out.push(['ill:' + p.id, `<div class="banner">🤒 Está ${gx('{malo|mala}', p.sex)}: ${esc(p.illness_name)}. <button data-do="treat" data-id="${p.id}">💊 Tratamiento (${p.treat_cost} ratos)</button></div>`]);
   if (s.outbreak) out.push(['outbreak', `<div class="banner">🦠 Ha llegado ${esc(s.outbreak.name)}. Las mascotas sin vacuna pueden enfermar.</div>`]);
   for (const m of s.meet_invites || []) out.push(['meet:' + m.id, `<div class="banner info">🟢 <b>${esc(m.from.name)}</b> (de ${esc(m.from.owner)}) te invita a una quedada en línea con ${esc(m.to_pet.name)}. <button data-meeting="${m.id}" data-ans="accept">Aceptar</button> <button class="alt" data-meeting="${m.id}" data-ans="decline">No</button></div>`]);
@@ -503,10 +522,17 @@ function carMove(d) {
 let carX = null;
 document.addEventListener('touchstart', e => { carX = e.target.closest && e.target.closest('.alertCar') ? e.touches[0].clientX : null; }, { passive: true });
 document.addEventListener('touchend', e => { if (carX === null) return; const dx = e.changedTouches[0].clientX - carX; carX = null; if (Math.abs(dx) > 50) carMove(dx < 0 ? 1 : -1); }, { passive: true });
+function dailyBanner(p) {
+  const d = p.daily; if (!d) return '';
+  if (d.done) return `<div class="banner qBanner"><b>✅ Necesidades de hoy cubiertas</b><span class="meta">Afecto +${d.affection}</span></div>`;
+  return `<div class="banner info qBanner"><b>🥣 Cubre las necesidades de hoy</b><span class="meta">${d.covered} de ${d.total}</span></div>`;
+}
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hiName = (text, name) => esc(text).replace(new RegExp(`(?<![\\p{L}\\p{N}])${reEsc(esc(name))}(?![\\p{L}\\p{N}])`, 'gu'), '<b class="pn">$&</b>');
 function questBanner(p) {
   const q = p.quest; if (!q) return '';
-  if (q.status === 'active') return `<div class="banner info qBanner"><b>🎯 ${esc(q.text)}</b><span class="meta">${q.today} de ${q.daily_max} hoy</span></div>`;
-  return `<div class="banner qBanner"><span>⏳ Siguiente objetivo antes de las <b>${hhmm(q.wait_seconds)}</b> <span class="meta">${inTime(q.wait_seconds)}</span></span><span class="meta">${q.today} de ${q.daily_max} hoy</span></div>`;
+  if (q.status === 'active') return `<div class="banner info qBanner"><b>🎯 ${hiName(q.text, p.name)}</b><span class="meta">Hoy llevas ${q.today}/${q.daily_max}</span></div>`;
+  return `<div class="banner qBanner"><span>⏳ Siguiente objetivo a partir de las <b>${hhmm(q.wait_seconds)}</b> <span class="meta">${inTime(q.wait_seconds)}</span></span><span class="meta">Hoy llevas ${q.today}/${q.daily_max}</span></div>`;
 }
 let questRun = null, confettiTimer = null;
 function openQuest(place) {
@@ -515,11 +541,11 @@ function openQuest(place) {
   if (lastState.guest) return say(tx('Modo invitado: crea tu cuenta para usar esto.'), true);
   const q = p.quest;
   if (!q) return say(`${p.name} no está en condiciones de salir.`, true);
-  if (q.status === 'waiting') return say(`⏳ Siguiente objetivo antes de las ${hhmm(q.wait_seconds)} ${inTime(q.wait_seconds)}`);
+  if (q.status === 'waiting') return say(`⏳ Siguiente objetivo a partir de las ${hhmm(q.wait_seconds)} ${inTime(q.wait_seconds)}`);
   if (q.place !== place) return say(`🎯 ${q.text}`);
   questRun = { pet: p.id, q, found: 0 };
   $('questTitle').textContent = '🎯 Objetivo';
-  $('questText').textContent = q.text;
+  $('questText').innerHTML = hiName(q.text, p.name);
   $('questScene').style.background = PLACE_BG[q.place];
   const cols = 4, rows = Math.ceil(q.scene.length / cols);
   $('questScene').innerHTML = q.scene.map((it, i) => {
@@ -544,11 +570,11 @@ $('questScene').addEventListener('click', async e => {
   show(r);
   const pet = r.pets.find(x => x.id === run.pet) || {};
   $('questPlay').hidden = true; $('questDone').hidden = false;
-  $('questDoneText').innerHTML = `<b>${esc(pet.name)}</b><br>Afecto +${run.q.affection} · ${tx(FLOOR_NAME[run.q.floor])} +${run.q.points}`; $('questCount').textContent = '';
+  $('questDoneText').innerHTML = `<b>${esc(pet.name)}</b><br>Afecto +${run.q.affection}${run.q.points ? ` · ${tx(FLOOR_NAME[run.q.floor])} +${run.q.points}` : '<br><small>Sin puntos: la base está en alarma.</small>'}`; $('questCount').textContent = '';
   $('questConfetti').innerHTML = Array.from({ length: 30 }, (_, i) => `<span style="left:${(Math.random() * 96).toFixed(0)}%;animation-delay:${(Math.random() * 3).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.8).toFixed(2)}s">${['🎉', '✨', '⭐', '🐾', '💗'][i % 5]}</span>`).join('');
   clearTimeout(confettiTimer); confettiTimer = setTimeout(() => { $('questConfetti').innerHTML = ''; }, 30000);
 });
-const FLOOR_NAME = { physio: 'Necesidades fisiológicas', safety: 'Seguridad', belonging: 'Afiliación', recognition: 'Reconocimiento' };
+const FLOOR_NAME = { bio: 'Necesidades biológicas', emo: 'Necesidades emocionales', social: 'Necesidades sociales', train: 'Entrenamiento amable', mind: 'Retos mentales' };
 $('questClose').onclick = () => { questRun = null; $('questDlg').close(); };
 $('questOk').onclick = () => { questRun = null; clearTimeout(confettiTimer); $('questConfetti').innerHTML = ''; $('questDlg').close(); };
 const GUIDE = [
@@ -579,8 +605,8 @@ const guideGo = d => { if (!lastState || !lastState.guide) return; guideView = M
 $('guidePrev').onclick = () => guideGo(-1); $('guideNext').onclick = () => guideGo(1);
 $('guideX').onclick = $('guideOk').onclick = async () => { const d = await go(() => api('/guide/close', 'POST')); if (d && lastState) { lastState.guide = d.guide; drawGuide(lastState); renderMenu(); } };
 function render(s) {
-  $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
-  $('payBtn').hidden = !s.pay.ready; $('payBtn').textContent = `💰 Cobrar ${s.pay.amount} ratos`;
+  $('whoBar').hidden = false; $('appName').hidden = true; $('who').textContent = s.alias; $('ratos').textContent = s.ratos;
+  $('payBtn').hidden = !s.pay.ready; $('payBtn').textContent = '💰 Cobrar'; $('payBtn').title = `${s.pay.amount} ratos`;
   $('payInfo').textContent = s.pay.ready ? 'paga semanal lista' : `próxima paga en ${s.pay.in_hours >= 24 ? Math.floor(s.pay.in_hours / 24) + ' d ' + Math.round(s.pay.in_hours % 24) + ' h' : Math.round(s.pay.in_hours) + ' h'}`;
   lastState = s; renderMenu(); drawGuide(s);
   const pb = s.pantry, dot = { ok: '🟢', low: '🟠', empty: '🔴', none: '' }[pb.level];
@@ -595,7 +621,7 @@ function render(s) {
   const live = s.pets.filter(p => p.state !== 'lost' || true);
   if (!live.some(p => p.id === selectedPet)) selectedPet = live.length ? live[0].id : null;
   $('petTabs').hidden = live.length < 1;
-  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).map((h, k) => live[k].id === selectedPet && live[k].points ? h + PYR_BTN(live[k].id) : h).join('');
+  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).map((h, k) => live[k].id === selectedPet && live[k].points ? h + PYR_BTN(live[k]) : h).join('');
   const cur = live.find(p => p.id === selectedPet);
   if (cur) { $('meetInv').innerHTML = ''; $('pongInv').innerHTML = ''; $('outbreak').hidden = true; $('usageNotice').hidden = true; }
   const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
@@ -629,7 +655,7 @@ function render(s) {
 }
 function show(s) {
   $('verifyCard').hidden = !(s && s.unverified); if (s && s.unverified) $('verifyEmail').textContent = s.email;
-  $('auth').hidden = !!s; $('welcome').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
+  $('auth').hidden = !!s; $('welcome').hidden = !!s; $('game').hidden = !s || !!s.unverified; if (s && s.unverified) return; if (!s) { $('whoBar').hidden = true; $('appName').hidden = false; $('bellBtn').hidden = true; $('bellPanel').hidden = true; lastUnread = null; }
   if (s) { render(s); $('dev').hidden = !(dev || s.tester); $('reset').hidden = !dev; if (s.tester) $('offset').textContent = s.clock_offset_h; }
   if (s && !s.unverified && !s.guest) { liveStop = false; connectLive(); } else stopLive();
   if (s && !pushTried) { pushTried = true; refreshPushStatus().then(() => renderMenu()); }
@@ -647,7 +673,7 @@ const GEST = ['☝️', '👇', '👈', '👉'];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function drawSchool() {
   const p = lastState.pets.find(x => x.id === schoolPet); if (!p) return;
-  $('schoolTitle').textContent = `🎓 Escuela de ${p.name}`;
+  $('schoolTitle').textContent = `🎓 Escuela de ${p.name.toLocaleUpperCase()}`;
   if (schoolGame) return;
   const sc = p.school;
   const rows = sc.orders.map(o => `<div class="row" style="margin:6px 0;align-items:center"><div><b>${esc(o.name)}</b> <span class="meta">${o.learned ? '✅ Aprendida' : o.playable ? '●'.repeat(o.passes) + '○'.repeat(sc.needed - o.passes) : 'pronto'}</span></div>${o.playable && !o.learned && sc.can && sc.have > 0 ? `<button data-schoolgo="${o.key}">Clase</button>` : ''}</div>`).join('');
@@ -719,7 +745,7 @@ let groomPet = null;
 function drawGroom() {
   const p = lastState.pets.find(x => x.id === groomPet); if (!p) return;
   const g = p.groom;
-  $('groomTitle').textContent = `✂️ Peluquería de ${p.name}`;
+  $('groomTitle').textContent = `✂️ Peluquería de ${p.name.toLocaleUpperCase()}`;
   $('groomBody').innerHTML = `<div class="meta">Baño y corte: su afecto sube ${g.affection} puntos y durante ${g.effect_days} días va «Arreglada»: el afecto le baja ${g.slow} puntos menos al día.</div><div class="meta">${g.have > 0 ? `Tienes ${g.have} «Baño y corte» en la despensa.` : (g.cost === 1 ? 'Se compra en el 🛒 Súper (🎟️ Servicios): 1 rato.' : `Se compra en el 🛒 Súper (🎟️ Servicios): ${g.cost} ratos.`)}</div>`
     + (g.can && g.have > 0 ? `<div style="margin-top:10px"><button data-groomgo="${p.id}">Baño y corte</button></div>` : g.reason ? `<div class="banner" style="margin-top:10px">${esc(g.reason)}</div>` : '')
     + (g.on ? `<div class="banner info" style="margin-top:10px">${g.wait_days > 0 ? (g.wait_days === 1 ? '✂️ Arreglada. Puede volver en 1 día.' : `✂️ Arreglada. Puede volver en ${g.wait_days} días.`) : '✂️ Arreglada. Ya puede volver.'}</div>` : '');
@@ -728,7 +754,7 @@ let vacPet = null;
 function drawVac() {
   const p = lastState.pets.find(x => x.id === vacPet); if (!p) return;
   const h = p.holiday;
-  $('vacTitle').textContent = `🏖️ Vacaciones de ${p.name}`;
+  $('vacTitle').textContent = `🏖️ Vacaciones de ${p.name.toLocaleUpperCase()}`;
   $('vacBody').innerHTML = h.on
     ? `<div class="meta">Está de vacaciones: vuelve en ${h.days_left} ${h.days_left === 1 ? 'día' : 'días'}.</div><div style="margin-top:8px"><button data-vacstop="${p.id}">Volver ya</button></div>`
     : `<div class="meta">Durante las vacaciones tu mascota no se deteriora, pero tampoco gana afecto ni ratos, y no sale de casa. Su edad y su vacuna siguen contando. Los días que no uses se quedan en la despensa.</div><div class="meta">${h.have > 0 ? `Tienes ${h.have} ${h.have === 1 ? 'día' : 'días'} de vacaciones en la despensa.` : (h.cost_day === 1 ? 'Se compran en el 🛒 Súper (🎟️ Servicios): 1 rato por día.' : `Se compran en el 🛒 Súper (🎟️ Servicios): ${h.cost_day} ratos por día.`)} Máximo de días: ${h.max_days}.</div>`
@@ -738,7 +764,7 @@ let clinicPet = null;
 function drawClinic() {
   const p = lastState.pets.find(x => x.id === clinicPet); if (!p) return;
   const c = p.clinic, row = (key, icon, title, text, item) => `<div class="row" style="margin:8px 0;align-items:center"><div><b>${icon} ${title}</b><div class="meta">${text}</div></div>${item.done ? '<span>✅</span>' : item.have ? `<button data-svc="${key}" data-id="${p.id}">Aplicar (tienes ${item.have})</button>` : `<span class="meta">Se compra en el Súper, 💊 Farmacia (${item.price} ratos)</span>`}</div>`;
-  $('clinicTitle').textContent = `🏥 Clínica de ${p.name}`;
+  $('clinicTitle').textContent = `🏥 Clínica de ${p.name.toLocaleUpperCase()}`;
   $('clinicBody').innerHTML = `<div class="meta">Lo que pagas en el 🛒 Súper (💊 Farmacia) llega aquí y se aplica desde aquí.</div>` + row('chip', '🔖', 'Xip', 'Una vez en la vida. Con xip nunca se pierde del todo.', c.chip)
     + row('vaccine', '💉', 'Vacuna', `Vale para su etapa actual (${stageName(p.stage, p.sex)}). Protege de virus y epidemias.`, c.vaccine)
     + row('license', '📄', 'Licencia', c.license.done ? 'Concedida.' : (c.license.blocker || 'Una vez en la vida. Hace falta para adoptar más mascotas.'), c.license);
@@ -1240,7 +1266,7 @@ let accPet = null;
 async function drawAcc() {
   const d = await go(() => api(`/pets/${accPet}/wardrobe`));
   if (!d) return;
-  $('accTitle').textContent = `🎀 Accesorios de ${d.pet.name}`;
+  $('accTitle').textContent = `🎀 Accesorios de ${d.pet.name.toLocaleUpperCase()}`;
   const worn = d.worn.length ? d.worn.map(x => `<div class="row" style="margin:6px 0"><span>${x.icon} <b>${esc(x.name)}</b> <span class="meta">frena ${x.slows} de afecto al día</span></span><button class="alt" data-unwear="${x.key}">Quitar</button></div>`).join('') : '<div class="meta">No lleva ningún accesorio.</div>';
   const mine = d.available.length ? d.available.map(x => `<div class="row" style="margin:6px 0"><span>${x.icon} <b>${esc(x.name)}</b> ×${x.have} <span class="meta">${x.fits ? `frena ${x.slows} de afecto al día` : 'no es para su especie'}</span></span><button ${x.fits && d.worn.length < d.max ? '' : 'disabled'} data-wear="${x.key}">Poner</button></div>`).join('') : '<div class="meta">No tienes accesorios en la despensa. Se compran en el 🛒 Súper (pasillo 🎀).</div>';
   $('accBody').innerHTML = `<div><b>Lleva (${d.worn.length}/${d.max})</b>${worn}</div><div style="margin-top:10px"><b>En tu despensa</b>${mine}</div>${d.slows ? `<div class="banner info">💗 En total, su afecto baja ${d.slows} puntos menos al día.</div>` : ''}`;

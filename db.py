@@ -106,6 +106,30 @@ class PetPoints(Base):
     points: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class PetDailyGoal(Base):
+    __tablename__ = "pet_daily_goals"
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    key: Mapped[str] = mapped_column(String(12), primary_key=True)
+
+
+class PetDayPoints(Base):
+    __tablename__ = "pet_day_points"
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[datetime] = mapped_column(DateTime, primary_key=True)
+    floor: Mapped[str] = mapped_column(String(12), primary_key=True)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PetFloor(Base):
+    __tablename__ = "pet_floors"
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id", ondelete="CASCADE"), primary_key=True)
+    floor: Mapped[str] = mapped_column(String(12), primary_key=True)
+    level: Mapped[float] = mapped_column(Float, default=100)
+    peak: Mapped[float] = mapped_column(Float, default=100)
+    next_day: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Invitation(Base):
     __tablename__ = "invitations"
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -283,7 +307,26 @@ class Kv(Base):
 
 def make_engine(url: str):
     engine = create_engine(url, pool_pre_ping=True, pool_recycle=3600)
+    with engine.begin() as conn:
+        if conn.execute(text("SHOW TABLES LIKE 'pet_floors'")).first() and not conn.execute(text("SHOW COLUMNS FROM pet_floors LIKE 'peak'")).first():
+            conn.execute(text("DROP TABLE pet_floors"))
     Base.metadata.create_all(engine)
+    with engine.begin() as conn:
+        moved: dict[int, int] = {}
+        for pid, pts in conn.execute(text("SELECT pet_id, points FROM pet_points WHERE floor IN ('belonging', 'recognition')")).all():
+            moved[pid] = moved.get(pid, 0) + pts
+        for pid, pts in moved.items():
+            conn.execute(text("INSERT INTO pet_points (pet_id, floor, points) VALUES (:p, 'mind', :n) ON DUPLICATE KEY UPDATE points = points + :n"), {"p": pid, "n": pts})
+        conn.execute(text("DELETE FROM pet_points WHERE floor IN ('belonging', 'recognition', 'physio', 'safety')"))
+        if not conn.execute(text("SELECT 1 FROM kv WHERE `key` = 'train_backfill'")).first():
+            earned: dict[int, int] = {}
+            for pid, n in conn.execute(text("SELECT pet_id, COUNT(*) FROM school_skills WHERE learned_at IS NOT NULL GROUP BY pet_id")).all():
+                earned[pid] = 2 * n
+            for (pid,) in conn.execute(text("SELECT id FROM pets WHERE diploma_at IS NOT NULL")).all():
+                earned[pid] = earned.get(pid, 0) + 4
+            for pid, pts in earned.items():
+                conn.execute(text("INSERT INTO pet_points (pet_id, floor, points) VALUES (:p, 'train', :n) ON DUPLICATE KEY UPDATE points = points + :n"), {"p": pid, "n": pts})
+            conn.execute(text("INSERT INTO kv (`key`, value) VALUES ('train_backfill', '1')"))
     with engine.begin() as conn:
         if not conn.execute(text("SHOW COLUMNS FROM users LIKE 'is_admin'")).first():
             conn.execute(text("ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0"))
