@@ -3059,3 +3059,35 @@ class SocialPointsTest(PlazaBase):
         self.assertEqual(self.social(self.client, pid), 0)
         diary = [e["text"] for e in self.client.get(f"/api/pets/{pid}/diary").json()["entries"]]
         self.assertIn("Juego de la pelota. Sin puntos: la base de la pirámide está en alarma.", diary)
+
+
+class TrainPointsTest(SchoolBase):
+    def train(self):
+        return self.pet(self.pid)["points"]["train"]
+
+    def test_a_passed_class_gives_one_point_and_a_failed_one_none(self):
+        self.buy(2)
+        self.play(mistakes=2)
+        self.assertEqual(self.train(), 0)
+        self.new_day()
+        self.play()
+        self.assertEqual(self.train(), pets.CFG["train_class"])
+        diary = [e["text"] for e in self.client.get(f"/api/pets/{self.pid}/diary").json()["entries"]]
+        self.assertIn("Clase aprobada. Entrenamiento amable +1.", diary)
+
+    def test_learning_the_last_order_and_the_diploma_pay_their_own_points(self):
+        with self.engine.begin() as c:
+            for key in ("paw", "stay", "come"):
+                c.execute(text("INSERT INTO school_skills (pet_id, skill, passes, learned_at) VALUES (:p, :k, 3, :n)"), {"p": self.pid, "k": key, "n": self.gnow()})
+            c.execute(text("INSERT INTO school_skills (pet_id, skill, passes) VALUES (:p, 'sit', 2)"), {"p": self.pid})
+        self.buy()
+        self.assertTrue(self.play()["diploma"])
+        self.assertEqual(self.train(), pets.CFG["train_class"] + pets.CFG["train_order"] + pets.CFG["train_diploma"])
+
+    def test_no_points_while_the_base_is_in_alarm(self):
+        self.pet(self.pid)
+        with self.engine.begin() as c:
+            c.execute(text("UPDATE pet_floors SET level = 30, peak = 100 WHERE pet_id = :p AND floor = 'bio'"), {"p": self.pid})
+        self.buy()
+        self.play()
+        self.assertEqual(self.train(), 0)

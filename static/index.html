@@ -290,7 +290,7 @@ async function go(fn) { try { return await fn(); } catch (e) { if (e.auth) show(
 async function openDiary(id, name) {
   const d = await go(() => api(`/pets/${id}/diary`));
   if (!d) return;
-  $('diaryTitle').textContent = `📖 Diario de ${name}`;
+  $('diaryTitle').textContent = `📖 Diario de ${name.toLocaleUpperCase()}`;
   $('diaryBody').innerHTML = d.entries.length ? d.entries.map(e => `<div class="${e.kind}" data-i18n-skip><small>${esc(e.at.slice(5, 16))}</small> ${esc(e.text)}</div>`).join('') : '<div class="meta">Aún no hay nada escrito.</div>';
   $('menu').hidden = true;
   $('diaryDlg').showModal();
@@ -641,7 +641,7 @@ const GEST = ['☝️', '👇', '👈', '👉'];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function drawSchool() {
   const p = lastState.pets.find(x => x.id === schoolPet); if (!p) return;
-  $('schoolTitle').textContent = `🎓 Escuela de ${p.name}`;
+  $('schoolTitle').textContent = `🎓 Escuela de ${p.name.toLocaleUpperCase()}`;
   if (schoolGame) return;
   const sc = p.school;
   const rows = sc.orders.map(o => `<div class="row" style="margin:6px 0;align-items:center"><div><b>${esc(o.name)}</b> <span class="meta">${o.learned ? '✅ Aprendida' : o.playable ? '●'.repeat(o.passes) + '○'.repeat(sc.needed - o.passes) : 'pronto'}</span></div>${o.playable && !o.learned && sc.can && sc.have > 0 ? `<button data-schoolgo="${o.key}">Clase</button>` : ''}</div>`).join('');
@@ -713,7 +713,7 @@ let groomPet = null;
 function drawGroom() {
   const p = lastState.pets.find(x => x.id === groomPet); if (!p) return;
   const g = p.groom;
-  $('groomTitle').textContent = `✂️ Peluquería de ${p.name}`;
+  $('groomTitle').textContent = `✂️ Peluquería de ${p.name.toLocaleUpperCase()}`;
   $('groomBody').innerHTML = `<div class="meta">Baño y corte: su afecto sube ${g.affection} puntos y durante ${g.effect_days} días va «Arreglada»: el afecto le baja ${g.slow} puntos menos al día.</div><div class="meta">${g.have > 0 ? `Tienes ${g.have} «Baño y corte» en la despensa.` : (g.cost === 1 ? 'Se compra en el 🛒 Súper (🎟️ Servicios): 1 rato.' : `Se compra en el 🛒 Súper (🎟️ Servicios): ${g.cost} ratos.`)}</div>`
     + (g.can && g.have > 0 ? `<div style="margin-top:10px"><button data-groomgo="${p.id}">Baño y corte</button></div>` : g.reason ? `<div class="banner" style="margin-top:10px">${esc(g.reason)}</div>` : '')
     + (g.on ? `<div class="banner info" style="margin-top:10px">${g.wait_days > 0 ? (g.wait_days === 1 ? '✂️ Arreglada. Puede volver en 1 día.' : `✂️ Arreglada. Puede volver en ${g.wait_days} días.`) : '✂️ Arreglada. Ya puede volver.'}</div>` : '');
@@ -722,7 +722,7 @@ let vacPet = null;
 function drawVac() {
   const p = lastState.pets.find(x => x.id === vacPet); if (!p) return;
   const h = p.holiday;
-  $('vacTitle').textContent = `🏖️ Vacaciones de ${p.name}`;
+  $('vacTitle').textContent = `🏖️ Vacaciones de ${p.name.toLocaleUpperCase()}`;
   $('vacBody').innerHTML = h.on
     ? `<div class="meta">Está de vacaciones: vuelve en ${h.days_left} ${h.days_left === 1 ? 'día' : 'días'}.</div><div style="margin-top:8px"><button data-vacstop="${p.id}">Volver ya</button></div>`
     : `<div class="meta">Durante las vacaciones tu mascota no se deteriora, pero tampoco gana afecto ni ratos, y no sale de casa. Su edad y su vacuna siguen contando. Los días que no uses se quedan en la despensa.</div><div class="meta">${h.have > 0 ? `Tienes ${h.have} ${h.have === 1 ? 'día' : 'días'} de vacaciones en la despensa.` : (h.cost_day === 1 ? 'Se compran en el 🛒 Súper (🎟️ Servicios): 1 rato por día.' : `Se compran en el 🛒 Súper (🎟️ Servicios): ${h.cost_day} ratos por día.`)} Máximo de días: ${h.max_days}.</div>`
@@ -732,7 +732,7 @@ let clinicPet = null;
 function drawClinic() {
   const p = lastState.pets.find(x => x.id === clinicPet); if (!p) return;
   const c = p.clinic, row = (key, icon, title, text, item) => `<div class="row" style="margin:8px 0;align-items:center"><div><b>${icon} ${title}</b><div class="meta">${text}</div></div>${item.done ? '<span>✅</span>' : item.have ? `<button data-svc="${key}" data-id="${p.id}">Aplicar (tienes ${item.have})</button>` : `<span class="meta">Se compra en el Súper, 💊 Farmacia (${item.price} ratos)</span>`}</div>`;
-  $('clinicTitle').textContent = `🏥 Clínica de ${p.name}`;
+  $('clinicTitle').textContent = `🏥 Clínica de ${p.name.toLocaleUpperCase()}`;
   $('clinicBody').innerHTML = `<div class="meta">Lo que pagas en el 🛒 Súper (💊 Farmacia) llega aquí y se aplica desde aquí.</div>` + row('chip', '🔖', 'Xip', 'Una vez en la vida. Con xip nunca se pierde del todo.', c.chip)
     + row('vaccine', '💉', 'Vacuna', `Vale para su etapa actual (${stageName(p.stage, p.sex)}). Protege de virus y epidemias.`, c.vaccine)
     + row('license', '📄', 'Licencia', c.license.done ? 'Concedida.' : (c.license.blocker || 'Una vez en la vida. Hace falta para adoptar más mascotas.'), c.license);
@@ -1231,7 +1231,7 @@ let accPet = null;
 async function drawAcc() {
   const d = await go(() => api(`/pets/${accPet}/wardrobe`));
   if (!d) return;
-  $('accTitle').textContent = `🎀 Accesorios de ${d.pet.name}`;
+  $('accTitle').textContent = `🎀 Accesorios de ${d.pet.name.toLocaleUpperCase()}`;
   const worn = d.worn.length ? d.worn.map(x => `<div class="row" style="margin:6px 0"><span>${x.icon} <b>${esc(x.name)}</b> <span class="meta">frena ${x.slows} de afecto al día</span></span><button class="alt" data-unwear="${x.key}">Quitar</button></div>`).join('') : '<div class="meta">No lleva ningún accesorio.</div>';
   const mine = d.available.length ? d.available.map(x => `<div class="row" style="margin:6px 0"><span>${x.icon} <b>${esc(x.name)}</b> ×${x.have} <span class="meta">${x.fits ? `frena ${x.slows} de afecto al día` : 'no es para su especie'}</span></span><button ${x.fits && d.worn.length < d.max ? '' : 'disabled'} data-wear="${x.key}">Poner</button></div>`).join('') : '<div class="meta">No tienes accesorios en la despensa. Se compran en el 🛒 Súper (pasillo 🎀).</div>';
   $('accBody').innerHTML = `<div><b>Lleva (${d.worn.length}/${d.max})</b>${worn}</div><div style="margin-top:10px"><b>En tu despensa</b>${mine}</div>${d.slows ? `<div class="banner info">💗 En total, su afecto baja ${d.slows} puntos menos al día.</div>` : ''}`;

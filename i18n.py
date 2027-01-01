@@ -189,6 +189,8 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("Excursión {s}: encontró {n} {s}. Afecto +{n}, {s} +{n}.", "Excursió {1}: va trobar {2} {3}. Afecte +{4}, {5} +{6}.", "Trip {1}: found {2} {3}. Affection +{4}, {5} +{6}."),
     ("=a la playa", "a la platja", "to the beach"), ("=al campo", "al camp", "to the countryside"), ("=al parque", "al parc", "to the park"),
     ("=Juego de la pelota", "Joc de la pilota", "Ball game"), ("=Quedada virtual", "Quedada virtual", "Virtual meetup"), ("=Quedada en línea", "Quedada en línia", "Online meetup"), ("=Ping-pong", "Ping-pong", "Ping-pong"), ("=Nueva amistad", "Nova amistat", "New friendship"),
+    ("=Clase aprobada", "Classe aprovada", "Class passed"), ("=Orden aprendida", "Ordre apresa", "Order learned"), ("=Diploma", "Diploma", "Diploma"),
+    ("{s}. Entrenamiento amable +{n}.", "{1}. Entrenament amable +{2}.", "{1}. Gentle training +{2}."),
     ("{s}. Necesidades sociales +{n}.", "{1}. Necessitats socials +{2}.", "{1}. Social needs +{2}."),
     ("{s}. Sin puntos: la base de la pirámide está en alarma.", "{1}. Sense punts: la base de la piràmide està en alarma.", "{1}. No points: the base of the pyramid is in alarm."),
     ("=Necesidades biológicas", "Necessitats biològiques", "Biological needs"), ("=Necesidades emocionales", "Necessitats emocionals", "Emotional needs"), ("=Necesidades sociales", "Necessitats socials", "Social needs"), ("=Entrenamiento amable", "Entrenament amable", "Gentle training"), ("=Retos mentales", "Reptes mentals", "Mental challenges"),
