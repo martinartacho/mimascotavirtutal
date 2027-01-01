@@ -2886,3 +2886,59 @@ class ChatTest(PlazaBase):
         page = self.client.get("/static/chat.html")
         self.assertEqual(page.status_code, 200)
         self.assertIn("/ws/chat", page.text)
+
+
+class FloorTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.pid = self.adopt()["id"]
+
+    def run_levels(self, v, level, days, floor="physio", frozen=False):
+        from sqlalchemy.orm import Session
+
+        import floors
+
+        now = self.gnow()
+        with Session(self.engine) as s:
+            pet = s.get(db.Pet, self.pid)
+            if frozen:
+                pet.pause_until = now + timedelta(days=3)
+            s.merge(db.PetFloor(pet_id=pet.id, floor=floor, level=level, updated_at=now - timedelta(days=days)))
+            s.flush()
+            out = floors.levels(s, pet, v, now)
+            s.rollback()
+        return out
+
+    def view(self, **over):
+        v = {"needs": {n: {"colour": "ok"} for n in ("food", "water", "clean", "move")}, "state": "ok", "illness": None, "vaccinated": True, "worn": ["🎀"]}
+        v.update(over)
+        return v
+
+    def test_a_new_pet_shows_both_base_floors(self):
+        lv = self.pet(self.pid)["levels"]
+        self.assertTrue(0 <= lv["physio"] <= 100 and 0 <= lv["safety"] <= 100)
+        self.assertEqual(lv["alarm"], [])
+
+    def test_one_bad_day_after_a_perfect_month_hurts_but_does_not_sink_the_floor(self):
+        bad = self.view(needs={n: {"colour": "late"} for n in ("food", "water", "clean", "move")})
+        self.assertEqual(self.run_levels(bad, 100, 1)["physio"], 90)
+        self.assertEqual(self.run_levels(bad, 100, 1)["alarm"], [])
+
+    def test_a_week_of_neglect_raises_the_alarm(self):
+        bad = self.view(needs={n: {"colour": "late"} for n in ("food", "water", "clean", "move")})
+        out = self.run_levels(bad, 100, 7)
+        self.assertEqual(out["physio"], 48)
+        self.assertEqual(out["alarm"], ["physio"])
+
+    def test_safety_adds_health_vaccine_and_accessory(self):
+        import floors
+
+        self.assertEqual(floors.target("safety", self.view()), 100)
+        self.assertEqual(floors.target("safety", self.view(vaccinated=False, worn=[])), 40)
+        self.assertEqual(floors.target("safety", self.view(illness="flu", state="ill")), 60)
+
+    def test_a_pet_on_holiday_keeps_its_level_and_raises_no_alarm(self):
+        bad = self.view(needs={n: {"colour": "late"} for n in ("food", "water", "clean", "move")})
+        out = self.run_levels(bad, 30, 5, frozen=True)
+        self.assertEqual(out["physio"], 30)
+        self.assertEqual(out["alarm"], [])

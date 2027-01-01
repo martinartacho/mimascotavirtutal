@@ -460,16 +460,29 @@ function drawLove() {
     + `<div style="margin-top:10px">${b ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}</div>`
     + '<div class="meta" style="margin-top:8px">Las caricias le dan afecto. Si se pasa de mimos, se empacha.</div>';
 }
-const PYR_BTN = id => `<button class="tab" data-pyr="${id}" title="Pirámide" aria-label="Pirámide" style="opacity:1;border-color:var(--ink)"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect x="3" y="18" width="7" height="24" rx="2" fill="#2e7d32"/><rect x="13" y="6" width="7" height="36" rx="2" fill="#2e7d32"/><rect x="23" y="2" width="7" height="40" rx="2" fill="#2e7d32"/><rect x="33" y="24" width="7" height="18" rx="2" fill="#2e7d32"/></svg></button>`;
-const PYR_ROWS = [['recognition', 55, '#f4b942'], ['belonging', 70, '#f08a5d'], ['safety', 85, '#6fb1d6'], ['physio', 100, '#8cc084']];
+const ALARM = 50;
+const lvCol = n => n >= 70 ? '#8cc084' : n >= ALARM ? '#f4b942' : '#e57373';
+function pyrShown(p) {
+  const L = p.levels || {}, out = {}; let below = 100;
+  for (const f of ['physio', 'safety']) { below = Math.min(below, L[f] === undefined ? 0 : L[f]); out[f] = below; }
+  return out;
+}
+const PYR_BTN = p => {
+  const sh = pyrShown(p), alarm = ((p.levels || {}).alarm || []).length > 0;
+  const bar = (k, w, f) => `<rect x="${22 - w / 2}" y="${4 + k * 10}" width="${w}" height="8" rx="2" fill="${sh[f] === undefined ? '#cfcfcf' : lvCol(sh[f])}"/>`;
+  return `<button class="tab" data-pyr="${p.id}" title="Pirámide" aria-label="Pirámide" style="opacity:1;border-color:${alarm ? '#c0392b' : 'var(--ink)'}"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">${bar(0, 12, 'recognition')}${bar(1, 20, 'belonging')}${bar(2, 28, 'safety')}${bar(3, 36, 'physio')}</svg>${alarm ? '<small style="color:#c0392b">⚠️</small>' : ''}</button>`;
+};
+const PYR_ROWS = [['recognition', 55], ['belonging', 70], ['safety', 85], ['physio', 100]];
 function drawPyr() {
   const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p || !p.points) return;
-  const total = Object.values(p.points).reduce((a, b) => a + b, 0);
-  const rows = PYR_ROWS.map(([f, w, c]) => { const n = p.points[f] || 0;
-    return `<div style="width:${w}%;margin:4px auto;padding:10px 6px;border-radius:8px;text-align:center;background:${n ? c : '#eee'};color:${n ? '#222' : '#888'}"><b>${FLOOR_NAME[f]}</b><br><span>${n}</span>${n ? '' : `<br><small>Se llena con objetivos de este tipo.</small>`}</div>`; }).join('');
-  $('pyrBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div><div style="margin-top:8px">${rows}</div>`
+  const total = Object.values(p.points).reduce((a, b) => a + b, 0), sh = pyrShown(p), alarm = (p.levels || {}).alarm || [];
+  const rows = PYR_ROWS.map(([f, w]) => { const n = p.points[f] || 0, lv = sh[f];
+    const fill = lv === undefined ? '' : `<div style="position:absolute;left:${(100 - lv) / 2}%;top:0;bottom:0;width:${lv}%;background:${lvCol(lv)};border-radius:8px;opacity:.85"></div>`;
+    return `<div style="position:relative;overflow:hidden;width:${w}%;margin:4px auto;border-radius:8px;background:#eee;text-align:center">${fill}<div style="position:relative;padding:8px 6px"><b>${FLOOR_NAME[f]}</b><br><span>${n}</span>${lv === undefined ? '<br><small>Aún sin medir.</small>' : ` · <span>${lv}</span> %`}</div></div>`; }).join('');
+  const warn = alarm.length ? `<div class="banner" style="margin-top:8px">⚠️ La base falla: ${alarm.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. Mientras no se arregle, lo de arriba no se sostiene.</div>` : '';
+  $('pyrBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div>${warn}<div style="margin-top:8px">${rows}</div>`
     + `<div class="meta" style="margin-top:8px">${total === 1 ? 'Total: 1 punto' : `Total: ${total} puntos`}</div>`
-    + '<div class="meta">Cada objetivo conseguido suma puntos en un piso.</div>';
+    + '<div class="meta">Cada objetivo conseguido suma puntos en un piso. El color dice cómo está hoy, y cambia despacio.</div>';
 }
 function drawGarden() {
   const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p) return;
@@ -569,7 +582,7 @@ function render(s) {
   const live = s.pets.filter(p => p.state !== 'lost' || true);
   if (!live.some(p => p.id === selectedPet)) selectedPet = live.length ? live[0].id : null;
   $('petTabs').hidden = live.length < 1;
-  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).map((h, k) => live[k].id === selectedPet && live[k].points ? h + PYR_BTN(live[k].id) : h).join('');
+  $('petTabs').innerHTML = live.map(p => `<button class="tab ${p.id === selectedPet ? 'on' : ''}" data-tab="${p.id}"><span class="ic ${p.busy ? 'wiggle' : ''}">${ICON[p.species]}</span>${esc(p.name)}${{ ill: ' 🤒', clinic: ' 🏥', shelter: ' 🏠', lost: ' ✖' }[p.state] || ''}</button>`).map((h, k) => live[k].id === selectedPet && live[k].points ? h + PYR_BTN(live[k]) : h).join('');
   const cur = live.find(p => p.id === selectedPet);
   const cb = $('clinicBtn'), clinicOk = !!cur && ['ok', 'ill'].includes(cur.state);
   const ab = $('accBtn'); ab.disabled = !clinicOk; ab.dataset.acc = cur ? cur.id : ''; ab.innerHTML = `<i>🎀</i>Accesorios<small>${cur && clinicOk ? (cur.worn || []).join('') : ''}</small>`;

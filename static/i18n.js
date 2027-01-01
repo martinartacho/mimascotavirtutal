@@ -19,6 +19,7 @@
 
   const E = [
     ['=📊 Pirámide', '📊 Piràmide', '📊 Pyramid'], ['=Pirámide', 'Piràmide', 'Pyramid'], ['Total: {n} puntos', 'Total: {1} punts', 'Total: {1} points'], ['=Total: 1 punto', 'Total: 1 punt', 'Total: 1 point'],
+    ['Aún sin medir.', 'Encara sense mesurar.', 'Not measured yet.'], ['⚠️ La base falla:', '⚠️ La base falla:', '⚠️ The base is failing:'], ['. Mientras no se arregle, lo de arriba no se sostiene.', '. Mentre no s\'arregli, el de dalt no se sosté.', '. Until it is fixed, the floors above cannot hold.'], ['Cada objetivo conseguido suma puntos en un piso. El color dice cómo está hoy, y cambia despacio.', 'Cada objectiu aconseguit suma punts en un pis. El color diu com està avui, i canvia a poc a poc.', 'Each goal reached adds points to a floor. The colour shows how it is today, and changes slowly.'],
     ['Se llena con objetivos de este tipo.', 'S\'omple amb objectius d\'aquest tipus.', 'Filled by goals of this kind.'], ['Cada objetivo conseguido suma puntos en un piso.', 'Cada objectiu aconseguit suma punts en un pis.', 'Each goal reached adds points to a floor.'],
     ['=Salón', 'Saló', 'Living room'], ['=Jardín', 'Jardí', 'Garden'], ['=🛋️ Salón', '🛋️ Saló', '🛋️ Living room'], ['=🌿 Jardín', '🌿 Jardí', '🌿 Garden'],
     ['=Las caricias le dan afecto. Si se pasa de mimos, se empacha.', 'Les carícies li donen afecte. Si es passa de mims, s\'empatxa.', 'Petting gives it affection. Too much petting and it overdoes it.'],
