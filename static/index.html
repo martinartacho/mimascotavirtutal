@@ -442,7 +442,7 @@ function petHtml(p) {
     : `<button class="alt need ${b ? 'off' : ''}" data-need="${n}" data-id="${p.id}" ${b ? 'disabled' : ''}><span>${NEED[n]}</span><span class="dots ${i.colour}">${'●'.repeat(i.done)}${'○'.repeat(i.target - i.done)}</span></button>`).join('');
   const bar = `<div style="margin-top:10px"><div class="row"><b>💗 Afecto</b><span class="meta">${p.affection}/100${p.company ? ' · con compañía' : ''}</span></div><div style="background:#eee;border-radius:8px;height:10px;overflow:hidden"><div style="width:${p.affection}%;height:100%;background:${p.affection < 20 ? '#c0392b' : p.affection < 50 ? '#e0a100' : '#2e7d32'}"></div></div><div class="meta" style="margin-top:6px">👥 ${p.friends} ${p.friends === 1 ? 'amistad' : 'amistades'}</div>${p.sad ? '<div class="banner" style="margin-top:8px">😢 Está ' + gx('{triste|triste\u200b}', p.sex) + ': no da el rato del paseo hasta que le des afecto.</div>' : ''}</div>`;
   const pyr = '';
-  return `<div class="card">${questBanner(p)}${pyr}${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
+  return `<div class="card">${questBanner(p)}${dailyBanner(p)}${pyr}${head}${ill}<div class="needs">${needs}</div>${bar}</div>`;
 }
 const PLACE_BG = {
   beach: 'linear-gradient(180deg,#bfe6f7 0,#bfe6f7 35%,#f2e2b6 35%,#f2e2b6 100%)',
@@ -460,35 +460,40 @@ function drawLove() {
     + `<div style="margin-top:10px">${b ? `<button class="alt need busy" disabled style="--pause:${b.pause}s;--delay:-${b.pause - b.seconds_left}s"><span><span class="spin">⏳</span> ${GER.pet}…</span><i class="fill"></i></button>` : `<button class="alt" data-love="pet" data-id="${p.id}">🤗 Caricias</button>`}</div>`
     + '<div class="meta" style="margin-top:8px">Las caricias le dan afecto. Si se pasa de mimos, se empacha.</div>';
 }
-const ALARM = 50;
-const lvCol = n => n >= 70 ? '#8cc084' : n >= ALARM ? '#f4b942' : '#e57373';
-function pyrShown(p) {
-  const L = p.levels || {}, out = {}; let below = 100;
-  for (const f of ['physio', 'safety']) { below = Math.min(below, L[f] === undefined ? 0 : L[f]); out[f] = below; }
-  return out;
-}
+const ALARM = 50, WARN = 70;
+const lvCol = n => n >= WARN ? '#8cc084' : n >= ALARM ? '#f4b942' : '#e57373';
+const PYR_TOP = ['mind', 'train', 'social', 'emo', 'bio'];
+const PYR_W5 = { mind: 40, train: 55, social: 70, emo: 85, bio: 100 };
 const PYR_BTN = p => {
-  const sh = pyrShown(p), alarm = ((p.levels || {}).alarm || []).length > 0;
-  const bar = (k, w, f) => `<rect x="${22 - w / 2}" y="${4 + k * 10}" width="${w}" height="8" rx="2" fill="${sh[f] === undefined ? '#cfcfcf' : lvCol(sh[f])}"/>`;
-  return `<button class="tab" data-pyr="${p.id}" title="Pirámide" aria-label="Pirámide" style="opacity:1;border-color:${alarm ? '#c0392b' : 'var(--ink)'}"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">${bar(0, 12, 'recognition')}${bar(1, 20, 'belonging')}${bar(2, 28, 'safety')}${bar(3, 36, 'physio')}</svg>${alarm ? '<small style="color:#c0392b">⚠️</small>' : ''}</button>`;
+  const py = p.pyramid; if (!py) return '';
+  const by = Object.fromEntries(py.floors.map(x => [x.key, x])), alarm = py.alarm.length > 0;
+  const bar = (k, f) => { const x = by[f], w = 8 + 8 * (4 - k); return `<rect x="${22 - w / 2}" y="${3 + k * 8}" width="${w}" height="6" rx="2" fill="${x.reached ? lvCol(x.held) : '#cfcfcf'}"/>`; };
+  return `<button class="tab" data-pyr="${p.id}" title="Pirámide" aria-label="Pirámide" style="opacity:1;border-color:${alarm ? '#c0392b' : 'var(--ink)'}"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">${PYR_TOP.map((f, k) => bar(k, f)).join('')}</svg>${alarm ? '<small style="color:#c0392b">⚠️</small>' : ''}</button>`;
 };
-const PYR_ROWS = [['recognition', 55], ['belonging', 70], ['safety', 85], ['physio', 100]];
 function drawPyr() {
-  const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p || !p.points) return;
-  const total = Object.values(p.points).reduce((a, b) => a + b, 0), sh = pyrShown(p), alarm = (p.levels || {}).alarm || [];
-  const rows = PYR_ROWS.map(([f, w]) => { const n = p.points[f] || 0, lv = sh[f];
-    const fill = lv === undefined ? '' : `<div style="position:absolute;left:${(100 - lv) / 2}%;top:0;bottom:0;width:${lv}%;background:${lvCol(lv)};border-radius:8px;opacity:.85"></div>`;
-    return `<div style="position:relative;overflow:hidden;width:${w}%;margin:4px auto;border-radius:8px;background:#eee;text-align:center">${fill}<div style="position:relative;padding:8px 6px"><b>${FLOOR_NAME[f]}</b><br><span>${n}</span>${lv === undefined ? '<br><small>Aún sin medir.</small>' : ` · <span>${lv}</span> %`}</div></div>`; }).join('');
-  const warn = alarm.length ? `<div class="banner" style="margin-top:8px">⚠️ La base falla: ${alarm.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. Mientras no se arregle, lo de arriba no se sostiene.</div>` : '';
-  $('pyrBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div>${warn}<div style="margin-top:8px">${rows}</div>`
+  const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p || !p.pyramid) return;
+  const py = p.pyramid, by = Object.fromEntries(py.floors.map(x => [x.key, x])), total = py.floors.reduce((a, x) => a + x.points, 0);
+  const seg = (w, left, c) => `<div style="position:absolute;left:${left}%;top:0;bottom:0;width:${w}%;background:${c}"></div>`;
+  const rows = PYR_TOP.map(f => { const x = by[f], daily = f === 'bio' || f === 'emo';
+    const bars = seg(x.reached, (100 - x.reached) / 2, '#f4b942') + seg(x.held, (100 - x.held) / 2, lvCol(x.held) === '#8cc084' ? '#8cc084' : lvCol(x.held));
+    const info = `<span>${x.held}</span> %` + (daily ? '' : ` · <span>${x.points}</span> de <span>${py.full}</span> puntos`);
+    return `<div style="position:relative;overflow:hidden;width:${PYR_W5[f]}%;margin:4px auto;border-radius:8px;background:#e6e6e6;text-align:center">${bars}<div style="position:relative;padding:8px 6px"><b>${FLOOR_NAME[f]}</b><br>${info}</div></div>`; }).join('');
+  const bad = py.alarm.length ? `<div class="banner" style="margin-top:8px">⚠️ La base falla: ${py.alarm.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}. Mientras no se arregle, lo de arriba no se sostiene.</div>` : '';
+  const low = !py.alarm.length && py.warn.length ? `<div class="banner info" style="margin-top:8px">Lleva días sin cuidarse bien: ${py.warn.map(f => `<b>${FLOOR_NAME[f]}</b>`).join(', ')}.</div>` : '';
+  $('pyrBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div>${bad}${low}<div style="margin-top:8px">${rows}</div>`
     + `<div class="meta" style="margin-top:8px">${total === 1 ? 'Total: 1 punto' : `Total: ${total} puntos`}</div>`
-    + '<div class="meta">Cada objetivo conseguido suma puntos en un piso. El color dice cómo está hoy, y cambia despacio.</div>';
+    + '<div class="meta">Verde: lo que sostiene hoy. Amarillo: lo conseguido que se ha descuidado. Gris: lo que falta.</div>';
 }
 function drawGarden() {
   const p = lastState && lastState.pets.find(x => x.id === selectedPet); if (!p) return;
   $('gardenBody').innerHTML = `<div class="meta">${ICON[p.species]} <b>${esc(p.name)}</b></div>`
     + `<div style="margin-top:10px"><button class="alt" data-ball="${p.id}">🎾 Pelota (${p.toys} partidas)</button></div>`
     + '<div class="meta" style="margin-top:8px">Las pelotas se compran en el 🛒 Súper, pasillo 🧸 Juguetes.</div>';
+}
+function dailyBanner(p) {
+  const d = p.daily; if (!d) return '';
+  if (d.done) return `<div class="banner qBanner"><b>✅ Necesidades de hoy cubiertas</b><span class="meta">Afecto +${d.affection}</span></div>`;
+  return `<div class="banner info qBanner"><b>🥣 Cubre las necesidades de hoy</b><span class="meta">${d.covered} de ${d.total}</span></div>`;
 }
 function questBanner(p) {
   const q = p.quest; if (!q) return '';
@@ -531,11 +536,11 @@ $('questScene').addEventListener('click', async e => {
   show(r);
   const pet = r.pets.find(x => x.id === run.pet) || {};
   $('questPlay').hidden = true; $('questDone').hidden = false;
-  $('questDoneText').innerHTML = `<b>${esc(pet.name)}</b><br>Afecto +${run.q.affection} · ${tx(FLOOR_NAME[run.q.floor])} +${run.q.points}`; $('questCount').textContent = '';
+  $('questDoneText').innerHTML = `<b>${esc(pet.name)}</b><br>Afecto +${run.q.affection}${run.q.points ? ` · ${tx(FLOOR_NAME[run.q.floor])} +${run.q.points}` : '<br><small>Sin puntos: la base está en alarma.</small>'}`; $('questCount').textContent = '';
   $('questConfetti').innerHTML = Array.from({ length: 30 }, (_, i) => `<span style="left:${(Math.random() * 96).toFixed(0)}%;animation-delay:${(Math.random() * 3).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.8).toFixed(2)}s">${['🎉', '✨', '⭐', '🐾', '💗'][i % 5]}</span>`).join('');
   clearTimeout(confettiTimer); confettiTimer = setTimeout(() => { $('questConfetti').innerHTML = ''; }, 30000);
 });
-const FLOOR_NAME = { physio: 'Necesidades fisiológicas', safety: 'Seguridad', belonging: 'Afiliación', recognition: 'Reconocimiento' };
+const FLOOR_NAME = { bio: 'Necesidades biológicas', emo: 'Necesidades emocionales', social: 'Necesidades sociales', train: 'Entrenamiento amable', mind: 'Retos mentales' };
 $('questClose').onclick = () => { questRun = null; $('questDlg').close(); };
 $('questOk').onclick = () => { questRun = null; clearTimeout(confettiTimer); $('questConfetti').innerHTML = ''; $('questDlg').close(); };
 const GUIDE = [

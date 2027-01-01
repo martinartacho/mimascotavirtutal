@@ -184,9 +184,11 @@ ENTRIES: list[tuple[str, str, str]] = [
     ("Podrás escribir cuando {s} lleve {n} días en casa y esté {sano|sana}.", "Podràs escriure quan {1} dugui {2} dies a casa i estigui {sa|sana}.", "You will be able to write when {1} has been home for {2} days and is healthy."),
     # --- objetivos y excursiones ---
     ("Lleva a {s} de excursión {s} y encuentra {n} {s}.", "Porta {1} d'excursió {2} i troba {3} {4}.", "Take {1} on a trip {2} and find {3} {4}."),
+    ("Necesidades del día cubiertas. Afecto +{n}.", "Necessitats del dia cobertes. Afecte +{1}.", "Needs of the day covered. Affection +{1}."),
+    ("Excursión {s}: encontró {n} {s}. Afecto +{n}. Sin puntos: la base de la pirámide está en alarma.", "Excursió {1}: va trobar {2} {3}. Afecte +{4}. Sense punts: la base de la piràmide està en alarma.", "Trip {1}: found {2} {3}. Affection +{4}. No points: the base of the pyramid is in alarm."),
     ("Excursión {s}: encontró {n} {s}. Afecto +{n}, {s} +{n}.", "Excursió {1}: va trobar {2} {3}. Afecte +{4}, {5} +{6}.", "Trip {1}: found {2} {3}. Affection +{4}, {5} +{6}."),
     ("=a la playa", "a la platja", "to the beach"), ("=al campo", "al camp", "to the countryside"), ("=al parque", "al parc", "to the park"),
-    ("=Necesidades fisiológicas", "Necessitats fisiològiques", "Physiological needs"), ("=Seguridad", "Seguretat", "Safety"), ("=Afiliación", "Afiliació", "Belonging"), ("=Reconocimiento", "Reconeixement", "Recognition"),
+    ("=Necesidades biológicas", "Necessitats biològiques", "Biological needs"), ("=Necesidades emocionales", "Necessitats emocionals", "Emotional needs"), ("=Necesidades sociales", "Necessitats socials", "Social needs"), ("=Entrenamiento amable", "Entrenament amable", "Gentle training"), ("=Retos mentales", "Reptes mentals", "Mental challenges"),
     ("=concha", "petxina", "shell"), ("=conchas", "petxines", "shells"),
     ("=cangrejo", "cranc", "crab"), ("=cangrejos", "crancs", "crabs"),
     ("=pelota", "pilota", "ball"), ("=pelotas", "pilotes", "balls"),

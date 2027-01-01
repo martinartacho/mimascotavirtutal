@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 import db
+import floors
 import pets
 
 # key: (singular, plural, emoji)
@@ -18,11 +19,11 @@ ITEMS: dict[str, tuple[str, str, str]] = {
 }
 # key: (text, pyramid floor, items that belong there)
 PLACES: dict[str, tuple[str, str, list[str]]] = {
-    "beach": ("a la playa", "recognition", ["shell", "crab", "ball"]),
-    "field": ("al campo", "recognition", ["flower", "apple", "mushroom", "butterfly", "strawberry"]),
-    "park": ("al parque", "belonging", ["leaf", "chestnut", "ball", "bone"]),
+    "beach": ("a la playa", "mind", ["shell", "crab", "ball"]),
+    "field": ("al campo", "mind", ["flower", "apple", "mushroom", "butterfly", "strawberry"]),
+    "park": ("al parque", "mind", ["leaf", "chestnut", "ball", "bone"]),
 }
-FLOORS = ("physio", "safety", "belonging", "recognition")
+FLOORS = floors.FLOORS
 SCENE_SIZE = 12
 
 
@@ -79,7 +80,7 @@ def view(s: Session, pet: db.Pet, user: db.User, now: datetime) -> dict | None:
     place_text, floor, _ = PLACES[row.place]
     name = ITEMS[row.item]
     out = {"status": "waiting" if wait else "active", "wait_seconds": wait, "place": row.place, "place_text": place_text, "floor": floor,
-           "affection": pets.CFG["quest_affection"], "points": pets.CFG["quest_points"], "total": done_count(s, pet.id),
+           "affection": pets.CFG["quest_affection"], "points": 0 if floors.base_alarm(s, pet, now) else pets.CFG["quest_points"], "total": done_count(s, pet.id),
            "today": done_today(s, pet.id, now), "daily_max": pets.CFG["quest_daily_max"]}
     if not wait:
         out.update({"item": row.item, "qty": row.qty, "emoji": name[2], "scene": [{"k": k, "e": ITEMS[k][2]} for k in scene(row)],
@@ -121,13 +122,18 @@ def complete(s: Session, user: db.User, pet: db.Pet, place: str, found: int, now
     if found < row.qty:
         raise pets.GameError("Aún faltan objetos por encontrar.", 422)
     row.status, row.done_at = "done", now
+    alarm = floors.base_alarm(s, pet, now)
     pets.add_affection(s, pet, pets.CFG["quest_affection"], now)
     place_text, floor, _ = PLACES[row.place]
+    name = ITEMS[row.item]
+    found_text = f"Excursión {place_text}: encontró {row.qty} {name[1] if row.qty != 1 else name[0]}. Afecto +{pets.CFG['quest_affection']}"
+    if alarm:
+        pets.log(s, pet, now, "quest", found_text + ". Sin puntos: la base de la pirámide está en alarma.")
+        return
     entry = s.get(db.PetPoints, (pet.id, floor)) or db.PetPoints(pet_id=pet.id, floor=floor, points=0)
     entry.points += pets.CFG["quest_points"]
     s.add(entry)
-    name = ITEMS[row.item]
-    pets.log(s, pet, now, "quest", f"Excursión {place_text}: encontró {row.qty} {name[1] if row.qty != 1 else name[0]}. Afecto +{pets.CFG['quest_affection']}, {FLOOR_TEXT[floor]} +{pets.CFG['quest_points']}.")
+    pets.log(s, pet, now, "quest", f"{found_text}, {FLOOR_TEXT[floor]} +{pets.CFG['quest_points']}.")
 
 
-FLOOR_TEXT = {"physio": "Necesidades fisiológicas", "safety": "Seguridad", "belonging": "Afiliación", "recognition": "Reconocimiento"}
+FLOOR_TEXT = floors.NAME
